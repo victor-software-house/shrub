@@ -174,6 +174,7 @@ pub fn test_all_parsers_match(input: &str) -> Result<()> {
     for config in &configs {
         let result = parse_with_config(input, config).map_err(|e| {
             anyhow::anyhow!(
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "Parser '{}' failed to parse input: {}\nInput: {}",
                 config.name,
                 e,
@@ -193,6 +194,7 @@ pub fn test_all_parsers_match(input: &str) -> Result<()> {
             pretty_assertions::assert_eq!(
                 base_normalized,
                 result_normalized,
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "Parser outputs differ between '{}' and '{}'.\nInput: {}",
                 base_name,
                 name,
@@ -216,6 +218,7 @@ pub fn test_with_snapshot(input: &str) -> Result<Program> {
         parser_impl: ParserImpl::Peg,
     };
     let peg_result = parse_with_config(input, &peg_config)
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         .map_err(|e| anyhow::anyhow!("Peg parser failed: {e}\nInput: {input}"))?;
 
     // When winnow is enabled, verify it matches (ignoring location differences)
@@ -226,6 +229,7 @@ pub fn test_with_snapshot(input: &str) -> Result<Program> {
             parser_impl: ParserImpl::Winnow,
         };
         let winnow_result = parse_with_config(input, &winnow_config)
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             .map_err(|e| anyhow::anyhow!("Winnow parser failed: {e}\nInput: {input}"))?;
 
         // Normalize both ASTs by redacting location info before comparison
@@ -235,6 +239,7 @@ pub fn test_with_snapshot(input: &str) -> Result<Program> {
         pretty_assertions::assert_eq!(
             peg_normalized,
             winnow_normalized,
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             "Parser outputs differ between 'peg' and 'winnow'.\nInput: {}",
             input
         );

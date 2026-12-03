@@ -1,0 +1,34 @@
+# Declarative CI shards for verify_tasks in .copier-answers.yml and Static checks.
+
+["verify:static"]
+description = "Every zero-compile check, run once in Static checks"
+depends = [
+  "check:toolchain",
+  "format",
+  "check:docs",
+  "lint:patterns",
+  "check:structure",
+  "deny",
+  "deps",
+  "check:repo",
+]
+
+["verify:lint"]
+description = "Clippy, ast-grep practice rules, and source structure limits"
+depends = ["lint"]
+
+["verify:test"]
+extends = "rust:nextest"
+description = "Unit, integration, and compatibility tests with default features and read-window builtins"
+timeout = "30m"
+
+["verify:test".env]
+NEXTEST_CARGO_ARGS = "--workspace --features shrub-shell/schema,shrub-experimental-builtins?/builtin.ls,shrub-experimental-builtins?/builtin.tree,shrub-experimental-builtins?/builtin.cat,shrub-experimental-builtins?/builtin.head,shrub-experimental-builtins?/builtin.tail"
+
+["verify:doc"]
+description = "Rustdoc build and doc-tests"
+depends = ["doc", "test:doc"]
+
+["verify:features"]
+description = "Type-check every crate with default and all features"
+depends = ["check:features"]

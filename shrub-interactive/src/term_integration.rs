@@ -236,6 +236,7 @@ fn osc_633_escape(command: &str) -> String {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use super::*;
 
@@ -283,6 +284,7 @@ mod tests {
     fn osc_633_escape_mixed() {
         // Test combinations of different escape scenarios
         assert_eq!(
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             osc_633_escape("echo\nhello; world\\n"),
             r"echo\x0ahello\x3b world\\n"
         );

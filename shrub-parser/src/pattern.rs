@@ -254,6 +254,7 @@ pub const fn regex_char_needs_escaping(c: char) -> bool {
 
 #[cfg(test)]
 #[expect(clippy::panic_in_result_fn)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;
 

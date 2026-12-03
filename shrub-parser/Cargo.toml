@@ -10,6 +10,14 @@ readme.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+# Used only on wasm32, to enable the JavaScript backends; no code names them.
+[package.metadata.cargo-machete]
+ignored = ["getrandom", "uuid"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cap-lints", "warn"]
+
 [lints]
 workspace = true
 
@@ -61,11 +69,3 @@ required-features = ["diagnostics"]
 [[example]]
 name = "serde"
 required-features = ["serde"]
-
-# Used only on wasm32, to enable the JavaScript backends; no code names them.
-[package.metadata.cargo-machete]
-ignored = ["getrandom", "uuid"]
-
-[package.metadata.docs.rs]
-all-features = true
-rustdoc-args = ["--cap-lints", "warn"]

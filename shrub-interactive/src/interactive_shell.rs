@@ -457,6 +457,7 @@ impl TerminalEnvironment for HostEnvironment {
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::io;
     use std::sync::Arc;

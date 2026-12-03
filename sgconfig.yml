@@ -1,5 +1,7 @@
-# ast-grep (https://ast-grep.github.io) project config: structural lint rules,
-# run by check:local.
-ruleDirs: [.config/ast-grep/rules]
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/project.json
+ruleDirs:
+  - .ast-grep/rules
+utilDirs:
+  - .ast-grep/utils
 testConfigs:
-  - testDir: .config/ast-grep/rule-tests
+  - testDir: .ast-grep/tests

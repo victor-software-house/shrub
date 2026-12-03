@@ -206,6 +206,7 @@ fn render_markdown(reports: &[AdapterReport], elapsed: Duration) -> String {
         }
     };
     let excused = reports.iter().any(AdapterReport::has_excused_failures);
+    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
     let mut md = String::from("## 🧪 End-to-end suites\n\n");
     let _ = write!(
         md,
@@ -300,6 +301,7 @@ fn render_markdown_details(md: &mut String, report: &AdapterReport) {
     let app = &report.app;
     let names = |md: &mut String, open: bool, heading: &str, names: &[String]| {
         let open = if open { " open" } else { "" };
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         let _ = writeln!(md, "\n<details{open}><summary>{heading}</summary>\n");
         for name in names {
             let _ = writeln!(md, "- `{name}`");
@@ -312,6 +314,7 @@ fn render_markdown_details(md: &mut String, report: &AdapterReport) {
             {
                 let message = excerpt(message);
                 if !message.is_empty() {
+                    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                     let _ = writeln!(md, "  ```\n{message}\n  ```");
                 }
                 let _ = writeln!(md, "  Reproduce: `{}`", report.reproduce(name));
@@ -365,6 +368,7 @@ fn render_markdown_details(md: &mut String, report: &AdapterReport) {
             .unwrap_or("failed with no reported test failures");
         let _ = writeln!(
             md,
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             "\n<details open><summary>💥 {app} · run error</summary>\n\n```\n{}\n```\n</details>",
             error.trim()
         );
@@ -1148,6 +1152,7 @@ fn tail(output: &str) -> String {
     let shown = lines.len().saturating_sub(12);
     let mut text = String::new();
     for line in &lines[shown..] {
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         text.push_str("\n            ");
         text.push_str(line);
     }
@@ -1227,6 +1232,7 @@ fn run_process(
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use super::*;
 
@@ -1334,6 +1340,7 @@ mod tests {
         ];
         reports[1].select_args = "-n /{test}/".to_owned();
         reports[3].make_report_only();
+        // ast-grep-ignore: long-embedded-text -- TODO(#111)
         let expected = "\
 ## 🧪 End-to-end suites
 
@@ -1379,6 +1386,7 @@ container build failed
 </details>
 ";
         let actual = render_markdown(&reports, Duration::from_secs(103));
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         anyhow::ensure!(actual == expected, "unexpected dashboard:\n{actual}");
         Ok(())
     }
@@ -1574,6 +1582,7 @@ container build failed
     fn reads_a_list_ignoring_comments_and_blanks() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let list = temp.path().join("xfail-list.txt");
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         fs::write(&list, "# why\n\n  a test  \n# another\nsecond\n")?;
         anyhow::ensure!(
             read_test_list(&list)? == BTreeSet::from(["a test".to_owned(), "second".to_owned()])

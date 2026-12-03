@@ -404,6 +404,7 @@ pub(crate) fn is_missing(path: &CStr) -> bool {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::str;
 

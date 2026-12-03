@@ -10,12 +10,12 @@ readme.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
-[lints]
-workspace = true
-
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cap-lints", "warn"]
+
+[lints]
+workspace = true
 
 [lib]
 bench = false
@@ -23,10 +23,10 @@ bench = false
 [dependencies]
 thiserror = { workspace = true }
 
-[target.'cfg(any(unix, windows))'.dependencies]
+[target."cfg(any(unix, windows))".dependencies]
 tokio = { workspace = true, features = ["process"] }
 
-[target.'cfg(unix)'.dependencies]
+[target."cfg(unix)".dependencies]
 command-fds = "0.3.2"
 libc = { workspace = true }
 nix = { workspace = true, features = ["fs", "process", "resource"] }

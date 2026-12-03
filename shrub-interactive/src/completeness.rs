@@ -78,6 +78,7 @@ fn ends_with_line_continuation(
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use shrub_core::extensions::DefaultShellExtensions;
 
@@ -111,6 +112,7 @@ mod tests {
         assert!(needs_more_input_locked(&shell, "cat <<\\\n"));
         // A line continuation after what would be a here-document's end tag
         // joins the next line onto it, so the body hasn't ended.
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert!(needs_more_input_locked(&shell, "cat <<E\nabc\nE\\\n"));
         // A newline where the tag belongs is an error, though, not a reason to
         // wait.
@@ -126,8 +128,11 @@ mod tests {
         // body) at the tag's newline.
         assert!(needs_more_input_locked(&shell, "cat <<''\n"));
         assert!(needs_more_input_locked(&shell, "cat <<\"\"\n"));
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert!(needs_more_input_locked(&shell, "cat <<''\nbody\n"));
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert!(!needs_more_input_locked(&shell, "cat <<''\n\n"));
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert!(!needs_more_input_locked(&shell, "cat <<''\nbody\n\n"));
     }
 
@@ -141,6 +146,7 @@ mod tests {
         // newline.
         assert!(!needs_more_input_locked(&shell, "echo a\\\\\n"));
         // A continuation that isn't at the end has already been joined.
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert!(!needs_more_input_locked(&shell, "echo a\\\nb\n"));
         // A backslash followed by a space escapes the space, not the newline.
         assert!(!needs_more_input_locked(&shell, "echo a\\ \n"));

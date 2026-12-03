@@ -151,6 +151,7 @@ fn format_in_columns(names: &[String], columns: usize) -> String {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use shrub_core::completion::ProcessingOptions;
 
@@ -172,19 +173,23 @@ mod tests {
     #[test]
     fn lays_out_candidates_in_columns() {
         let names = strings(&["a", "bb", "ccc", "d", "e"]);
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(format_in_columns(&names, 12), "a    d\nbb   e\nccc\n");
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(format_in_columns(&names, 4), "a\nbb\nccc\nd\ne\n");
     }
 
     #[test]
     fn lays_out_names_wider_than_the_terminal_one_per_row() {
         let names = strings(&["abcdef", "ghijkl"]);
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(format_in_columns(&names, 4), "abcdef\nghijkl\n");
     }
 
     #[test]
     fn lays_out_wide_names_by_the_cells_they_take() {
         let names = strings(&["日本", "ab", "c"]);
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(format_in_columns(&names, 12), "日本  c\nab\n");
     }
 

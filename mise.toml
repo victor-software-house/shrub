@@ -1,18 +1,24 @@
 # The latest stable mise is the floor; CI pins the same version.
-min_version = "2026.11.15"
+min_version = "2026.11.16"
 
 [settings]
 # Every tool comes from the locks, whether a config file, a task or the command
 # line needs it. A tool with no entry fails instead of being looked up.
 locked = true
-# mise loads git:: task includes, and runs [deps] providers, only in
-# experimental mode.
+# mise loads monorepo task discovery, git:: task includes, and [deps] providers
+# only in experimental mode.
 experimental = true
 lockfile = true
 # The platforms CI and contributors use, from the platforms answer. Without
 # it, mise install fills every tool up to the platforms any tool already
 # records, and rewrites the locks.
 lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64"]
+
+[settings.task]
+# Keep user-global tasks out of repository task listings.
+ls_global = false
+# Require explicit usage specs instead of inferring them from run text.
+disable_spec_from_run_scripts = true
 
 # Every tool this root declares must match mise.lock or mise.<env>.lock.
 [tool_config]
@@ -27,13 +33,12 @@ rust = [
   # rustfmt's unstable options, and rustdoc as docs.rs builds it.
   { version = "nightly-2026-09-29", profile = "minimal", components = "rustfmt" },
 ]
-mr-boxington = "1.30.0"
+mr-boxington = "1.31.0"
 "github:EmbarkStudios/cargo-deny" = "0.21.0"
 "github:bnjbvr/cargo-machete" = "0.10.1"
 "github:obi1kenobi/cargo-semver-checks" = "0.51.0"
 jq = "1.8.2"
-# The repository's own checks (mise-tasks/check/local.sh).
-ast-grep = "0.50.0"
+# Workflow security audit (mise-tasks/check.toml).
 zizmor = "1.30.1"
 # The test runner; .config/nextest.toml retries a failed test, which the
 # compatibility suite's terminal cases need on slow runners.
@@ -65,44 +70,22 @@ MBX_REMOTE_URL = """\
   {% endif %}"""
 MBX_REMOTE_NAMESPACE = "{{ env.MBX_REMOTE_NAMESPACE | default(value='v1') }}"
 
-# The one gate, composed from the pieces this repository keeps. deny:advisories
-# and semver need the network, so they run as their own CI steps.
+# The one offline gate locally; CI fans out verify:static and the build shards
+# across parallel runners via verify_tasks in .copier-answers.yml.
+# deny:advisories and semver need the network, so they run as their own CI steps.
 [tasks.verify]
 description = "Every offline check this repository runs"
 depends = [
-  "check:toolchain",
-  "format",
-  "lint",
-  "check:features",
-  "test",
-  "test:doc",
-  "doc",
-  "check:docs",
-  "deny",
-  "deps",
+  "verify:static",
+  "verify:lint",
+  "verify:test",
+  "verify:doc",
+  "verify:features",
   "check:versions",
-  "check:repo",
 ]
 
-# mise-tasks/ contains this repository's task fragments and file tasks.
-# An includes list replaces the default task dirs, so mise-tasks comes first.
-# Add pinned git:: catalogs after it.
-[task_config]
-includes = [
-  "mise-tasks",
-  # `mise run ver`, which the release workflow, check:versions, and semver
-  # run. Bump the ref together with the verctl pin in mise.release.toml and
-  # the workflow's pin.
-  "git::https://github.com/victor-software-house/verctl.git//tasks/ver?ref=v0.8.6-rc.5",
-  # The shared Rust tasks, at actions main, 2026-11-26.
-  "git::https://github.com/victor-software-house/actions.git//tasks/rust.toml?ref=1c7fb4ca1e0acfffa1af42cf289e7ccb74588bff",
-  # template:check, template:off, and template:on, at actions main, 2026-11-26.
-  "git::https://github.com/victor-software-house/actions.git//tasks/template.toml?ref=1c7fb4ca1e0acfffa1af42cf289e7ccb74588bff",
-]
-
-# Replaces ctl-core's test, which runs cargo test with --all-features; a
-# task here takes precedence over the included one, while one in mise-tasks/
-# does not. shrub tests its default features, as upstream does:
+# Replaces the shared test task, which runs cargo test with --all-features.
+# shrub tests its default features, as upstream does:
 # `experimental` bundles the uutils coreutils as builtins, which turns the
 # compatibility suite's `command -v cat` and `wc` away from bash, and
 # shrub-parser's `winnow-parser` is a stub whose tests fail by design.
@@ -115,6 +98,21 @@ includes = [
 # optional shrub-experimental-builtins, which Cargo denies as unused and which
 # would add `ls` and the rest to the `shrub` binary the compatibility tests run.
 [tasks.test]
+extends = "rust:nextest"
 description = "Unit, integration and compatibility tests with the default features and the listing and read-window builtins"
-run = "cargo nextest run --locked --workspace --features shrub-shell/schema,shrub-experimental-builtins?/builtin.ls,shrub-experimental-builtins?/builtin.tree,shrub-experimental-builtins?/builtin.cat,shrub-experimental-builtins?/builtin.head,shrub-experimental-builtins?/builtin.tail"
 timeout = "30m"
+
+[tasks.test.env]
+NEXTEST_CARGO_ARGS = "--workspace --features shrub-shell/schema,shrub-experimental-builtins?/builtin.ls,shrub-experimental-builtins?/builtin.tree,shrub-experimental-builtins?/builtin.cat,shrub-experimental-builtins?/builtin.head,shrub-experimental-builtins?/builtin.tail"
+
+# mise-tasks/ contains this repository's task fragments and file tasks.
+# An includes list replaces the default task dirs, so mise-tasks comes first.
+# Add pinned git:: catalogs after it.
+[task_config]
+includes = [
+  "mise-tasks",
+  # `mise run ver`, which the release workflow, check:versions, and semver
+  # run. Bump the ref together with the verctl pin in mise.release.toml and
+  # the workflow's pin.
+  "git::https://github.com/victor-software-house/verctl.git//tasks/ver?ref=v0.8.6-rc.5",
+]

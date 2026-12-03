@@ -2354,6 +2354,7 @@ fn may_contain_braces_to_expand(s: &str) -> bool {
 
 #[expect(clippy::panic_in_result_fn)]
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;
 

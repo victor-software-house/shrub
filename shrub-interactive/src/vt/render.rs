@@ -489,6 +489,7 @@ fn visible_text(s: &str) -> String {
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn, reason = "assertions in tests")]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::{io, str};
 
@@ -820,6 +821,7 @@ mod tests {
     fn shows_control_characters_in_caret_notation() -> io::Result<()> {
         assert_eq!(shown_text("plain", 2), (Cow::Borrowed("plain"), 2));
         assert_eq!(
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             shown_text("a\nb\t\x1b[m\x7f\u{85}é", 2),
             (Cow::Owned("a^Jb^I^[[m^?\u{FFFD}é".to_owned()), 3)
         );
@@ -829,6 +831,7 @@ mod tests {
         for style in [Style::Vt, Style::Basic] {
             let mut renderer = Renderer::new(style);
             let mut out = vec![];
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             renderer.draw(&mut out, "$ ", "ab\ncd", 4, 80)?;
             let mut terminal = terminal(80);
             play(&mut terminal, &out);

@@ -192,6 +192,7 @@ fn parse_format_string(format_string: &str) -> Result<Vec<ParsedFormatItem>, shr
 
 #[cfg(test)]
 #[expect(clippy::panic_in_result_fn)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::iter;
 

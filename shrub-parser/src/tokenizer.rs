@@ -1969,6 +1969,7 @@ pub fn unquote_str(s: &str) -> String {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
 
     use anyhow::Result;
@@ -2017,37 +2018,54 @@ bc"
         // As in bash, a line continuation is removed wherever the backslash
         // isn't quoted, even splitting an operator or following a `$`.
         for (input, expected) in [
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("a&\\\n&b", &["a", "&&", "b"][..]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("a|\\\n&b", &["a", "|&", "b"]),
             ("a&&\\\n", &["a", "&&"]),
             // At the end of input, it's as though the input ended right at the
             // operator.
             ("a <<\\\n", &["a", "<<"]),
             ("a&&\\b", &["a", "&&", "\\b"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("a<\\\n<b\nx\nb\n", &["a", "<<", "b", "x\n", "b", "\n"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("a<<\\b\n$x\nb\n", &["a", "<<", "\\b", "$x\n", "b", "\n"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("$\\\n(a) $\\\n{a}", &["$(a)", "${a}"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("$(\\\n(1))", &["$((1))"]),
             (
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "$(a\\\nb) ${a\\\nb} $((1+\\\n1))",
                 &["$(ab)", "${ab}", "$((1+1))"],
             ),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("\"a\\\nb\" `'a\\\nb'`", &["\"ab\"", "`'ab'`"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("@(a\\\nb|\"a\\\nb\")", &["@(ab|\"ab\")"]),
             // Kept after an escaping backslash, in single quotes, and in a
             // comment.
             ("a\\\\\n", &["a\\\\", "\n"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("'a\\\nb' $'a\\\nb'", &["'a\\\nb'", "$'a\\\nb'"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("`\\\\\n`", &["`\\\\\n`"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("@('a\\\nb')", &["@('a\\\nb')"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("a #b\\\nc", &["a", "\n", "c"]),
             // In a here-document's body, they're kept only if its tag is
             // quoted.
             (
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "<<a\nb\\\nc\\\\\nd\na\n",
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 &["<<", "a", "bc\\\\\nd\n", "a", "\n"],
             ),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("<<a\nb\\\na\na\n", &["<<", "a", "ba\n", "a", "\n"]),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("<<'a'\n\\\nb\na\n", &["<<", "'a'", "\\\nb\n", "a", "\n"]),
         ] {
             let tokens = tokenize_str(input)?;
@@ -2062,6 +2080,7 @@ bc"
         // The blanks before the line continuation don't count toward where `c`
         // starts.
         assert_matches!(
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             &tokenize_str("a; \\\n  c")?[..],
             [_, _, Token::Word(word, span)]
                 if word == "c" && (span.start.line, span.start.column, span.start.index) == (2, 3, 7)
@@ -2074,6 +2093,7 @@ bc"
         // The `;` ends before the escaped `b`. The `|` ends after the line
         // continuation following it (as a word would), and the `c`
         // starts on the next line.
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_ron_snapshot!(test_tokenizer("a;\\b|\\\n  c")?);
         Ok(())
     }
@@ -2095,11 +2115,13 @@ bc"
         // dropped from the text reconstructed for the substitution, leaving
         // just the blanks that preceded it, as written.
         for prefix in ["", " ", "  ", "   ", "\t", "\t\t", " \t", "\t "] {
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             let input = format!("$({prefix}# it's a comment\n)\n");
             let tokens = tokenize_str(input.as_str()).unwrap();
             let token_strs: Vec<_> = tokens.iter().map(Token::to_str).collect();
             assert_eq!(
                 token_strs,
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 [format!("$({prefix}\n)").as_str(), "\n"],
                 "tokenizing {input:?}"
             );
@@ -2239,6 +2261,7 @@ SOMETHING
     #[test]
     fn tokenize_here_tag_containing_expansions() {
         for tag in ["$(x)", "E${x}", "$((1 + 2))", "$[1]", "$(echo  a)", "\r"] {
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             let input = std::format!("cat <<{tag}\nbody\n{tag}\n");
             assert_matches!(
                 tokenize_str(input.as_str()),
@@ -2253,6 +2276,7 @@ SOMETHING
         for (input, found) in [
             ("cat <<\n", "\n"),
             ("cat <<;", ";"),
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             ("cat <<)|$(\n)", ")"),
             ("echo $(cat <<  )", ")"),
             ("echo $(cat <<)", ")"),
@@ -2331,26 +2355,37 @@ SOMETHING
         // the substitution's text.
         for (input, expected) in [
             (
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "x=\"$(cat <<EOF)\"\nbody\nEOF\n",
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 &["x=\"$(cat <<EOF\nbody\nEOF\n)\"", "\n"][..],
             ),
             (
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "echo \"[$(cat <<EOF | tr a-z A-Z)]\"\nbody\nEOF\n",
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 &["echo", "\"[$(cat <<EOF | tr a-z A-Z\nbody\nEOF\n)]\"", "\n"],
             ),
             (
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "echo \"[$(cat <<A; cat <<-B)]\"\na\nA\n\tb\n\tB\n",
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 &["echo", "\"[$(cat <<A; cat <<-B\na\nA\nb\nB\n)]\"", "\n"],
             ),
             (
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "echo \"[$(echo $(cat <<EOF))]\"\nbody\nEOF\n",
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 &["echo", "\"[$(echo $(cat <<EOF\nbody\nEOF\n))]\"", "\n"],
             ),
             (
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "echo \"[${x:-$(cat <<EOF)}]\"\nbody\nEOF\n",
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 &["echo", "\"[${x:-$(cat <<EOF\nbody\nEOF\n)}]\"", "\n"],
             ),
             (
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "cat <<A; echo \"[$(cat <<B)]\"\nb\nB\na\nA\n",
                 &[
                     "cat",
@@ -2360,15 +2395,19 @@ SOMETHING
                     "A",
                     ";",
                     "echo",
+                    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                     "\"[$(cat <<B\nb\nB\n)]\"",
                     "\n",
                 ],
             ),
             (
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 "echo \"[$(cat <<A)]\" \"[$(cat <<B)]\"\na\nA\nb\nB\n",
                 &[
                     "echo",
+                    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                     "\"[$(cat <<A\na\nA\n)]\"",
+                    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                     "\"[$(cat <<B\nb\nB\n)]\"",
                     "\n",
                 ],
@@ -2381,6 +2420,7 @@ SOMETHING
 
         // The rest of the line keeps its place in the input, and the next line
         // follows the body.
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         let tokens = tokenize_str("echo \"$(cat <<EOF)\" x\nbody\nEOF\ny\n")?;
         let positions: Vec<_> = tokens
             .iter()
@@ -2396,6 +2436,7 @@ SOMETHING
             positions,
             [
                 ("echo", 1, 1),
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 ("\"$(cat <<EOF\nbody\nEOF\n)\"", 1, 6),
                 ("x", 1, 21),
                 ("\n", 1, 22),
@@ -2410,6 +2451,7 @@ SOMETHING
     #[test]
     fn tokenize_unterminated_here_doc_names_its_tag() {
         assert_matches!(
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             tokenize_str("cat <<]|$[\n]"),
             Err(TokenizerError::UnterminatedHereDocuments(tags, _)) if tags == "`]`"
         );
@@ -2545,17 +2587,23 @@ HERE2
             r#"echo ")" (a)"#
         );
         assert_eq!(
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             command_substitution_body("cat <<'EOF'\n\"it's ) `\nEOF\n) rest", &options)?,
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             "cat <<'EOF'\n\"it's ) `\nEOF\n"
         );
         // A `)` right after the newline that starts a here-doc body belongs to
         // the body.
         assert_eq!(
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             command_substitution_body("cat <<E\n)\nE\n) rest", &options)?,
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             "cat <<E\n)\nE\n"
         );
         assert_eq!(
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             command_substitution_body("cat <<E\n)\nE\necho after) rest", &options)?,
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             "cat <<E\n)\nE\necho after"
         );
         // A here-doc left open by the command (or by a substitution nested in
@@ -2811,7 +2859,9 @@ HERE2
         // there.
         assert_eq!(unquote_str(r#""a\$b\`c\"d\\e""#), r#"a$b`c"d\e"#);
         assert_eq!(unquote_str(r#""a\b\'c""#), r"a\b\'c");
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(unquote_str("\"a\\\nb\""), "a\nb");
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(unquote_str("a\\\nb"), "a\nb");
 
         // A trailing backslash is removed, unless it's literal (in quotes).

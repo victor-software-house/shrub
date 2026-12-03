@@ -2409,6 +2409,7 @@ impl Display for ArithmeticTarget {
 
 #[cfg(test)]
 #[allow(clippy::panic)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::io::BufReader;
 

@@ -10,21 +10,21 @@ readme.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cap-lints", "warn"]
+
 [lib]
 bench = false
 
 [features]
-default = ['builtin.save']
-'builtin.save' = ["shrub-core/serde", "dep:serde_json"]
-'builtin.ls' = []
-'builtin.tree' = []
-'builtin.cat' = []
-'builtin.head' = []
-'builtin.tail' = []
-
-[package.metadata.docs.rs]
-all-features = true
-rustdoc-args = ["--cap-lints", "warn"]
+default = ["builtin.save"]
+"builtin.save" = ["shrub-core/serde", "dep:serde_json"]
+"builtin.ls" = []
+"builtin.tree" = []
+"builtin.cat" = []
+"builtin.head" = []
+"builtin.tail" = []
 
 [lints]
 workspace = true

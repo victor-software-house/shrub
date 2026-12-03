@@ -619,6 +619,7 @@ impl<'a> Iterator for Search<'a> {
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::fs;
     use std::fs::File;
@@ -854,11 +855,14 @@ mod tests {
         history.add(Item::new("new2"))?;
 
         history.flush(&path, true, true, false)?;
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(read()?, "new1\nnew2\n");
         history.flush(&path, true, true, false)?;
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(read()?, "new1\nnew2\n");
 
         history.flush(&path, false, false, false)?;
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(read()?, "old\nnew1\nnew2\n");
 
         Ok(())
@@ -972,6 +976,7 @@ mod tests {
     #[test]
     fn import_reads_history_files() -> Result<(), error::Error> {
         let before = Timestamp::now();
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         let file = b"#1700000000\na\n#1700000005\n#not a time\nb\n#1700000001\n#1700000002\nc\n\xff\xfe\nd\n";
         let mut history = History::import(&file[..])?;
 
@@ -1017,6 +1022,7 @@ mod tests {
             ..Item::new("b")
         })?;
         history.flush(&path, true, true, true)?;
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(fs::read_to_string(&path)?, "existing\n#1700000000\na\nb\n");
 
         let reread = History::import(File::open(&path)?)?;
@@ -1104,6 +1110,7 @@ mod tests {
     #[test]
     fn import_stamps_entries_without_timestamps() -> Result<(), error::Error> {
         let before = Timestamp::now();
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         let history = History::import(&b"#1700000000\nls\necho hi\n"[..])?;
 
         let timestamps: Vec<_> = history.iter().map(|item| item.timestamp).collect();

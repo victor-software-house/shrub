@@ -286,6 +286,7 @@ fn get_shell_history_mut<'a, SE: shrub_core::ShellExtensions>(
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::error;
     use std::sync::Arc;

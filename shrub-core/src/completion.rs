@@ -1255,6 +1255,7 @@ pub(crate) async fn complete(
 }
 
 fn word_break_chars(shell: &Shell<impl extensions::ShellExtensions>) -> Vec<char> {
+    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
     const FALLBACK: &str = " \t\n\"\'@><=;|&(:";
 
     shell
@@ -1543,6 +1544,7 @@ fn shell_pattern(
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::iter;
 

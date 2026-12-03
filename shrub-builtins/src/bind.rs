@@ -528,6 +528,7 @@ fn find_key_seqs_bound_to_function(
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use pretty_assertions::{assert_eq, assert_matches};
 

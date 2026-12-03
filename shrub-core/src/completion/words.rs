@@ -194,6 +194,7 @@ fn comp_words<'a>(input: &'a str, word_breaks: &[char]) -> Vec<CompWord<'a>> {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use super::*;
 
@@ -209,6 +210,7 @@ mod tests {
                 .flatten();
             (word.text, quote)
         };
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         let word = |input: &str, cursor: usize| word_with(" \t\n\"'><=;|&(:", input, cursor);
         let unquoted = |text: &str| (text.to_owned(), None);
         let quoted = |text: &str, q| (text.to_owned(), Some(q));
@@ -228,6 +230,7 @@ mod tests {
         assert_eq!(word("ls é:ü", 8), unquoted("ü"));
 
         // A break char that's a special prefix starts the word.
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         let word = |input: &str, cursor: usize| word_with(" \t\n\"'><=;|&(:@", input, cursor);
         assert_eq!(word("ls a@b", 6), unquoted("@b"));
         assert_eq!(word("ls a:@b", 7), unquoted("@b"));

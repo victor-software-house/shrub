@@ -10,6 +10,100 @@ readme.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+# No item is gated by a `coreutils.*` feature, so `all-features` would compile
+# about 80 uutils crates only to render the same page.
+[package.metadata.docs.rs]
+features = []
+rustdoc-args = ["--cap-lints", "warn"]
+
+# The `register!` macro in src/lib.rs names each utility crate as a bare
+# identifier, which machete does not recognise as a use.
+[package.metadata.cargo-machete]
+ignored = [
+  "uu_arch",
+  "uu_b2sum",
+  "uu_base32",
+  "uu_base64",
+  "uu_basename",
+  "uu_basenc",
+  "uu_cat",
+  "uu_cksum",
+  "uu_comm",
+  "uu_cp",
+  "uu_csplit",
+  "uu_cut",
+  "uu_date",
+  "uu_dd",
+  "uu_df",
+  "uu_dir",
+  "uu_dircolors",
+  "uu_dirname",
+  "uu_du",
+  "uu_echo",
+  "uu_env",
+  "uu_expand",
+  "uu_expr",
+  "uu_factor",
+  "uu_false",
+  "uu_fmt",
+  "uu_fold",
+  "uu_head",
+  "uu_hostname",
+  "uu_join",
+  "uu_link",
+  "uu_ln",
+  "uu_ls",
+  "uu_md5sum",
+  "uu_mkdir",
+  "uu_mktemp",
+  "uu_more",
+  "uu_mv",
+  "uu_nl",
+  "uu_nproc",
+  "uu_numfmt",
+  "uu_od",
+  "uu_paste",
+  "uu_pr",
+  "uu_printenv",
+  "uu_printf",
+  "uu_ptx",
+  "uu_pwd",
+  "uu_readlink",
+  "uu_realpath",
+  "uu_rm",
+  "uu_rmdir",
+  "uu_seq",
+  "uu_sha1sum",
+  "uu_sha224sum",
+  "uu_sha256sum",
+  "uu_sha384sum",
+  "uu_sha512sum",
+  "uu_shred",
+  "uu_shuf",
+  "uu_sleep",
+  "uu_sort",
+  "uu_split",
+  "uu_sum",
+  "uu_sync",
+  "uu_tac",
+  "uu_tail",
+  "uu_tee",
+  "uu_test",
+  "uu_touch",
+  "uu_tr",
+  "uu_true",
+  "uu_truncate",
+  "uu_tsort",
+  "uu_uname",
+  "uu_unexpand",
+  "uu_uniq",
+  "uu_unlink",
+  "uu_vdir",
+  "uu_wc",
+  "uu_whoami",
+  "uu_yes",
+]
+
 [lib]
 bench = false
 
@@ -19,179 +113,173 @@ bench = false
 # `coreutils.all` (or individual `coreutils.<name>` features).
 default = []
 
-'coreutils.all' = [
-  'coreutils.arch',
-  'coreutils.base32',
-  'coreutils.base64',
-  'coreutils.basename',
-  'coreutils.basenc',
-  'coreutils.cat',
-  'coreutils.cksum',
-  'coreutils.b2sum',
-  'coreutils.md5sum',
-  'coreutils.sha1sum',
-  'coreutils.sha224sum',
-  'coreutils.sha256sum',
-  'coreutils.sha384sum',
-  'coreutils.sha512sum',
-  'coreutils.comm',
-  'coreutils.cp',
-  'coreutils.csplit',
-  'coreutils.cut',
-  'coreutils.date',
-  'coreutils.dd',
-  'coreutils.df',
-  'coreutils.dir',
-  'coreutils.dircolors',
-  'coreutils.dirname',
-  'coreutils.du',
-  'coreutils.echo',
-  'coreutils.env',
-  'coreutils.expand',
-  'coreutils.expr',
-  'coreutils.factor',
-  'coreutils.false',
-  'coreutils.fmt',
-  'coreutils.fold',
-  'coreutils.head',
-  'coreutils.hostname',
-  'coreutils.join',
-  'coreutils.link',
-  'coreutils.ln',
-  'coreutils.ls',
-  'coreutils.mkdir',
-  'coreutils.mktemp',
-  'coreutils.more',
-  'coreutils.mv',
-  'coreutils.nl',
-  'coreutils.nproc',
-  'coreutils.numfmt',
-  'coreutils.od',
-  'coreutils.paste',
-  'coreutils.pr',
-  'coreutils.printenv',
-  'coreutils.printf',
-  'coreutils.ptx',
-  'coreutils.pwd',
-  'coreutils.readlink',
-  'coreutils.realpath',
-  'coreutils.rm',
-  'coreutils.rmdir',
-  'coreutils.seq',
-  'coreutils.shred',
-  'coreutils.shuf',
-  'coreutils.sleep',
-  'coreutils.sort',
-  'coreutils.split',
-  'coreutils.sum',
-  'coreutils.sync',
-  'coreutils.tac',
-  'coreutils.tail',
-  'coreutils.tee',
-  'coreutils.test',
-  'coreutils.touch',
-  'coreutils.tr',
-  'coreutils.true',
-  'coreutils.truncate',
-  'coreutils.tsort',
-  'coreutils.uname',
-  'coreutils.unexpand',
-  'coreutils.uniq',
-  'coreutils.unlink',
-  'coreutils.vdir',
-  'coreutils.wc',
-  'coreutils.whoami',
-  'coreutils.yes',
+"coreutils.all" = [
+  "coreutils.arch",
+  "coreutils.base32",
+  "coreutils.base64",
+  "coreutils.basename",
+  "coreutils.basenc",
+  "coreutils.cat",
+  "coreutils.cksum",
+  "coreutils.b2sum",
+  "coreutils.md5sum",
+  "coreutils.sha1sum",
+  "coreutils.sha224sum",
+  "coreutils.sha256sum",
+  "coreutils.sha384sum",
+  "coreutils.sha512sum",
+  "coreutils.comm",
+  "coreutils.cp",
+  "coreutils.csplit",
+  "coreutils.cut",
+  "coreutils.date",
+  "coreutils.dd",
+  "coreutils.df",
+  "coreutils.dir",
+  "coreutils.dircolors",
+  "coreutils.dirname",
+  "coreutils.du",
+  "coreutils.echo",
+  "coreutils.env",
+  "coreutils.expand",
+  "coreutils.expr",
+  "coreutils.factor",
+  "coreutils.false",
+  "coreutils.fmt",
+  "coreutils.fold",
+  "coreutils.head",
+  "coreutils.hostname",
+  "coreutils.join",
+  "coreutils.link",
+  "coreutils.ln",
+  "coreutils.ls",
+  "coreutils.mkdir",
+  "coreutils.mktemp",
+  "coreutils.more",
+  "coreutils.mv",
+  "coreutils.nl",
+  "coreutils.nproc",
+  "coreutils.numfmt",
+  "coreutils.od",
+  "coreutils.paste",
+  "coreutils.pr",
+  "coreutils.printenv",
+  "coreutils.printf",
+  "coreutils.ptx",
+  "coreutils.pwd",
+  "coreutils.readlink",
+  "coreutils.realpath",
+  "coreutils.rm",
+  "coreutils.rmdir",
+  "coreutils.seq",
+  "coreutils.shred",
+  "coreutils.shuf",
+  "coreutils.sleep",
+  "coreutils.sort",
+  "coreutils.split",
+  "coreutils.sum",
+  "coreutils.sync",
+  "coreutils.tac",
+  "coreutils.tail",
+  "coreutils.tee",
+  "coreutils.test",
+  "coreutils.touch",
+  "coreutils.tr",
+  "coreutils.true",
+  "coreutils.truncate",
+  "coreutils.tsort",
+  "coreutils.uname",
+  "coreutils.unexpand",
+  "coreutils.uniq",
+  "coreutils.unlink",
+  "coreutils.vdir",
+  "coreutils.wc",
+  "coreutils.whoami",
+  "coreutils.yes",
 ]
 
-'coreutils.arch' = ["dep:uu_arch"]
-'coreutils.base32' = ["dep:uu_base32"]
-'coreutils.base64' = ["dep:uu_base64"]
-'coreutils.basename' = ["dep:uu_basename"]
-'coreutils.basenc' = ["dep:uu_basenc"]
-'coreutils.cat' = ["dep:uu_cat"]
-'coreutils.cksum' = ["dep:uu_cksum"]
-'coreutils.b2sum' = ["dep:uu_b2sum"]
-'coreutils.md5sum' = ["dep:uu_md5sum"]
-'coreutils.sha1sum' = ["dep:uu_sha1sum"]
-'coreutils.sha224sum' = ["dep:uu_sha224sum"]
-'coreutils.sha256sum' = ["dep:uu_sha256sum"]
-'coreutils.sha384sum' = ["dep:uu_sha384sum"]
-'coreutils.sha512sum' = ["dep:uu_sha512sum"]
-'coreutils.comm' = ["dep:uu_comm"]
-'coreutils.cp' = ["dep:uu_cp"]
-'coreutils.csplit' = ["dep:uu_csplit"]
-'coreutils.cut' = ["dep:uu_cut"]
-'coreutils.date' = ["dep:uu_date"]
-'coreutils.dd' = ["dep:uu_dd"]
-'coreutils.df' = ["dep:uu_df"]
-'coreutils.dir' = ["dep:uu_dir"]
-'coreutils.dircolors' = ["dep:uu_dircolors"]
-'coreutils.dirname' = ["dep:uu_dirname"]
-'coreutils.du' = ["dep:uu_du"]
-'coreutils.echo' = ["dep:uu_echo"]
-'coreutils.env' = ["dep:uu_env"]
-'coreutils.expand' = ["dep:uu_expand"]
-'coreutils.expr' = ["dep:uu_expr"]
-'coreutils.factor' = ["dep:uu_factor"]
-'coreutils.false' = ["dep:uu_false"]
-'coreutils.fmt' = ["dep:uu_fmt"]
-'coreutils.fold' = ["dep:uu_fold"]
-'coreutils.head' = ["dep:uu_head"]
-'coreutils.hostname' = ["dep:uu_hostname"]
-'coreutils.join' = ["dep:uu_join"]
-'coreutils.link' = ["dep:uu_link"]
-'coreutils.ln' = ["dep:uu_ln"]
-'coreutils.ls' = ["dep:uu_ls"]
-'coreutils.mkdir' = ["dep:uu_mkdir"]
-'coreutils.mktemp' = ["dep:uu_mktemp"]
-'coreutils.more' = ["dep:uu_more"]
-'coreutils.mv' = ["dep:uu_mv"]
-'coreutils.nl' = ["dep:uu_nl"]
-'coreutils.nproc' = ["dep:uu_nproc"]
-'coreutils.numfmt' = ["dep:uu_numfmt"]
-'coreutils.od' = ["dep:uu_od"]
-'coreutils.paste' = ["dep:uu_paste"]
-'coreutils.pr' = ["dep:uu_pr"]
-'coreutils.printenv' = ["dep:uu_printenv"]
-'coreutils.printf' = ["dep:uu_printf"]
-'coreutils.ptx' = ["dep:uu_ptx"]
-'coreutils.pwd' = ["dep:uu_pwd"]
-'coreutils.readlink' = ["dep:uu_readlink"]
-'coreutils.realpath' = ["dep:uu_realpath"]
-'coreutils.rm' = ["dep:uu_rm"]
-'coreutils.rmdir' = ["dep:uu_rmdir"]
-'coreutils.seq' = ["dep:uu_seq"]
-'coreutils.shred' = ["dep:uu_shred"]
-'coreutils.shuf' = ["dep:uu_shuf"]
-'coreutils.sleep' = ["dep:uu_sleep"]
-'coreutils.sort' = ["dep:uu_sort"]
-'coreutils.split' = ["dep:uu_split"]
-'coreutils.sum' = ["dep:uu_sum"]
-'coreutils.sync' = ["dep:uu_sync"]
-'coreutils.tac' = ["dep:uu_tac"]
-'coreutils.tail' = ["dep:uu_tail"]
-'coreutils.tee' = ["dep:uu_tee"]
-'coreutils.test' = ["dep:uu_test"]
-'coreutils.touch' = ["dep:uu_touch"]
-'coreutils.tr' = ["dep:uu_tr"]
-'coreutils.true' = ["dep:uu_true"]
-'coreutils.truncate' = ["dep:uu_truncate"]
-'coreutils.tsort' = ["dep:uu_tsort"]
-'coreutils.uname' = ["dep:uu_uname"]
-'coreutils.unexpand' = ["dep:uu_unexpand"]
-'coreutils.uniq' = ["dep:uu_uniq"]
-'coreutils.unlink' = ["dep:uu_unlink"]
-'coreutils.vdir' = ["dep:uu_vdir"]
-'coreutils.wc' = ["dep:uu_wc"]
-'coreutils.whoami' = ["dep:uu_whoami"]
-'coreutils.yes' = ["dep:uu_yes"]
-
-# No item is gated by a `coreutils.*` feature, so `all-features` would compile
-# about 80 uutils crates only to render the same page.
-[package.metadata.docs.rs]
-features = []
-rustdoc-args = ["--cap-lints", "warn"]
+"coreutils.arch" = ["dep:uu_arch"]
+"coreutils.base32" = ["dep:uu_base32"]
+"coreutils.base64" = ["dep:uu_base64"]
+"coreutils.basename" = ["dep:uu_basename"]
+"coreutils.basenc" = ["dep:uu_basenc"]
+"coreutils.cat" = ["dep:uu_cat"]
+"coreutils.cksum" = ["dep:uu_cksum"]
+"coreutils.b2sum" = ["dep:uu_b2sum"]
+"coreutils.md5sum" = ["dep:uu_md5sum"]
+"coreutils.sha1sum" = ["dep:uu_sha1sum"]
+"coreutils.sha224sum" = ["dep:uu_sha224sum"]
+"coreutils.sha256sum" = ["dep:uu_sha256sum"]
+"coreutils.sha384sum" = ["dep:uu_sha384sum"]
+"coreutils.sha512sum" = ["dep:uu_sha512sum"]
+"coreutils.comm" = ["dep:uu_comm"]
+"coreutils.cp" = ["dep:uu_cp"]
+"coreutils.csplit" = ["dep:uu_csplit"]
+"coreutils.cut" = ["dep:uu_cut"]
+"coreutils.date" = ["dep:uu_date"]
+"coreutils.dd" = ["dep:uu_dd"]
+"coreutils.df" = ["dep:uu_df"]
+"coreutils.dir" = ["dep:uu_dir"]
+"coreutils.dircolors" = ["dep:uu_dircolors"]
+"coreutils.dirname" = ["dep:uu_dirname"]
+"coreutils.du" = ["dep:uu_du"]
+"coreutils.echo" = ["dep:uu_echo"]
+"coreutils.env" = ["dep:uu_env"]
+"coreutils.expand" = ["dep:uu_expand"]
+"coreutils.expr" = ["dep:uu_expr"]
+"coreutils.factor" = ["dep:uu_factor"]
+"coreutils.false" = ["dep:uu_false"]
+"coreutils.fmt" = ["dep:uu_fmt"]
+"coreutils.fold" = ["dep:uu_fold"]
+"coreutils.head" = ["dep:uu_head"]
+"coreutils.hostname" = ["dep:uu_hostname"]
+"coreutils.join" = ["dep:uu_join"]
+"coreutils.link" = ["dep:uu_link"]
+"coreutils.ln" = ["dep:uu_ln"]
+"coreutils.ls" = ["dep:uu_ls"]
+"coreutils.mkdir" = ["dep:uu_mkdir"]
+"coreutils.mktemp" = ["dep:uu_mktemp"]
+"coreutils.more" = ["dep:uu_more"]
+"coreutils.mv" = ["dep:uu_mv"]
+"coreutils.nl" = ["dep:uu_nl"]
+"coreutils.nproc" = ["dep:uu_nproc"]
+"coreutils.numfmt" = ["dep:uu_numfmt"]
+"coreutils.od" = ["dep:uu_od"]
+"coreutils.paste" = ["dep:uu_paste"]
+"coreutils.pr" = ["dep:uu_pr"]
+"coreutils.printenv" = ["dep:uu_printenv"]
+"coreutils.printf" = ["dep:uu_printf"]
+"coreutils.ptx" = ["dep:uu_ptx"]
+"coreutils.pwd" = ["dep:uu_pwd"]
+"coreutils.readlink" = ["dep:uu_readlink"]
+"coreutils.realpath" = ["dep:uu_realpath"]
+"coreutils.rm" = ["dep:uu_rm"]
+"coreutils.rmdir" = ["dep:uu_rmdir"]
+"coreutils.seq" = ["dep:uu_seq"]
+"coreutils.shred" = ["dep:uu_shred"]
+"coreutils.shuf" = ["dep:uu_shuf"]
+"coreutils.sleep" = ["dep:uu_sleep"]
+"coreutils.sort" = ["dep:uu_sort"]
+"coreutils.split" = ["dep:uu_split"]
+"coreutils.sum" = ["dep:uu_sum"]
+"coreutils.sync" = ["dep:uu_sync"]
+"coreutils.tac" = ["dep:uu_tac"]
+"coreutils.tail" = ["dep:uu_tail"]
+"coreutils.tee" = ["dep:uu_tee"]
+"coreutils.test" = ["dep:uu_test"]
+"coreutils.touch" = ["dep:uu_touch"]
+"coreutils.tr" = ["dep:uu_tr"]
+"coreutils.true" = ["dep:uu_true"]
+"coreutils.truncate" = ["dep:uu_truncate"]
+"coreutils.tsort" = ["dep:uu_tsort"]
+"coreutils.uname" = ["dep:uu_uname"]
+"coreutils.unexpand" = ["dep:uu_unexpand"]
+"coreutils.uniq" = ["dep:uu_uniq"]
+"coreutils.unlink" = ["dep:uu_unlink"]
+"coreutils.vdir" = ["dep:uu_vdir"]
+"coreutils.wc" = ["dep:uu_wc"]
+"coreutils.whoami" = ["dep:uu_whoami"]
+"coreutils.yes" = ["dep:uu_yes"]
 
 [lints]
 workspace = true
@@ -281,91 +369,3 @@ uu_vdir = { version = "0.13.0", optional = true }
 uu_wc = { version = "0.13.0", optional = true }
 uu_whoami = { version = "0.13.0", optional = true }
 uu_yes = { version = "0.13.0", optional = true }
-
-# The `register!` macro in src/lib.rs names each utility crate as a bare
-# identifier, which machete does not recognise as a use.
-[package.metadata.cargo-machete]
-ignored = [
-  "uu_arch",
-  "uu_b2sum",
-  "uu_base32",
-  "uu_base64",
-  "uu_basename",
-  "uu_basenc",
-  "uu_cat",
-  "uu_cksum",
-  "uu_comm",
-  "uu_cp",
-  "uu_csplit",
-  "uu_cut",
-  "uu_date",
-  "uu_dd",
-  "uu_df",
-  "uu_dir",
-  "uu_dircolors",
-  "uu_dirname",
-  "uu_du",
-  "uu_echo",
-  "uu_env",
-  "uu_expand",
-  "uu_expr",
-  "uu_factor",
-  "uu_false",
-  "uu_fmt",
-  "uu_fold",
-  "uu_head",
-  "uu_hostname",
-  "uu_join",
-  "uu_link",
-  "uu_ln",
-  "uu_ls",
-  "uu_md5sum",
-  "uu_mkdir",
-  "uu_mktemp",
-  "uu_more",
-  "uu_mv",
-  "uu_nl",
-  "uu_nproc",
-  "uu_numfmt",
-  "uu_od",
-  "uu_paste",
-  "uu_pr",
-  "uu_printenv",
-  "uu_printf",
-  "uu_ptx",
-  "uu_pwd",
-  "uu_readlink",
-  "uu_realpath",
-  "uu_rm",
-  "uu_rmdir",
-  "uu_seq",
-  "uu_sha1sum",
-  "uu_sha224sum",
-  "uu_sha256sum",
-  "uu_sha384sum",
-  "uu_sha512sum",
-  "uu_shred",
-  "uu_shuf",
-  "uu_sleep",
-  "uu_sort",
-  "uu_split",
-  "uu_sum",
-  "uu_sync",
-  "uu_tac",
-  "uu_tail",
-  "uu_tee",
-  "uu_test",
-  "uu_touch",
-  "uu_tr",
-  "uu_true",
-  "uu_truncate",
-  "uu_tsort",
-  "uu_uname",
-  "uu_unexpand",
-  "uu_uniq",
-  "uu_unlink",
-  "uu_vdir",
-  "uu_wc",
-  "uu_whoami",
-  "uu_yes",
-]

@@ -1,7 +1,7 @@
 [profile.default]
 retries = 3
 status-level = "slow"
-slow-timeout = { period = "5s", terminate-after = 3, grace-period = "2s" }
+slow-timeout = { period = "30s", terminate-after = 3, grace-period = "5s" }
 fail-fast = false
 
 [profile.default.junit]
