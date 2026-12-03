@@ -147,6 +147,7 @@ pub(crate) fn describe(
     match resolved {
         Resolved::Alias(target) => writeln!(writer, "{name} is aliased to `{target}'"),
         Resolved::Keyword => writeln!(writer, "{name} is a shell keyword"),
+        // ast-grep-ignore: no-escaped-newline
         Resolved::Function(def) => writeln!(writer, "{name} is a function\n{def}"),
         Resolved::Builtin => writeln!(writer, "{name} is a shell builtin"),
         Resolved::File { path, hashed } => {

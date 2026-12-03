@@ -123,6 +123,7 @@ pub(super) fn close(text: &mut String) {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use super::*;
 

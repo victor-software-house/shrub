@@ -417,6 +417,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use std::iter;
 

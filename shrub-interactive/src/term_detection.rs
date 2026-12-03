@@ -398,6 +398,7 @@ fn try_detect_terminal_from_prog_var(env: &impl TerminalEnvironment) -> Option<K
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use std::collections::HashMap;
 

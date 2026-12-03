@@ -193,6 +193,7 @@ fn is_word_char(c: char) -> bool {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use super::*;
 

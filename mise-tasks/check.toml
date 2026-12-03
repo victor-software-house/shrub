@@ -1,0 +1,6 @@
+# Repository-owned checks that join check:repo automatically via tags = ["check"].
+
+["check:workflows"]
+description = "Workflow security audit (zizmor, offline)"
+tags = ["check"]
+run = "zizmor --offline .github"

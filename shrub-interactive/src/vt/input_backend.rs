@@ -111,6 +111,7 @@ impl<T: Terminal> InputBackend for VtInputBackend<T> {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use std::pin::pin;
     use std::sync::{Arc, PoisonError};

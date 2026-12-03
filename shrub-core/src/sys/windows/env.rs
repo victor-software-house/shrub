@@ -97,6 +97,7 @@ fn normalize_env_name(name: &str) -> String {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use super::*;
 

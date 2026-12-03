@@ -3,6 +3,7 @@
 # from upstream, and a lint is no reason to break it.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+allow-panic-in-tests = true
 # The template disallows concat!, but tracing expands its target: form through
 # concat!, shrub logs with explicit targets everywhere, and its builtins build
 # static strings with concat!.

@@ -455,6 +455,7 @@ impl<'a> LineEditor<'a> {
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn, reason = "assertions in tests")]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use std::io;
 
@@ -826,6 +827,7 @@ mod tests {
             &mut out,
             80,
         )?;
+        // ast-grep-ignore: no-escaped-newline
         assert_eq!(out, b"$ x\nabove\n");
         Ok(())
     }

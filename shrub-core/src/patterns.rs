@@ -590,6 +590,7 @@ pub(crate) fn remove_smallest_matching_suffix<'a>(
 
 #[cfg(test)]
 #[expect(clippy::panic_in_result_fn)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use std::fs;
 

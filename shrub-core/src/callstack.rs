@@ -669,6 +669,7 @@ impl CallStack {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use std::path::PathBuf;
 

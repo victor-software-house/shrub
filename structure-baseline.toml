@@ -1,0 +1,23 @@
+# Tracked Rust source files over 800 non-test lines at adoption.
+# Entries may only shrink and must be removed once they drop within limits.
+# Regenerate once at adoption with
+# `mise run check:structure -- --write-baseline`.
+
+[files]
+"shrub-core/src/commands.rs" = 1010
+"shrub-core/src/completion.rs" = 1547
+"shrub-core/src/expansion.rs" = 2357
+"shrub-core/src/interp.rs" = 2128
+"shrub-core/src/namedoptions.rs" = 879
+"shrub-core/src/variables.rs" = 1171
+"shrub-parser/src/ast.rs" = 2412
+"shrub-parser/src/parser/peg.rs" = 837
+"shrub-parser/src/tokenizer.rs" = 1972
+"shrub-parser/src/word.rs" = 1341
+"xtask/src/e2e.rs" = 1235
+
+[directories]
+"shrub-builtins/src" = 56
+"shrub-core/src" = 46
+"shrub-core/src/shell" = 19
+"shrub-interactive/src" = 16

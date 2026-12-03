@@ -80,6 +80,7 @@ fn file(dir: &Path, name: &str, text: &str) -> Result<(PathBuf, String)> {
 #[tokio::test(flavor = "multi_thread")]
 async fn cat_starts_a_windowed_file_at_its_first_byte() -> Result<()> {
     let dir = tempfile::tempdir()?;
+    // ast-grep-ignore: no-escaped-newline
     let (path, word) = file(dir.path(), "out", "dropped\nkept\n")?;
     let lines = output(&path, 8, &format!("cat {word}")).await?;
     assert_eq!(lines, ["kept"]);
@@ -89,6 +90,7 @@ async fn cat_starts_a_windowed_file_at_its_first_byte() -> Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn head_keeps_its_options_on_a_windowed_file() -> Result<()> {
     let dir = tempfile::tempdir()?;
+    // ast-grep-ignore: no-escaped-newline
     let (path, word) = file(dir.path(), "out", "gone\none\ntwo\n")?;
     let lines = output(&path, 5, &format!("head -n 1 {word}")).await?;
     assert_eq!(lines, ["one"]);
@@ -98,7 +100,9 @@ async fn head_keeps_its_options_on_a_windowed_file() -> Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn tail_heads_each_file_when_one_of_several_is_windowed() -> Result<()> {
     let dir = tempfile::tempdir()?;
+    // ast-grep-ignore: no-escaped-newline
     let (path, windowed) = file(dir.path(), "out", "gone\none\ntwo\n")?;
+    // ast-grep-ignore: no-escaped-newline
     let (_, plain) = file(dir.path(), "plain", "a\nb\n")?;
     let lines = output(&path, 5, &format!("tail -n 1 {windowed} {plain}")).await?;
     let first = format!("==> {} <==", dir.path().join("out").display());
@@ -110,7 +114,9 @@ async fn tail_heads_each_file_when_one_of_several_is_windowed() -> Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_file_the_window_does_not_answer_for_reads_whole() -> Result<()> {
     let dir = tempfile::tempdir()?;
+    // ast-grep-ignore: no-escaped-newline
     let (path, _) = file(dir.path(), "out", "gone\nkept\n")?;
+    // ast-grep-ignore: no-escaped-newline
     let (_, plain) = file(dir.path(), "plain", "all\nof it\n")?;
     let lines = output(&path, 5, &format!("cat {plain}")).await?;
     assert_eq!(lines, ["all", "of it"]);
@@ -120,6 +126,7 @@ async fn a_file_the_window_does_not_answer_for_reads_whole() -> Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn cat_numbers_lines_across_a_windowed_and_a_plain_file() -> Result<()> {
     let dir = tempfile::tempdir()?;
+    // ast-grep-ignore: no-escaped-newline
     let (path, windowed) = file(dir.path(), "out", "gone\none\n")?;
     let (_, plain) = file(dir.path(), "plain", "two\n")?;
     let lines = output(&path, 5, &format!("cat -n {windowed} {plain}")).await?;
@@ -130,6 +137,7 @@ async fn cat_numbers_lines_across_a_windowed_and_a_plain_file() -> Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn head_quiet_prints_no_headers() -> Result<()> {
     let dir = tempfile::tempdir()?;
+    // ast-grep-ignore: no-escaped-newline
     let (path, windowed) = file(dir.path(), "out", "gone\none\n")?;
     let (_, plain) = file(dir.path(), "plain", "two\n")?;
     let lines = output(&path, 5, &format!("head -q -n 1 {windowed} {plain}")).await?;
@@ -140,6 +148,7 @@ async fn head_quiet_prints_no_headers() -> Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_path_after_double_dash_that_starts_with_a_dash_stays_a_path() -> Result<()> {
     let dir = tempfile::tempdir()?;
+    // ast-grep-ignore: no-escaped-newline
     let (path, _) = file(dir.path(), "out", "gone\none\n")?;
     file(dir.path(), "-odd", "odd\n")?;
     let lines = output_in(Some(dir.path()), &path, 5, "head -n 1 out -- -odd").await?;
@@ -150,6 +159,7 @@ async fn a_path_after_double_dash_that_starts_with_a_dash_stays_a_path() -> Resu
 #[tokio::test(flavor = "multi_thread")]
 async fn cat_reads_dash_from_its_standard_input() -> Result<()> {
     let dir = tempfile::tempdir()?;
+    // ast-grep-ignore: no-escaped-newline
     let (path, windowed) = file(dir.path(), "out", "gone\none\n")?;
     let lines = output(&path, 5, &format!("echo piped | cat {windowed} -")).await?;
     assert_eq!(lines, ["one", "piped"]);

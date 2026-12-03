@@ -16,7 +16,7 @@ shrub-shell → shrub-interactive → shrub-core → shrub-parser
 - `shrub-core/src/shell.rs` holds the `Shell` struct; shells are created with `Shell::builder()`.
 - `shrub-core/src/lib.rs` holds the public exports.
 - `shrub/src/main.rs` is the only binary; it calls the CLI entry point, `shrub_shell::entry::run`.
-- Platform-specific code in `shrub-core` lives under its `sys` module; `check:sys-boundary` flags target cfgs elsewhere, and a deliberate exception carries `// ast-grep-ignore: platform-cfg-outside-sys`.
+- Platform-specific code in `shrub-core` lives under its `sys` module; `lint:patterns` flags target cfgs elsewhere via `.ast-grep/rules/platform-cfg-outside-sys.yml`, and a deliberate exception carries `// ast-grep-ignore: platform-cfg-outside-sys`.
 
 ## Tasks
 
@@ -24,17 +24,18 @@ mise pins every tool, and the tasks are the only supported commands.
 
 | Task | What it runs |
 |:--|:--|
-| `mise run verify` | Toolchain pins, format, clippy, feature checks, tests, doc-tests, cargo-deny, unused crates, repository checks |
+| `mise run verify` | Every offline check locally (`verify:static`, `verify:lint`, `verify:test`, `verify:doc`, `verify:features`, `check:versions`) |
 | `mise run format` | rustfmt check on the pinned nightly |
 | `mise run test` | Unit, integration and compatibility tests with the default features |
-| `mise run check:repo` | TOML format, Markdown, spelling, workflow lint, and `check:local` |
-| `mise run check:local` | The sys-boundary rule (ast-grep) and the workflow audit (zizmor) |
+| `mise run check:repo` | TOML lint and format, Markdown, spelling, workflow lint, mise layout, and `check:workflows` |
+| `mise run lint:patterns` | Rust ast-grep practice rules and the `shrub-core` sys-boundary rule |
 
-`mise.toml` composes `verify` from the shared Rust tasks of the public actions repository, included by `git::` URL at the commit the template pins; `check:features` is the template's starter `mise-tasks/check/features.sh`, and `check:local` is `mise-tasks/check/local.sh`, which runs `check:sys-boundary` and `check:workflows`.
-`ci.yml` and `template.yml` call the actions repository's shared workflows, reported as `verify / Verify` and `template / Template`; the drift check fails only a pull request that changes `.copier-answers.yml` without reaching the newest tag, and a push to `main` or the daily run keeps a "Template update available" issue open while a newer tag would change a file. Verify's 30-minute limit comes from the `verify_timeout` answer, because a cold build takes 15 to 21 minutes.
-`test` overrides the shared one in `mise.toml`, because the compatibility suite and shrub-parser's stub `winnow-parser` feature need the default features.
-CI runs `verify` on x86_64 Linux, and `.github/workflows/test.yml` runs `test` on macOS and arm64 Linux.
-lefthook runs `format` before a commit, and lints the pushed commits and scans for credentials before a push; the pull request's CI runs `verify`.
+The shared tasks live in `.config/mise/conf.d/` and `.config/mise/scripts/`; `mise-tasks/verify.toml` defines the CI shards (`verify:static`, `verify:lint`, `verify:test`, `verify:doc`, `verify:features`), `mise-tasks/check.toml` adds `check:workflows` (zizmor) to `check:repo`, and `mise-tasks/check/features.sh` defines `check:features`.
+`ci.yml` and `template.yml` call the actions repository's shared workflows, reported as `verify / Verify` and `template / Template`; the drift check fails only a pull request that changes `.copier-answers.yml` without reaching the newest tag, and the daily run keeps a "Template update available" issue open while a newer tag would change a file.
+Verify's 30-minute limit comes from the `verify_timeout` answer, because a cold build takes 15 to 21 minutes.
+`test` and `verify:test` extend `rust:nextest` with `shrub`'s default features and listing/read-window builtins, because `experimental` bundles uutils coreutils and `shrub-parser`'s stub `winnow-parser` feature fails by design.
+CI runs `verify:static` in `Static checks` and fans out `Lint`, `Tests 1/2`, `Tests 2/2`, `Docs`, and `Features` in parallel on x86_64 Linux, while `.github/workflows/test.yml` runs `test` on macOS and arm64 Linux.
+lefthook runs `format` before a commit, and lints the pushed commits and scans for credentials before a push; the pull request's CI runs the full gate.
 `cargo xtask` stays for the test runner and generated docs; see [docs/how-to/run-tests.md](docs/how-to/run-tests.md).
 
 ## Tests

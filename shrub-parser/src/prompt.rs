@@ -166,6 +166,7 @@ pub fn parse(s: &str) -> Result<Vec<PromptPiece>, error::WordParseError> {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use anyhow::Result;
     use pretty_assertions::assert_eq;

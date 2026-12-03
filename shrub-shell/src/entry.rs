@@ -676,6 +676,7 @@ fn try_reset_terminal_to_defaults() -> Result<(), io::Error> {
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use anyhow::Result;
     use pretty_assertions::{assert_eq, assert_matches};

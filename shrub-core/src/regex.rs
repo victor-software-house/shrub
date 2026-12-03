@@ -244,6 +244,7 @@ pub(crate) const fn regex_char_is_special(c: char) -> bool {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use super::*;
 

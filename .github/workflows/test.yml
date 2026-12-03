@@ -10,12 +10,6 @@ on:
   # The merge queue runs these on the commit that lands, so a push to main
   # has already passed and runs nothing.
   merge_group:
-  # A merge_group run saves its build cache on its queue branch, which no pull
-  # request can restore from, so the daily refresh job dispatches this
-  # workflow on the default branch, whose run saves the cache pull requests
-  # restore from.
-  schedule:
-    - cron: "41 8 * * *"
   workflow_dispatch:
 
 permissions:
@@ -25,32 +19,25 @@ env:
   MISE_ENV: ci
 
 concurrency:
-  group: test-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
+  group: >-
+    test-${{ github.workflow }}-${{ github.event_name == 'merge_group' && format('queue-{0}',
+    github.event.merge_group.base_ref) || format('{0}-{1}{2}', github.event_name,
+    github.event.pull_request.number || github.ref_name, github.event.pull_request.draft && '-draft'
+    || '') }}
   cancel-in-progress: true
 
 jobs:
-  refresh:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 2
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch Test on the default branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          WORKFLOW: ${{ github.workflow_ref }}
-        run: |
-          workflow=${WORKFLOW%@*}
-          gh workflow run "${workflow##*/}" --repo "$REPOSITORY" --ref main
-
   test:
-    if: ${{ !github.event.pull_request.draft && github.event_name != 'schedule' }}
+    if: ${{ !github.event.pull_request.draft }}
     name: Test (${{ matrix.os }})
     # A run takes about 8 minutes; a cold cache and the bash install add a
     # few more.
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # The mise and mbx-cache actions exchange the job's OIDC token at the
+      # release mirror for download and R2 cache credentials.
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -62,20 +49,27 @@ jobs:
         with:
           persist-credentials: false
       - name: Install locked toolchain
-        uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        uses: victor-software-house/actions/mise@25b3b3835d5dd29be9c32049ffac77fc6b9d4949 # main, 2026-12-03
         # One tool at a time: on runner image 20261021.0445.8 (macOS), with
-        # 1.99.0 and the formatting nightly installing at once, rustup fails
-        # to rename 1.99.0's rust-std `.partial` download ("No such file or
+        # stable and the formatting nightly installing at once, rustup fails
+        # to rename stable's rust-std `.partial` download ("No such file or
         # directory"). Only this step is serialized.
         env:
           MISE_JOBS: 1
         with:
-          version: 2026.11.15
+          mirror-url: ${{ secrets.RELEASE_MIRROR_URL }}
+          mirror-key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}
+          version: 2026.11.16
           cache: true
+          cache_save_post: "false"
       - name: Cache builds with mbx
-        uses: victor-software-house/mr-boxington-action@535e3459742146fa60f90ac2752e9e524c92e0f7 # v1.7.4-vsh.1
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: victor-software-house/actions/mbx-cache@25b3b3835d5dd29be9c32049ffac77fc6b9d4949 # main, 2026-12-03
         with:
-          save-on-workflow-dispatch: true
+          endpoint: ${{ secrets.RELEASE_MIRROR_URL }}
+          key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}
+          ttl-minutes: 120
       # macOS ships bash 3.2; the compatibility suite's oracle is a current
       # bash, which the harness reads from BASH_PATH.
       - name: Install current bash

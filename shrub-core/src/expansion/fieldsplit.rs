@@ -151,6 +151,7 @@ pub(super) fn split_fields(ifs: &str, expansion: Expansion) -> Vec<WordField> {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use super::*;
 

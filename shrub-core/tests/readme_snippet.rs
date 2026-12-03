@@ -3,7 +3,9 @@
 
 #![cfg(test)]
 
+// ast-grep-ignore: include-parent-path
 const README: &str = include_str!("../../README.md");
+// ast-grep-ignore: include-parent-path
 const EXAMPLE: &str = include_str!("../examples/readme.rs");
 
 /// Both files may be checked out with CRLF line endings on Windows.

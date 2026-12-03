@@ -10,6 +10,10 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+# Used only by build.rs, which machete does not scan.
+[package.metadata.cargo-machete]
+ignored = ["cfg_aliases"]
+
 [lib]
 bench = false
 
@@ -42,12 +46,8 @@ tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync"] }
 version-compare = { workspace = true }
 walkdir = { workspace = true }
 
-[target.'cfg(unix)'.dependencies]
+[target."cfg(unix)".dependencies]
 nix = { workspace = true, features = ["process"] }
-
-[build-dependencies]
-# Defines the `pty` cfg (see build.rs) used to gate pty-based test code.
-cfg_aliases = "0.2.1"
 
 # expectrl's pty support (via ptyprocess) is limited to these platforms;
 # pty-based tests are reported as unsupported elsewhere. Keep this list in sync
@@ -55,6 +55,6 @@ cfg_aliases = "0.2.1"
 [target.'cfg(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "freebsd"))'.dependencies]
 expectrl = { workspace = true }
 
-# Used only by build.rs, which machete does not scan.
-[package.metadata.cargo-machete]
-ignored = ["cfg_aliases"]
+[build-dependencies]
+# Defines the `pty` cfg (see build.rs) used to gate pty-based test code.
+cfg_aliases = "0.2.1"

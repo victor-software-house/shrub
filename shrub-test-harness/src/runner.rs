@@ -635,8 +635,10 @@ fn format_yaml_string(output: &mut String, s: &str, indent: usize) {
         }
         // If string ends with newline but lines() doesn't capture trailing
         // empty line
+        // ast-grep-ignore: no-escaped-newline
         if s.ends_with('\n') && !s.ends_with("\n\n") {
             // Already handled by literal block indicator '|'
+            // ast-grep-ignore: no-escaped-newline
         } else if s.ends_with("\n\n") {
             // Multiple trailing newlines need explicit empty lines
             let trailing_newlines = s.len() - s.trim_end_matches('\n').len();

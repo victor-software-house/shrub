@@ -10,6 +10,18 @@ readme.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+# `all-features` would also build the bundled coreutils (about 80 uutils
+# crates) and the unfinished `experimental-parser`, only to show two more
+# `CommandLineArgs` fields (`--load` and `--experimental-parser`). `schema`
+# adds the `JsonSchema` impls on the config types.
+[package.metadata.docs.rs]
+features = ["schema"]
+rustdoc-args = ["--cap-lints", "warn"]
+
+# Used only on wasm32, to enable the JavaScript backends; no code names them.
+[package.metadata.cargo-machete]
+ignored = ["getrandom", "uuid"]
+
 [lib]
 bench = false
 
@@ -58,14 +70,6 @@ experimental-parser = [
 ]
 schema = ["dep:schemars"]
 
-# `all-features` would also build the bundled coreutils (about 80 uutils
-# crates) and the unfinished `experimental-parser`, only to show two more
-# `CommandLineArgs` fields (`--load` and `--experimental-parser`). `schema`
-# adds the `JsonSchema` impls on the config types.
-[package.metadata.docs.rs]
-features = ["schema"]
-rustdoc-args = ["--cap-lints", "warn"]
-
 [lints]
 workspace = true
 
@@ -89,10 +93,10 @@ tracing = { workspace = true }
 tracing-subscriber = "0.3.23"
 human-panic = "2.0.6"
 
-[target.'cfg(not(any(unix, windows)))'.dependencies]
+[target."cfg(not(any(unix, windows)))".dependencies]
 tokio = { workspace = true, features = ["rt", "sync"] }
 
-[target.'cfg(any(unix, windows))'.dependencies]
+[target."cfg(any(unix, windows))".dependencies]
 crossterm = "0.29.0"
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync"] }
 
@@ -116,7 +120,3 @@ pretty_assertions = { workspace = true, features = ["unstable"] }
 serde = { workspace = true, features = ["derive"] }
 test-with = { workspace = true, features = ["executable"] }
 tokio = { workspace = true, features = ["time"] }
-
-# Used only on wasm32, to enable the JavaScript backends; no code names them.
-[package.metadata.cargo-machete]
-ignored = ["getrandom", "uuid"]

@@ -337,6 +337,7 @@ pub fn normalize_path_separators(s: &str) -> std::borrow::Cow<'_, str> {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use super::*;
 

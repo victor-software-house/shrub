@@ -21,6 +21,7 @@ For more information, visit https://github.com/victor-software-house/shrub.";
 // The second usage form is indented to line up under the first, past clap's
 // "Usage: " prefix.
 const USAGE: &str = color_print::cstr!(
+    // ast-grep-ignore: no-escaped-newline
     "<bold>shrub</bold> <italics>[OPTIONS]</italics>... <italics>[SCRIPT_PATH [SCRIPT_ARGS]...]</italics>\n       <bold>shrub</bold> <italics>[OPTIONS]</italics>... -c <italics>COMMAND_STRING [NAME [ARGS]...]</italics>"
 );
 
@@ -338,6 +339,7 @@ fn shrub_help_styles() -> Styles {
 }
 
 #[cfg(test)]
+// ast-grep-ignore: inline-test-module
 mod tests {
     use std::iter;
 
