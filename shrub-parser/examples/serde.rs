@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn error::Error>> {
     println!("{json}");
 
     // Demonstrate round-trip: deserialize the JSON back to AST
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
     println!("\nRound-trip deserialization:");
     let deserialized: Program = serde_json::from_str(&json)?;
     println!(

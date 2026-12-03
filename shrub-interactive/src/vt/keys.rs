@@ -391,7 +391,7 @@ const fn alt(c: char) -> KeyStroke {
 }
 
 #[cfg(test)]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use super::*;
 
@@ -445,7 +445,7 @@ mod tests {
         // Bytes that readline treats as Ctrl keys, rather than as other keys:
         // \C-h (0x08), \C-j (0x0a), and the controls past \C-z.
         assert_eq!(
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             keys(b"\x08\n\x00\x1c\x1d\x1e\x1f"),
             [
                 Some(ctrl('h')),

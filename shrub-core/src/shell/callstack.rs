@@ -347,7 +347,7 @@ impl<SE: ShellExtensions> Drop for ShellGuard<'_, SE> {
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::iter;
 

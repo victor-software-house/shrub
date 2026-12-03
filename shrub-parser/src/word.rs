@@ -764,7 +764,7 @@ peg::parser! {
         rule traced<T>(e: rule<T>) -> T =
             &(input:$([_]*) {
                 #[cfg(feature = "debug-tracing")]
-                // ast-grep-ignore: no-escaped-newline
+                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 println!("[PEG_INPUT_START]\n{input}\n[PEG_TRACE_START]");
             })
             e:e()? {?
@@ -1338,7 +1338,7 @@ peg::parser! {
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn)]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;
     use insta::assert_ron_snapshot;
@@ -1477,35 +1477,35 @@ mod tests {
 
     #[test]
     fn parse_command_sub_with_unbalanced_single_quote() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\nit's here\nEOF\n)\"")?);
         Ok(())
     }
 
     #[test]
     fn parse_command_sub_with_unbalanced_backtick() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\na ` b\nEOF\n)\"")?);
         Ok(())
     }
 
     #[test]
     fn parse_command_sub_with_balanced_double_quotes() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\n\"hello\"\nEOF\n)\"")?);
         Ok(())
     }
 
     #[test]
     fn parse_command_sub_with_balanced_single_quotes() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\n'hello'\nEOF\n)\"")?);
         Ok(())
     }
 
     #[test]
     fn parse_command_sub_with_balanced_backticks() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\n`hello`\nEOF\n)\"")?);
         Ok(())
     }

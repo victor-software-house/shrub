@@ -290,7 +290,7 @@ pub fn load_config(disabled: bool, explicit_path: Option<&Path>) -> ConfigLoadRe
 }
 
 #[cfg(test)]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use super::*;
     use crate::entry;

@@ -547,7 +547,7 @@ const fn needs_ansi_c_quoting(c: char) -> bool {
 }
 
 #[cfg(test)]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use super::*;
 
@@ -602,7 +602,7 @@ mod tests {
         // Unlike `quote`, this never reaches for ANSI-C quoting; control
         // characters are emitted literally.
         assert_eq!(single_quote("a\tb"), "'a\tb'");
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(single_quote("a\nb"), "'a\nb'");
         assert_eq!(single_quote("a"), "'a'");
 
@@ -626,7 +626,7 @@ mod tests {
     fn test_echo_expansion() {
         assert_echo_expands_to("a", "a");
         assert_echo_expands_to(r"\M", "\\M");
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_echo_expands_to(r"a\nb", "a\nb");
         assert_echo_expands_to(r"\a", "\x07");
         assert_echo_expands_to(r"\b", "\x08");

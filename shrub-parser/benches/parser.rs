@@ -54,7 +54,7 @@ done
 
     const PIPELINE_SCRIPT: &str = "cat file.txt | grep pattern | wc -l";
 
-    // ast-grep-ignore: long-embedded-text
+    // ast-grep-ignore: long-embedded-text -- TODO(#111)
     const COMPLEX_SCRIPT: &str = r#"
 #!/bin/bash
 # Complex script with multiple constructs

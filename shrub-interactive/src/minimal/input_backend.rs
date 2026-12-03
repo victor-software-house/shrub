@@ -91,7 +91,7 @@ impl MinimalInputBackend {
 }
 
 #[cfg(test)]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::io::Cursor;
     use std::sync::Arc;
@@ -140,24 +140,24 @@ mod tests {
 
     #[tokio::test]
     async fn stops_at_a_complete_program() {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_reads("echo one\necho two\n", "echo one\n").await;
     }
 
     #[tokio::test]
     async fn accumulates_until_complete() {
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_reads("true &&\necho yes\n", "true &&\necho yes\n").await;
         assert_reads(
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             "if true\nthen\necho yes\nfi\necho after\n",
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             "if true\nthen\necho yes\nfi\n",
         )
         .await;
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_reads("cat <<EOF\nbody\nEOF\n", "cat <<EOF\nbody\nEOF\n").await;
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_reads("echo a\\\nb\n", "echo a\\\nb\n").await;
     }
 
@@ -165,7 +165,7 @@ mod tests {
     async fn returns_incomplete_input_at_end_of_input() {
         // Truncated mid-construct: hand it over anyway so the parser reports
         // the error.
-        // ast-grep-ignore: no-escaped-newline
+        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_reads("if true\nthen\n", "if true\nthen\n").await;
     }
 
@@ -183,7 +183,7 @@ mod tests {
         MinimalInputBackend::read_program_from(
             &shell_ref,
             Some(&prompt),
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             &mut Cursor::new(b"if true\nthen\necho hi\nfi\n".as_slice()),
             &mut prompts,
         )
@@ -200,7 +200,7 @@ mod tests {
         MinimalInputBackend::read_program_from(
             &shell_ref,
             None,
-            // ast-grep-ignore: no-escaped-newline
+            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
             &mut Cursor::new(b"if true\nthen\necho hi\nfi\n".as_slice()),
             &mut prompts,
         )

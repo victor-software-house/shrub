@@ -423,7 +423,7 @@ impl Execute for ast::Pipeline {
             if timed.is_posix_output() {
                 std::write!(
                     stderr,
-                    // ast-grep-ignore: no-escaped-newline
+                    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                     "real {}\nuser {}\nsys {}\n",
                     timing::format_duration_posixly(&timing.wall),
                     timing::format_duration_posixly(&timing.user),
@@ -432,7 +432,7 @@ impl Execute for ast::Pipeline {
             } else {
                 std::write!(
                     stderr,
-                    // ast-grep-ignore: no-escaped-newline
+                    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                     "\nreal\t{}\nuser\t{}\nsys\t{}\n",
                     timing::format_duration_non_posixly(&timing.wall),
                     timing::format_duration_non_posixly(&timing.user),
@@ -2125,7 +2125,7 @@ fn setup_open_file_with_contents(contents: &str) -> Result<OpenFile, error::Erro
 #[cfg(test)]
 #[cfg(target_os = "linux")] // ast-grep-ignore: platform-cfg-outside-sys
 #[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use super::*;
     use crate::{ProfileLoadBehavior, RcLoadBehavior};

@@ -362,7 +362,7 @@ pub(crate) const fn resolve_executable_path(path: PathBuf, _working_dir: &Path) 
 }
 
 #[cfg(test)]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use super::*;
 

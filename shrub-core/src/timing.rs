@@ -95,7 +95,7 @@ pub fn format_duration_posixly(duration: &Duration) -> String {
 }
 
 #[cfg(test)]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::time::Duration;
 

@@ -100,7 +100,6 @@ depends = [
 [tasks.test]
 extends = "rust:nextest"
 description = "Unit, integration and compatibility tests with the default features and the listing and read-window builtins"
-run = []
 timeout = "30m"
 
 [tasks.test.env]

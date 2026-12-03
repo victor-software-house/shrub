@@ -202,7 +202,7 @@ impl<T> TaskHandle<Result<T, Aborted>> {
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::future::pending;
     use std::sync::atomic::{AtomicU64, Ordering};

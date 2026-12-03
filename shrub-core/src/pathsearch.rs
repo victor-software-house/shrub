@@ -181,7 +181,7 @@ where
 
 #[cfg(test)]
 #[expect(clippy::panic_in_result_fn)]
-// ast-grep-ignore: inline-test-module
+// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::fs;
 

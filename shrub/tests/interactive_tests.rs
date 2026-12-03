@@ -238,7 +238,7 @@ fn resume_pipeline_stopped_in_background() -> anyhow::Result<()> {
     // (`fg` shows the job's command once it has continued it.)
     session.send_line("fg")?;
     session.expect("exec head -n 2")?;
-    // ast-grep-ignore: no-escaped-newline
+    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
     session.send("zebra\napple\n")?;
     session
         .expect(expectrl::Regex("apple\\s+zebra"))
