@@ -1,6 +1,6 @@
 ---
 source: shrub-parser/src/tokenizer.rs
-expression: "test_tokenizer(r\"a\\\nbc\")?"
+expression: "test_tokenizer(indoc! {r\"\n        a\\\n        bc\"})?"
 ---
 TokenizerResult(
   input: "a\\\nbc",

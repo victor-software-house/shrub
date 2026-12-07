@@ -3,6 +3,7 @@
 use std::iter;
 
 use anyhow::Result;
+use indoc::indoc;
 use shrub_core::openfiles;
 use shrub_core::openfiles::OpenFiles;
 use tokio::runtime::Builder;
@@ -13,8 +14,9 @@ async fn instantiate_shell() -> Result<shrub_core::Shell> {
 }
 
 async fn define_func(shell: &mut shrub_core::Shell) -> Result<()> {
-    let script = r#"hello() { echo "Hello, world: $@"; return 42; }
-"#;
+    let script = indoc! {r#"
+        hello() { echo "Hello, world: $@"; return 42; }
+    "#};
 
     let result = shell
         .run_string(

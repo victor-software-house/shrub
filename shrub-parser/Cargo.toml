@@ -49,6 +49,8 @@ getrandom = { workspace = true, features = ["wasm_js"] }
 uuid = { workspace = true, features = ["js"] }
 
 [dev-dependencies]
+ctl-fixture = { workspace = true }
+indoc = { workspace = true }
 anyhow = { workspace = true }
 criterion = { workspace = true, features = ["html_reports"] }
 insta = { workspace = true, features = ["glob", "ron", "yaml", "redactions"] }

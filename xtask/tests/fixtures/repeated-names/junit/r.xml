@@ -1,0 +1,4 @@
+<testsuite name="s">
+              <testcase classname="t.test_ls.TestLs" name="test_1"><failure message="m"/></testcase>
+              <testcase classname="t.test_cd.TestCd" name="test_1"/>
+            </testsuite>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+            <testsuites><testsuite name="s">
+              <testcase classname="c" name="self closing pass"/>
+              <testcase classname="c" name="pass"></testcase>
+              <testcase classname="c" name="broken"><failure message="m">body</failure></testcase>
+              <testcase classname="c" name="left out"><skipped/></testcase>
+              <testcase classname="c" name="known gap">
+                <skipped type="pytest.xfail" message="issue #1"/>
+              </testcase>
+            </testsuite></testsuites>

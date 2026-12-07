@@ -10,6 +10,7 @@ use std::{env, process};
 
 use anyhow::Result;
 use clap::Parser;
+use ctl_fixture::fixtures;
 use shrub_test_harness::{
     OracleConfig, RunnerConfig, ShellConfig, TestMode, TestOptions, TestRunner, WhichShell, util,
 };
@@ -87,7 +88,7 @@ async fn run_compat_tests(mut options: TestOptions) -> Result<bool> {
 
     // Resolve test cases directory (now under compat/).
     let test_cases_dir = options.test_cases_path.as_deref().map_or_else(
-        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/cases/compat"),
+        || fixtures!("cases/compat").path().to_path_buf(),
         ToOwned::to_owned,
     );
 

@@ -10,6 +10,7 @@
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use anyhow::Result;
+use ctl_fixture::suite;
 
 /// A background command that is still running when the test looks at the job
 /// tables; `kill_external_commands_on_drop` stops it when its shell is dropped.
@@ -82,7 +83,8 @@ async fn the_copy_starts_with_an_empty_job_table() -> Result<()> {
 async fn changes_in_a_dropped_copy_do_not_reach_the_shell() -> Result<()> {
     let mut shell = new_shell().await?;
     run(&mut shell, "FOO=before").await?;
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("cwd");
 
     let mut copy = shell.fork_state();
     run(&mut copy, "FOO=after; f() { /bin/true; }").await?;
@@ -100,7 +102,8 @@ async fn changes_in_a_dropped_copy_do_not_reach_the_shell() -> Result<()> {
 async fn a_kept_copy_carries_its_changes() -> Result<()> {
     let mut shell = new_shell().await?;
     run(&mut shell, "FOO=before").await?;
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("cwd");
 
     let mut copy = shell.fork_state();
     run(&mut copy, "FOO=after; f() { /bin/true; }").await?;

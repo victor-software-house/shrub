@@ -696,6 +696,7 @@ fn default_error_formatter<EF: extensions::ErrorFormatter>() -> EF {
 mod tests {
     use std::time::{Duration, Instant};
 
+    use ctl_fixture::suite;
     use tokio::time;
 
     use super::*;
@@ -733,7 +734,8 @@ mod tests {
     /// copied from runs its own as before.
     #[tokio::test]
     async fn an_aborted_copy_starts_no_background_job() -> Result<(), error::Error> {
-        let dir = tempfile::tempdir()?;
+        let suite = suite!();
+        let dir = suite.scenario("cwd");
         let mut shell = Shell::builder()
             .profile(ProfileLoadBehavior::Skip)
             .rc(RcLoadBehavior::Skip)
@@ -754,16 +756,13 @@ mod tests {
             .await?;
 
         let deadline = Instant::now() + Duration::from_secs(10);
-        while !dir.path().join("shell.txt").exists() {
+        while !dir.join("shell.txt").exists() {
             assert!(Instant::now() < deadline, "the shell's own job did not run");
             time::sleep(Duration::from_millis(10)).await;
         }
         // The copy's job, had it started, ran beside the shell's.
         time::sleep(Duration::from_millis(200)).await;
-        assert!(
-            !dir.path().join("copy.txt").exists(),
-            "the aborted copy's job ran"
-        );
+        assert!(!dir.join("copy.txt").exists(), "the aborted copy's job ran");
         Ok(())
     }
 

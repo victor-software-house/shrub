@@ -1,6 +1,7 @@
 //! Tests for function definition parsing.
 
 use anyhow::Result;
+use indoc::indoc;
 
 use super::{ParseResult, test_with_snapshot};
 use crate::assert_snapshot_redacted;
@@ -62,10 +63,11 @@ fn parse_function_with_stderr_redirect() -> Result<()> {
 
 #[test]
 fn parse_function_multiline() -> Result<()> {
-    let input = r"foo() {
-    echo hello
-    echo world
-}";
+    let input = indoc! {r"
+        foo() {
+            echo hello
+            echo world
+        }"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -87,10 +89,11 @@ fn parse_function_with_subshell_body() -> Result<()> {
 
 #[test]
 fn parse_function_with_local_vars() -> Result<()> {
-    let input = r"foo() {
-    local x=1
-    echo $x
-}";
+    let input = indoc! {r"
+        foo() {
+            local x=1
+            echo $x
+        }"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,

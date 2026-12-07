@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use uzers::os::unix::UserExt;
 
-use crate::{error, trace_categories};
+use crate::error;
 
 pub(crate) fn is_root() -> bool {
     uzers::get_current_uid() == 0
@@ -42,14 +42,6 @@ pub(crate) fn get_current_user_default_shell() -> Option<PathBuf> {
 )]
 pub(crate) fn get_current_uid() -> Result<u32, error::Error> {
     Ok(uzers::get_current_uid())
-}
-
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "the versions for platforms without user IDs return an error"
-)]
-pub(crate) fn get_current_gid() -> Result<u32, error::Error> {
-    Ok(uzers::get_current_gid())
 }
 
 #[expect(

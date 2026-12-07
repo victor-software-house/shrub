@@ -1,0 +1,3 @@
+cat <<-HERE
+	SOMETHING
+	HERE

@@ -1,0 +1,3 @@
+<testsuite name="s">
+                 <testcase classname="c" name="declared"><skipped type="pytest.xfail"/></testcase>
+               </testsuite>

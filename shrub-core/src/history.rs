@@ -637,6 +637,8 @@ impl<'a> Iterator for Search<'a> {
 mod tests {
     use std::fs;
 
+    use ctl_fixture::suite;
+
     use super::*;
 
     fn history(lines: &[&str]) -> Result<History, error::Error> {
@@ -858,8 +860,9 @@ mod tests {
     /// writes it all.
     #[test]
     fn flush_writes_unsaved_items_once() -> Result<(), error::Error> {
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("history");
+        let suite = suite!();
+        let root = suite.scenario("flush");
+        let path = root.join("history");
         let read = || fs::read_to_string(&path);
 
         // Imported items are already saved; added ones aren't.
@@ -1021,9 +1024,9 @@ mod tests {
     /// items that have them if asked; importing that reads them back.
     #[test]
     fn flush_and_import_round_trip_with_timestamps() -> Result<(), error::Error> {
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("history");
-        fs::write(&path, "existing\n")?;
+        let suite = suite!();
+        let root = suite.scenario("flush");
+        let path = root.file("history", "existing\n");
 
         let mut history = History::default();
         history.add(Item {

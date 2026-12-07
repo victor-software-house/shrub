@@ -107,11 +107,7 @@ impl TerminalIntegration {
     /// Returns the terminal escape sequence that should be emitted before the
     /// prompt.
     pub(crate) fn pre_prompt(&self) -> Cow<'_, str> {
-        if self.term.supports_osc_633 {
-            "\x1b]633;A\x1b\\".into()
-        } else {
-            "".into()
-        }
+        if self.term.supports_osc_633 { "\x1b]633;A\x1b\\".into() } else { "".into() }
     }
 
     /// Returns the terminal escape sequence to report the current working
@@ -163,55 +159,35 @@ impl TerminalIntegration {
     /// Returns the terminal escape sequence that should be emitted after the
     /// prompt.
     pub(crate) fn post_prompt(&self) -> Cow<'_, str> {
-        if self.term.supports_osc_633 {
-            "\x1b]633;B\x1b\\".into()
-        } else {
-            "".into()
-        }
+        if self.term.supports_osc_633 { "\x1b]633;B\x1b\\".into() } else { "".into() }
     }
 
     /// Returns the terminal escape sequence that should be emitted before the
     /// continuation prompt.
     #[expect(dead_code, reason = "no backend marks continuation lines with OSC 633")]
     pub(crate) fn pre_input_line_continuation(&self) -> Cow<'_, str> {
-        if self.term.supports_osc_633 {
-            "\x1b]633;F\x1b\\".into()
-        } else {
-            "".into()
-        }
+        if self.term.supports_osc_633 { "\x1b]633;F\x1b\\".into() } else { "".into() }
     }
 
     /// Returns the terminal escape sequence that should be emitted after the
     /// input line continuation.
     #[expect(dead_code, reason = "no backend marks continuation lines with OSC 633")]
     pub(crate) fn post_input_line_continuation(&self) -> Cow<'_, str> {
-        if self.term.supports_osc_633 {
-            "\x1b]633;G\x1b\\".into()
-        } else {
-            "".into()
-        }
+        if self.term.supports_osc_633 { "\x1b]633;G\x1b\\".into() } else { "".into() }
     }
 
     /// Returns the terminal escape sequence that should be emitted before the
     /// right-side prompt.
     #[expect(dead_code, reason = "no backend marks the right prompt with OSC 633")]
     pub(crate) fn pre_right_prompt(&self) -> Cow<'_, str> {
-        if self.term.supports_osc_633 {
-            "\x1b]633;H\x1b\\".into()
-        } else {
-            "".into()
-        }
+        if self.term.supports_osc_633 { "\x1b]633;H\x1b\\".into() } else { "".into() }
     }
 
     /// Returns the terminal escape sequence that should be emitted after the
     /// right-side prompt.
     #[expect(dead_code, reason = "no backend marks the right prompt with OSC 633")]
     pub(crate) fn post_right_prompt(&self) -> Cow<'_, str> {
-        if self.term.supports_osc_633 {
-            "\x1b]633;I\x1b\\".into()
-        } else {
-            "".into()
-        }
+        if self.term.supports_osc_633 { "\x1b]633;I\x1b\\".into() } else { "".into() }
     }
 }
 

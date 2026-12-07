@@ -4,7 +4,7 @@
 //!
 //! - **Unit tests**: Fast tests that don't execute the shrub binary (excludes
 //!   integration test binaries like shrub-compat-tests,
-//!   shrub-interactive-tests, shrub-completion-tests)
+//!   shrub-interactive-tests, it)
 //! - **Integration tests**: All workspace tests including unit tests and
 //!   integration tests that execute the shrub binary
 //! - **End-to-end tests**: Real applications' own suites (including
@@ -28,11 +28,7 @@ use crate::{common, e2e};
 
 /// Integration test binaries that are excluded from unit tests.
 /// These tests execute the shrub binary and are slower.
-const INTEGRATION_TEST_BINARIES: &[&str] = &[
-    "shrub-compat-tests",
-    "shrub-interactive-tests",
-    "shrub-completion-tests",
-];
+const INTEGRATION_TEST_BINARIES: &[&str] = &["shrub-compat-tests", "shrub-interactive-tests", "it"];
 
 #[cfg(windows)]
 const TEST_BINARIES_DISABLED_ON_WINDOWS: &[&str] = &["shrub-compat-tests"];
@@ -98,7 +94,7 @@ pub(crate) enum TestSubcommand {
     /// Run unit tests (fast tests that don't execute the shrub binary).
     ///
     /// Excludes integration test binaries: shrub-compat-tests,
-    /// shrub-interactive-tests, shrub-completion-tests.
+    /// shrub-interactive-tests, it.
     Unit(UnitTestArgs),
 
     /// Run all workspace tests (unit + integration tests).

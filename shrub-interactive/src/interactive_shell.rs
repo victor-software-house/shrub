@@ -121,11 +121,8 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
         let stdin_is_terminal = io::stdin().is_terminal();
 
         // Acquire terminal control if stdin is a terminal.
-        let terminal_control = if stdin_is_terminal {
-            Some(TerminalControl::acquire()?)
-        } else {
-            None
-        };
+        let terminal_control =
+            if stdin_is_terminal { Some(TerminalControl::acquire()?) } else { None };
 
         // Set up terminal integration if enabled *and* if stdin is a terminal.
         // Otherwise a switched-off one, which every call site below can

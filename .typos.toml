@@ -1,6 +1,6 @@
 # Spelling, checked by `mise run lint:typos`.
 [files]
-extend-exclude = ["*.lock", "/CHANGELOG.md"]
+extend-exclude = ["*.lock", "/CHANGELOG.md", "tests/fixtures/**", "*/tests/fixtures/**"]
 ignore-hidden = false
 
 [default]

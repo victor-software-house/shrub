@@ -25,7 +25,7 @@ struct TestCase {
 #[test]
 #[ignore = "not yet ready for default-enablement"]
 fn test_parser_using_yaml_test_cases() {
-    insta::glob!("../../shrub", "tests/cases/**/*.yaml", |path| {
+    insta::glob!("../../shrub", "tests/fixtures/cases/**/*.yaml", |path| {
         test_parser_using_yaml(path).unwrap();
     });
 }

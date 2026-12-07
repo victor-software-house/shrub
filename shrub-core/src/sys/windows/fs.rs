@@ -1,10 +1,15 @@
 //! Filesystem utilities for Windows.
 
+use std::borrow::Cow;
+use std::env::{self, SplitPaths};
 use std::ffi::OsStr;
+use std::fs::File;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use crate::error;
+use crate::sys::fs::PathExt;
 // Selectively re-export items from stubs that we don't override.
 pub(crate) use crate::sys::stubs::fs::MetadataExt;
 
@@ -16,11 +21,11 @@ pub(crate) use crate::sys::stubs::fs::MetadataExt;
 /// inside the running shell are not reflected here. Bash itself has no
 /// `PATHEXT` semantics, so this is generally acceptable for now.
 static PATHEXT_EXTENSIONS: LazyLock<Vec<String>> = LazyLock::new(|| {
-    std::env::var("PATHEXT")
+    env::var("PATHEXT")
         .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string())
         .split(';')
         .filter(|s| !s.is_empty())
-        .map(|s| s.to_ascii_lowercase())
+        .map(str::to_ascii_lowercase)
         .collect()
 });
 
@@ -84,7 +89,7 @@ pub(crate) fn resolve_executable_path(path: PathBuf, working_dir: &Path) -> Path
     resolve_executable(working_dir.join(&path)).unwrap_or(path)
 }
 
-impl crate::sys::fs::PathExt for Path {
+impl PathExt for Path {
     fn readable(&self) -> bool {
         self.exists()
     }
@@ -134,7 +139,7 @@ impl crate::sys::fs::PathExt for Path {
         false
     }
 
-    fn get_device_and_inode(&self) -> Result<(u64, u64), crate::error::Error> {
+    fn get_device_and_inode(&self) -> Result<(u64, u64), error::Error> {
         // TODO(windows): implement using file index / volume serial number.
         Err(error::ErrorKind::NotSupportedOnThisPlatform("get_device_and_inode").into())
     }
@@ -143,8 +148,8 @@ impl crate::sys::fs::PathExt for Path {
 /// Splits a platform-specific PATH-like value into individual paths.
 ///
 /// On Windows, this delegates to [`std::env::split_paths`].
-pub fn split_paths<T: AsRef<OsStr> + ?Sized>(s: &T) -> std::env::SplitPaths<'_> {
-    std::env::split_paths(s)
+pub fn split_paths<T: AsRef<OsStr> + ?Sized>(s: &T) -> SplitPaths<'_> {
+    env::split_paths(s)
 }
 
 /// Opens a null file that will discard all I/O.
@@ -153,11 +158,8 @@ pub fn split_paths<T: AsRef<OsStr> + ?Sized>(s: &T) -> std::env::SplitPaths<'_> 
 ///
 /// Returns [`crate::error::ErrorKind::IoError`] if `NUL` cannot be opened for
 /// reading and writing.
-pub fn open_null_file() -> Result<std::fs::File, error::Error> {
-    let f = std::fs::File::options()
-        .read(true)
-        .write(true)
-        .open("NUL")?;
+pub fn open_null_file() -> Result<File, error::Error> {
+    let f = File::options().read(true).write(true).open("NUL")?;
     Ok(f)
 }
 
@@ -169,12 +171,10 @@ pub fn open_null_file() -> Result<std::fs::File, error::Error> {
 /// Returns `Some(Err(_))` with an I/O error if `path` is the absolute
 /// `dev/null` path and `NUL` cannot be opened. Returns `None` for any other
 /// path.
-pub fn try_open_special_file(path: &Path) -> Option<Result<std::fs::File, std::io::Error>> {
-    if path.ends_with("dev/null") && path.is_absolute() {
-        Some(open_null_file().map_err(std::io::Error::other))
-    } else {
-        None
-    }
+#[must_use]
+pub fn try_open_special_file(path: &Path) -> Option<Result<File, io::Error>> {
+    (path.ends_with("dev/null") && path.is_absolute())
+        .then(|| open_null_file().map_err(io::Error::other))
 }
 
 /// Returns the default paths where executables are typically found on Windows.
@@ -184,13 +184,14 @@ pub(crate) fn get_default_executable_search_paths() -> Vec<PathBuf> {
 
 /// Returns the default paths where standard system utilities are found on
 /// Windows.
+#[must_use]
 pub fn get_default_standard_utils_paths() -> Vec<PathBuf> {
     default_system_paths()
 }
 
 fn default_system_paths() -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    if let Ok(sysroot) = std::env::var("SystemRoot") {
+    if let Ok(sysroot) = env::var("SystemRoot") {
         paths.push(PathBuf::from(&sysroot).join("system32"));
         paths.push(PathBuf::from(&sysroot));
         paths.push(PathBuf::from(&sysroot).join("System32").join("Wbem"));
@@ -201,7 +202,7 @@ fn default_system_paths() -> Vec<PathBuf> {
                 .join("v1.0"),
         );
     }
-    if let Ok(userprofile) = std::env::var("USERPROFILE") {
+    if let Ok(userprofile) = env::var("USERPROFILE") {
         paths.push(
             PathBuf::from(userprofile)
                 .join("AppData")
@@ -216,6 +217,7 @@ fn default_system_paths() -> Vec<PathBuf> {
 /// Returns the path to the system-wide shell profile script.
 ///
 /// On Windows, no system profile is loaded by default.
+#[must_use]
 pub const fn get_system_profile_path() -> Option<&'static Path> {
     None
 }
@@ -223,6 +225,7 @@ pub const fn get_system_profile_path() -> Option<&'static Path> {
 /// Returns the path to the system-wide shell rc script.
 ///
 /// On Windows, no system rc file is loaded by default.
+#[must_use]
 pub const fn get_system_rc_path() -> Option<&'static Path> {
     None
 }
@@ -231,6 +234,7 @@ pub const fn get_system_rc_path() -> Option<&'static Path> {
 ///
 /// On Windows, filesystems are typically case-insensitive, so this returns
 /// `true`.
+#[must_use]
 pub const fn default_case_insensitive_path_expansion() -> bool {
     true
 }
@@ -241,6 +245,7 @@ const PATH_SEPARATORS: [char; 2] = ['/', '\\'];
 /// Returns true if the string contains a path separator character.
 ///
 /// On Windows, both `/` and `\` are considered path separators.
+#[must_use]
 pub fn contains_path_separator(s: &str) -> bool {
     s.contains(PATH_SEPARATORS)
 }
@@ -248,6 +253,7 @@ pub fn contains_path_separator(s: &str) -> bool {
 /// Returns true if the string ends with a path separator character.
 ///
 /// On Windows, both `/` and `\` are considered path separators.
+#[must_use]
 pub fn ends_with_path_separator(s: &str) -> bool {
     s.ends_with(PATH_SEPARATORS)
 }
@@ -255,6 +261,7 @@ pub fn ends_with_path_separator(s: &str) -> bool {
 /// Returns the string with a trailing path separator removed, if present.
 ///
 /// On Windows, both `/` and `\` are considered path separators.
+#[must_use]
 pub fn strip_path_separator_suffix(s: &str) -> &str {
     s.strip_suffix(PATH_SEPARATORS).unwrap_or(s)
 }
@@ -262,6 +269,7 @@ pub fn strip_path_separator_suffix(s: &str) -> &str {
 /// Finds the byte index of the last path separator in the string.
 ///
 /// On Windows, both `/` and `\` are considered path separators.
+#[must_use]
 pub fn rfind_path_separator(s: &str) -> Option<usize> {
     s.rfind(PATH_SEPARATORS)
 }
@@ -286,6 +294,7 @@ pub fn split_path_for_pattern(s: &str) -> impl Iterator<Item = &str> {
 /// leading empty component causes them to be treated as if they were rooted
 /// at `/`, which drops the server/share portion. Supporting UNC requires
 /// peeking further into the component list.
+#[must_use]
 pub fn pattern_path_root(first_component: &str) -> Option<PathBuf> {
     if first_component.is_empty() {
         // Leading separator, e.g. `/foo` split into ["", "foo"].
@@ -328,11 +337,12 @@ pub fn push_path_for_pattern(path: &mut PathBuf, component: &str) {
 ///
 /// On Windows, replaces `\` with `/` since backslash is the shell escape
 /// character.
-pub fn normalize_path_separators(s: &str) -> std::borrow::Cow<'_, str> {
+#[must_use]
+pub fn normalize_path_separators(s: &str) -> Cow<'_, str> {
     if s.contains('\\') {
-        std::borrow::Cow::Owned(s.replace('\\', "/"))
+        Cow::Owned(s.replace('\\', "/"))
     } else {
-        std::borrow::Cow::Borrowed(s)
+        Cow::Borrowed(s)
     }
 }
 

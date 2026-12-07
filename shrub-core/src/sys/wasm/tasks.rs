@@ -1,5 +1,7 @@
 //! Tasks run on tokio's (single-threaded) runtime.
 
+use std::future;
+
 use futures::FutureExt as _;
 
 use crate::error;
@@ -34,5 +36,5 @@ where
     F: Future + Send + 'static,
     F::Output: Send + Sync + 'static,
 {
-    spawn(future).map(|result| TaskHandle::from_future(std::future::ready(result)))
+    spawn(future).map(|result| TaskHandle::from_future(future::ready(result)))
 }

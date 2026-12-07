@@ -33,6 +33,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use anyhow::Context;
+use ctl_fixture::suite;
 use expectrl::process::unix::{PtyStream, UnixProcess};
 use expectrl::stream::log::LogStream;
 use expectrl::{Expect, Session, session};
@@ -79,7 +80,8 @@ fn default_backend_login_flag_starts_promptly() -> anyhow::Result<()> {
 /// asserts on command output rather than a specific prompt string.
 #[test]
 fn login_flag_with_empty_home_starts_promptly() -> anyhow::Result<()> {
-    let empty_home = tempfile::tempdir()?;
+    let suite = suite!();
+    let empty_home = suite.scenario("home");
 
     let shell_path = assert_cmd::cargo::cargo_bin!("shrub");
     let mut cmd = Command::new(shell_path);

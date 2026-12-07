@@ -6,11 +6,11 @@
 #![cfg(test)]
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
-use std::fs;
 use std::iter::empty;
 use std::time::Duration;
 
 use anyhow::Result;
+use ctl_fixture::suite;
 use shrub_core::traps::TrapSignal;
 use tokio::time;
 
@@ -67,11 +67,12 @@ async fn cancelled_command_drops_its_assignments() -> Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelled_sourced_script_is_left() -> Result<()> {
     let mut shell = new_shell().await?;
-    let script = tempfile::NamedTempFile::new()?;
-    fs::write(script.path(), BLOCK)?;
+    let suite = suite!();
+    let root = suite.scenario("source");
+    let script = root.file("block.sh", BLOCK);
 
     let params = shell.default_exec_params();
-    cancel(shell.source_script(script.path(), empty::<String>(), &params)).await;
+    cancel(shell.source_script(&script, empty::<String>(), &params)).await;
 
     assert!(!shell.in_sourced_script());
     assert_eq!(shell.call_stack().script_source_depth(), 0);

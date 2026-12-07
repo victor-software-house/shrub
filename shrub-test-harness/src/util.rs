@@ -13,13 +13,9 @@ use descape::UnescapeExt;
 /// For example: "ubuntu", "opensuse-tumbleweed", "fedora", etc.
 #[must_use]
 pub fn get_host_os_id() -> Option<String> {
-    os_release::OsRelease::new().ok().and_then(|info| {
-        if info.id.is_empty() {
-            None
-        } else {
-            Some(info.id)
-        }
-    })
+    os_release::OsRelease::new()
+        .ok()
+        .and_then(|info| if info.id.is_empty() { None } else { Some(info.id) })
 }
 
 /// Reads and processes the expectrl log output.

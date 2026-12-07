@@ -1,6 +1,6 @@
 ---
 source: shrub-parser/src/tokenizer.rs
-expression: "test_tokenizer(r\"echo $(cat <<HERE\nTEXT\nHERE\n)\")?"
+expression: "test_tokenizer(indoc!\n{r\"\n                echo $(cat <<HERE\n                TEXT\n                HERE\n                )\"})?"
 ---
 TokenizerResult(
   input: "echo $(cat <<HERE\nTEXT\nHERE\n)",

@@ -10,64 +10,90 @@ use shrub_core::{ExecutionExitCode, ExecutionResult, builtins, namedoptions, var
 crate::minus_or_plus_flag_arg!(
     ExportVariablesOnModification,
     'a',
+    "+a",
     "Export variables on modification"
 );
 crate::minus_or_plus_flag_arg!(
     NotifyJobTerminationImmediately,
     'b',
+    "+b",
     "Notify job termination immediately"
 );
 crate::minus_or_plus_flag_arg!(
     ExitOnNonzeroCommandExit,
     'e',
+    "+e",
     "Exit on nonzero command exit"
 );
-crate::minus_or_plus_flag_arg!(DisableFilenameGlobbing, 'f', "Disable filename globbing");
-crate::minus_or_plus_flag_arg!(RememberCommandLocations, 'h', "Remember command locations");
+crate::minus_or_plus_flag_arg!(
+    DisableFilenameGlobbing,
+    'f',
+    "+f",
+    "Disable filename globbing"
+);
+crate::minus_or_plus_flag_arg!(
+    RememberCommandLocations,
+    'h',
+    "+h",
+    "Remember command locations"
+);
 crate::minus_or_plus_flag_arg!(
     PlaceAllAssignmentArgsInCommandEnv,
     'k',
+    "+k",
     "Place all assignment args in command environment"
 );
-crate::minus_or_plus_flag_arg!(EnableJobControl, 'm', "Enable job control");
-crate::minus_or_plus_flag_arg!(DoNotExecuteCommands, 'n', "Do not execute commands");
-crate::minus_or_plus_flag_arg!(RealEffectiveUidMismatch, 'p', "Real effective UID mismatch");
-crate::minus_or_plus_flag_arg!(ExitAfterOneCommand, 't', "Exit after one command");
+crate::minus_or_plus_flag_arg!(EnableJobControl, 'm', "+m", "Enable job control");
+crate::minus_or_plus_flag_arg!(DoNotExecuteCommands, 'n', "+n", "Do not execute commands");
+crate::minus_or_plus_flag_arg!(
+    RealEffectiveUidMismatch,
+    'p',
+    "+p",
+    "Real effective UID mismatch"
+);
+crate::minus_or_plus_flag_arg!(ExitAfterOneCommand, 't', "+t", "Exit after one command");
 crate::minus_or_plus_flag_arg!(
     TreatUnsetVariablesAsError,
     'u',
+    "+u",
     "Treat unset variables as error"
 );
-crate::minus_or_plus_flag_arg!(PrintShellInputLines, 'v', "Print shell input lines");
+crate::minus_or_plus_flag_arg!(PrintShellInputLines, 'v', "+v", "Print shell input lines");
 crate::minus_or_plus_flag_arg!(
     PrintCommandsAndArguments,
     'x',
+    "+x",
     "Print commands and arguments"
 );
-crate::minus_or_plus_flag_arg!(PerformBraceExpansion, 'B', "Perform brace expansion");
+crate::minus_or_plus_flag_arg!(PerformBraceExpansion, 'B', "+B", "Perform brace expansion");
 crate::minus_or_plus_flag_arg!(
     DisallowOverwritingRegularFilesViaOutputRedirection,
     'C',
+    "+C",
     "Disallow overwriting regular files via output redirection"
 );
 crate::minus_or_plus_flag_arg!(
     ShellFunctionsInheritErrTrap,
     'E',
+    "+E",
     "Shell functions inherit ERR trap"
 );
 crate::minus_or_plus_flag_arg!(
     EnableBangStyleHistorySubstitution,
     'H',
+    "+H",
     "Enable bang style history substitution"
 );
 crate::minus_or_plus_flag_arg!(
     DoNotResolveSymlinksWhenChangingDir,
     'P',
+    "+P",
     "Do not resolve symlinks when changing dir"
 );
 crate::minus_or_plus_flag_arg!(
     ShellFunctionsInheritDebugAndReturnTraps,
     'T',
+    "+T",
     "Shell functions inherit DEBUG and RETURN traps"
 );
 
@@ -75,7 +101,7 @@ crate::minus_or_plus_flag_arg!(
 pub(crate) struct SetOption {
     #[arg(short = 'o', name = "setopt_enable", num_args=0..=1, value_name = "OPT")]
     enable: Option<Vec<String>>,
-    #[arg(long = concat!("+o"), name = "setopt_disable", hide = true, num_args=0..=1)]
+    #[arg(long = "+o", name = "setopt_disable", hide = true, num_args=0..=1)]
     disable: Option<Vec<String>>,
 }
 

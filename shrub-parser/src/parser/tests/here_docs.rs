@@ -1,6 +1,7 @@
 //! Tests for here-document parsing.
 
 use anyhow::Result;
+use indoc::indoc;
 
 use super::{ParseResult, test_with_snapshot};
 use crate::assert_snapshot_redacted;
@@ -8,11 +9,12 @@ use crate::parser::ParserImpl;
 
 #[test]
 fn parse_here_doc_basic() -> Result<()> {
-    let input = r"cat <<EOF
-content line 1
-content line 2
-EOF
-";
+    let input = indoc! {r"
+        cat <<EOF
+        content line 1
+        content line 2
+        EOF
+    "};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -23,9 +25,10 @@ EOF
 
 #[test]
 fn parse_here_doc_no_trailing_newline() -> Result<()> {
-    let input = r"cat <<EOF
-Something
-EOF";
+    let input = indoc! {r"
+        cat <<EOF
+        Something
+        EOF"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -48,10 +51,11 @@ fn parse_here_doc_tab_removal() -> Result<()> {
 
 #[test]
 fn parse_here_doc_quoted_delimiter() -> Result<()> {
-    let input = r"cat <<'EOF'
-$variable should not expand
-EOF
-";
+    let input = indoc! {r"
+        cat <<'EOF'
+        $variable should not expand
+        EOF
+    "};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -62,10 +66,11 @@ EOF
 
 #[test]
 fn parse_here_doc_double_quoted_delimiter() -> Result<()> {
-    let input = r#"cat <<"EOF"
-$variable should not expand
-EOF
-"#;
+    let input = indoc! {r#"
+        cat <<"EOF"
+        $variable should not expand
+        EOF
+    "#};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -76,11 +81,12 @@ EOF
 
 #[test]
 fn parse_here_doc_with_expansion() -> Result<()> {
-    let input = r"cat <<EOF
-Hello $USER
-Your home is $HOME
-EOF
-";
+    let input = indoc! {r"
+        cat <<EOF
+        Hello $USER
+        Your home is $HOME
+        EOF
+    "};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -91,9 +97,10 @@ EOF
 
 #[test]
 fn parse_here_doc_empty() -> Result<()> {
-    let input = r"cat <<EOF
-EOF
-";
+    let input = indoc! {r"
+        cat <<EOF
+        EOF
+    "};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -104,11 +111,12 @@ EOF
 
 #[test]
 fn parse_here_doc_with_command_after() -> Result<()> {
-    let input = r"cat <<EOF | grep hello
-hello world
-goodbye world
-EOF
-";
+    let input = indoc! {r"
+        cat <<EOF | grep hello
+        hello world
+        goodbye world
+        EOF
+    "};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -119,10 +127,11 @@ EOF
 
 #[test]
 fn parse_here_doc_with_fd() -> Result<()> {
-    let input = r"command 3<<EOF
-content for fd 3
-EOF
-";
+    let input = indoc! {r"
+        command 3<<EOF
+        content for fd 3
+        EOF
+    "};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,

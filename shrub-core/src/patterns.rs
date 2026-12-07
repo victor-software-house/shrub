@@ -595,9 +595,8 @@ pub(crate) fn remove_smallest_matching_suffix<'a>(
 #[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::fs;
-
     use anyhow::Result;
+    use ctl_fixture::suite;
 
     use super::*;
 
@@ -997,11 +996,10 @@ mod tests {
     /// regression guard on both platforms.
     #[test]
     fn test_relative_glob_returns_relative_paths() -> Result<()> {
-        let scratch = tempfile::tempdir()?;
-        let sub = scratch.path().join("sub");
-        fs::create_dir_all(&sub)?;
-        fs::write(sub.join("a.txt"), "")?;
-        fs::write(sub.join("b.txt"), "")?;
+        let suite = suite!();
+        let scratch = suite.scenario("glob");
+        scratch.file("sub/a.txt", "");
+        scratch.file("sub/b.txt", "");
 
         let pattern = Pattern::from("sub/*.txt").set_extended_globbing(false);
         let result = pattern.expand::<fn(&Path) -> bool>(
@@ -1035,9 +1033,10 @@ mod tests {
     /// handling changes.
     #[test]
     fn test_absolute_glob_returns_absolute_paths() -> Result<()> {
-        let scratch = tempfile::tempdir()?;
-        fs::write(scratch.path().join("one.log"), "")?;
-        fs::write(scratch.path().join("two.log"), "")?;
+        let suite = suite!();
+        let scratch = suite.scenario("glob");
+        scratch.file("one.log", "");
+        scratch.file("two.log", "");
 
         let abs_pattern = format!("{}/*.log", scratch.path().to_string_lossy());
         // Normalize to forward slashes so the test works consistently across

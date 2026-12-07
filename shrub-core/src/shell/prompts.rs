@@ -7,11 +7,7 @@ use crate::{Shell, error, extensions, prompt};
 impl<SE: extensions::ShellExtensions> Shell<SE> {
     /// Returns the default prompt string for the shell.
     const fn default_prompt(&self) -> &'static str {
-        if self.options.sh_mode {
-            "$ "
-        } else {
-            "shrub$ "
-        }
+        if self.options.sh_mode { "$ " } else { "shrub$ " }
     }
 
     /// Composes the shell's post-input, pre-command prompt, applying all

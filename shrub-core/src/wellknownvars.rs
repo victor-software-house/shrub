@@ -706,14 +706,12 @@ fn get_bash_source_value(shell: &dyn ShellState) -> ShellValue {
 /// `.`/`source`) as a single argument, matching bash.
 fn frame_bash_args(frame: &Frame, extdebug: bool) -> Option<Cow<'_, [String]>> {
     match &frame.frame_type {
-        FrameType::Script(call) => {
-            if matches!(call.call_type, ScriptCallType::Source) && frame.args.is_empty() {
-                Some(Cow::Owned(vec![call.name().into_owned()]))
-            } else {
-                Some(Cow::Borrowed(frame.args.as_slice()))
-            }
+        FrameType::Script(call)
+            if matches!(call.call_type, ScriptCallType::Source) && frame.args.is_empty() =>
+        {
+            Some(Cow::Owned(vec![call.name().into_owned()]))
         }
-        FrameType::CommandString | FrameType::InteractiveSession => {
+        FrameType::Script(_) | FrameType::CommandString | FrameType::InteractiveSession => {
             Some(Cow::Borrowed(frame.args.as_slice()))
         }
         FrameType::Function(..) => extdebug.then_some(Cow::Borrowed(frame.args.as_slice())),

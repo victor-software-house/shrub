@@ -36,11 +36,7 @@ impl SourcePosition {
         Self {
             index: self.index + offset.index,
             line: self.line + offset.line,
-            column: if offset.line == 0 {
-                self.column + offset.column
-            } else {
-                offset.column + 1
-            },
+            column: if offset.line == 0 { self.column + offset.column } else { offset.column + 1 },
         }
     }
 }

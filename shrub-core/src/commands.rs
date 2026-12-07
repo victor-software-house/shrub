@@ -724,13 +724,11 @@ pub(crate) fn execute_external_command(
     // Filter out the args; we only want strings.
     let cmd_args = args
         .iter()
-        .filter_map(|e| {
-            if let CommandArg::String(s) = e {
-                Some(s)
-            } else {
-                None
-            }
-        })
+        .filter_map(
+            |e| {
+                if let CommandArg::String(s) = e { Some(s) } else { None }
+            },
+        )
         .collect::<Vec<_>>();
 
     // Before we lose ownership of the open files, figure out if stdin will be a

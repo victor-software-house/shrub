@@ -11,11 +11,12 @@ use std::ffi::OsString;
 use std::fs::Permissions;
 use std::io::Read as _;
 use std::os::fd::OwnedFd;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::{fs, io};
 
+use ctl_fixture::{Root, suite};
 #[cfg(target_os = "linux")]
 use nix::errno::Errno;
 use shrub_process::{Error, Group, Spawn, SpawnOptions, SpawnedProcess, spawn};
@@ -171,19 +172,19 @@ async fn a_process_limit_is_refused_before_anything_is_called() -> anyhow::Resul
 }
 
 /// Writes an executable file with no `#!` line that prints `ran`.
-fn script_without_shebang(dir: &Path) -> anyhow::Result<PathBuf> {
+fn script_without_shebang(root: &Root<'_>) -> anyhow::Result<PathBuf> {
     use std::os::unix::fs::PermissionsExt as _;
 
-    let path = dir.join("plain-script");
-    fs::write(&path, "printf ran\n")?;
+    let path = root.file("plain-script", "printf ran\n");
     fs::set_permissions(&path, Permissions::from_mode(0o755))?;
     Ok(path)
 }
 
 #[tokio::test]
 async fn the_sh_fallback_runs_a_file_with_no_shebang() -> anyhow::Result<()> {
-    let dir = tempfile::tempdir()?;
-    let script = script_without_shebang(dir.path())?;
+    let suite = suite!();
+    let root = suite.scenario("script");
+    let script = script_without_shebang(&root)?;
 
     let seen = stdout_of(Spawn::new(&script).sh_fallback(true)).await?;
 
@@ -194,8 +195,9 @@ async fn the_sh_fallback_runs_a_file_with_no_shebang() -> anyhow::Result<()> {
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn without_the_fallback_linux_spawns_with_posix_spawn() -> anyhow::Result<()> {
-    let dir = tempfile::tempdir()?;
-    let script = script_without_shebang(dir.path())?;
+    let suite = suite!();
+    let root = suite.scenario("script");
+    let script = script_without_shebang(&root)?;
 
     // glibc's `posix_spawnp` refuses a file with no `#!` line, where a fork
     // and `execvp` would run it with `/bin/sh`.

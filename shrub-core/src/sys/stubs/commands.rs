@@ -1,6 +1,7 @@
 //! Command execution utilities.
 
 use std::ffi::OsStr;
+use std::process::{Command, ExitStatus};
 
 use crate::{ShellFd, error, openfiles};
 
@@ -23,7 +24,7 @@ pub trait CommandExt {
     fn process_group(&mut self, pgroup: i32) -> &mut Self;
 }
 
-impl CommandExt for std::process::Command {
+impl CommandExt for Command {
     fn arg0<S>(&mut self, _arg: S) -> &mut Self
     where
         S: AsRef<OsStr>,
@@ -44,7 +45,7 @@ pub trait ExitStatusExt {
     fn signal(&self) -> Option<i32>;
 }
 
-impl ExitStatusExt for std::process::ExitStatus {
+impl ExitStatusExt for ExitStatus {
     fn signal(&self) -> Option<i32> {
         None
     }

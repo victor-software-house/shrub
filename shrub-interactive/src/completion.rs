@@ -5,8 +5,8 @@ use shrub_core::escape;
 use shrub_core::sys::{fs, signal};
 
 #[cfg_attr(
-    not(reedline_backend),
-    expect(dead_code, reason = "only the reedline backend completes input")
+    not(any(reedline_backend, feature = "vt")),
+    expect(dead_code, reason = "only the reedline and vt backends complete input")
 )]
 pub(crate) async fn complete_async(
     shell: &mut shrub_core::Shell<impl shrub_core::ShellExtensions>,
@@ -85,8 +85,8 @@ pub(crate) async fn complete_async(
 }
 
 #[cfg_attr(
-    all(not(test), not(reedline_backend)),
-    expect(dead_code, reason = "only the reedline backend completes input")
+    all(not(test), not(any(reedline_backend, feature = "vt"))),
+    expect(dead_code, reason = "only the reedline and vt backends complete input")
 )]
 fn postprocess_completion_candidate(
     mut candidate: String,

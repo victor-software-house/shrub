@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Result;
+use ctl_fixture::suite;
 use shrub_core::listing::{DirectoryLister, ListedEntry};
 use shrub_experimental_builtins::ShellBuilderExt as _;
 
@@ -56,7 +57,8 @@ async fn output(listed: &Path, command: &str) -> Result<Vec<String>> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ls_prints_the_listers_lines_for_a_directory_it_answers_for() -> Result<()> {
-    let listed = tempfile::tempdir()?;
+    let suite = suite!();
+    let listed = suite.scenario("listed");
     let command = format!("ls '{}'", listed.path().display());
     let lines = output(listed.path(), &command).await?;
     assert_eq!(lines, ["412.md  user  \"fix the login\""]);
@@ -65,9 +67,10 @@ async fn ls_prints_the_listers_lines_for_a_directory_it_answers_for() -> Result<
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ls_hands_any_other_directory_to_the_ls_program() -> Result<()> {
-    let listed = tempfile::tempdir()?;
-    let other = tempfile::tempdir()?;
-    fs::write(other.path().join("plain.txt"), "")?;
+    let suite = suite!();
+    let listed = suite.scenario("listed");
+    let other = suite.scenario("other");
+    other.file("plain.txt", "");
     let command = format!("PATH=/bin:/usr/bin; ls '{}'", other.path().display());
     let lines = output(listed.path(), &command).await?;
     assert_eq!(lines, ["plain.txt"]);
@@ -76,7 +79,8 @@ async fn ls_hands_any_other_directory_to_the_ls_program() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn tree_prints_the_listers_lines_and_a_count() -> Result<()> {
-    let listed = tempfile::tempdir()?;
+    let suite = suite!();
+    let listed = suite.scenario("listed");
     let command = format!("tree '{}'", listed.path().display());
     let lines = output(listed.path(), &command).await?;
     let root = listed.path().display().to_string();
@@ -94,9 +98,10 @@ async fn tree_prints_the_listers_lines_and_a_count() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ls_lists_mixed_operands_in_order_each_under_its_header() -> Result<()> {
-    let listed = tempfile::tempdir()?;
-    let other = tempfile::tempdir()?;
-    fs::write(other.path().join("plain.txt"), "")?;
+    let suite = suite!();
+    let listed = suite.scenario("listed");
+    let other = suite.scenario("other");
+    other.file("plain.txt", "");
     let command = format!(
         "PATH=/bin:/usr/bin; ls '{}' '{}'",
         other.path().display(),

@@ -92,13 +92,8 @@ fn format_prompt_piece(
             basename,
         } => format_current_working_directory(shell, tilde_replaced, basename),
         PromptPiece::Date(format) => format_date(&Zoned::now(), &format)?,
-        PromptPiece::DollarOrPound => {
-            if users::is_root() {
-                "#".to_owned()
-            } else {
-                "$".to_owned()
-            }
-        }
+        PromptPiece::DollarOrPound if users::is_root() => "#".to_owned(),
+        PromptPiece::DollarOrPound => "$".to_owned(),
         // NOTE: We mimic bash and convert \[ into \001, a.k.a.
         // RL_PROMPT_START_IGNORE. It will need to get removed before it's
         // actually displayed. While present it also has the important
@@ -106,13 +101,7 @@ fn format_prompt_piece(
         // not concatenated together, potentially resulting in incompatible
         // variable expansions. Also, we *only* do this if the shell is
         // interactive.
-        PromptPiece::EndNonPrintingSequence => {
-            if shell.options().interactive {
-                "\x02".to_owned()
-            } else {
-                String::new()
-            }
-        }
+        PromptPiece::EndNonPrintingSequence if shell.options().interactive => "\x02".to_owned(),
         PromptPiece::EscapeCharacter => "\x1b".to_owned(),
         PromptPiece::Hostname {
             only_up_to_first_dot,
@@ -140,12 +129,9 @@ fn format_prompt_piece(
             std::format!("{VERSION_MAJOR}.{VERSION_MINOR}")
         }
         // NOTE: See above note for EndNonPrintingSequence
-        PromptPiece::StartNonPrintingSequence => {
-            if shell.options().interactive {
-                "\x01".to_owned()
-            } else {
-                String::new()
-            }
+        PromptPiece::StartNonPrintingSequence if shell.options().interactive => "\x01".to_owned(),
+        PromptPiece::EndNonPrintingSequence | PromptPiece::StartNonPrintingSequence => {
+            String::new()
         }
         PromptPiece::TerminalDeviceBaseName => sys::terminal::try_get_terminal_device_path()
             .and_then(|p| p.file_name().map(|s| s.to_string_lossy().to_string()))

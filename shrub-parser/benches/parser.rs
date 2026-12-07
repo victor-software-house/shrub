@@ -19,6 +19,8 @@ mod unix {
     use std::path::{Path, PathBuf};
 
     use criterion::Criterion;
+    use ctl_fixture::fixture;
+    use indoc::indoc;
     use shrub_parser::Token;
     use shrub_parser::ast::Program;
 
@@ -49,60 +51,27 @@ mod unix {
         parse_peg(&tokens)
     }
 
-    const SAMPLE_SCRIPT: &str = r#"
-for f in A B C; do
-    echo "${f@L}" >&2
-done
-"#;
+    const SAMPLE_SCRIPT: &str = indoc! {r#"
+
+        for f in A B C; do
+            echo "${f@L}" >&2
+        done
+    "#};
 
     const SIMPLE_SCRIPT: &str = "echo hello world";
 
     const PIPELINE_SCRIPT: &str = "cat file.txt | grep pattern | wc -l";
 
-    // ast-grep-ignore: long-embedded-text -- TODO(#111)
-    const COMPLEX_SCRIPT: &str = r#"
-#!/bin/bash
-# Complex script with multiple constructs
+    const NESTED_EXPANSIONS_SCRIPT: &str = indoc! {r"
 
-function process_file() {
-    local file="$1"
-    if [[ -f "$file" ]]; then
-        while read -r line; do
-            case "$line" in
-                start*)
-                    echo "Starting: $line"
-                    ;;
-                end*)
-                    echo "Ending: $line"
-                    ;;
-                *)
-                    echo "Processing: $line"
-                    ;;
-            esac
-        done < "$file"
-    fi
-}
-
-for i in {1..10}; do
-    if (( i % 2 == 0 )); then
-        echo "$i is even" | tee -a output.txt
-    else
-        echo "$i is odd" >> output.txt
-    fi
-done
-
-process_file "input.txt" && echo "Success" || echo "Failed"
-"#;
-
-    const NESTED_EXPANSIONS_SCRIPT: &str = r"
-# Script with deeply nested expansions (tests balanced delimiter parsing)
-result=$(echo $(echo $((1 + (2 * (3 - 4))))))
-fallback=${foo:-${bar:-${baz}}}
-arithmetic=$((1 + (2 * (3 + (4 - 5)))))
-command_subst=$(ls $(pwd))
-mixed=$(echo $((1 + 2)) | cat)
-backtick=`echo (nested parens)`
-";
+        # Script with deeply nested expansions (tests balanced delimiter parsing)
+        result=$(echo $(echo $((1 + (2 * (3 - 4))))))
+        fallback=${foo:-${bar:-${baz}}}
+        arithmetic=$((1 + (2 * (3 + (4 - 5)))))
+        command_subst=$(ls $(pwd))
+        mixed=$(echo $((1 + 2)) | cat)
+        backtick=`echo (nested parens)`
+    "};
 
     // Extended test expression benchmarks - various patterns
     const EXTENDED_TEST_SIMPLE: &str = "[[ -f file.txt ]]";
@@ -126,6 +95,8 @@ backtick=`echo (nested parens)`
     pub(crate) fn criterion_benchmark(c: &mut Criterion) {
         const POSSIBLE_BASH_COMPLETION_SCRIPT_PATH: &str =
             "/usr/share/bash-completion/bash_completion";
+
+        let complex_script = fixture!("benches/complex_script.sh").text();
 
         // Tokenization benchmark (applies to both parsers)
         c.bench_function("tokenize_sample_script", |b| {
@@ -161,13 +132,13 @@ backtick=`echo (nested parens)`
         });
 
         // Complex script benchmarks
-        let complex_tokens = uncached_tokenize(COMPLEX_SCRIPT);
+        let complex_tokens = uncached_tokenize(&complex_script);
         c.bench_function("parse_peg_complex", |b| {
             b.iter(|| parse_peg(&complex_tokens));
         });
         #[cfg(feature = "winnow-parser")]
         c.bench_function("parse_winnow_str_complex", |b| {
-            b.iter(|| parse_winnow_str(COMPLEX_SCRIPT));
+            b.iter(|| parse_winnow_str(&complex_script));
         });
 
         // Real-world bash completion script (if available)
@@ -214,11 +185,11 @@ backtick=`echo (nested parens)`
 
         // Complex script full pipeline
         c.bench_function("full_peg_complex", |b| {
-            b.iter(|| tokenize_and_parse_peg(COMPLEX_SCRIPT));
+            b.iter(|| tokenize_and_parse_peg(&complex_script));
         });
         #[cfg(feature = "winnow-parser")]
         c.bench_function("full_winnow_str_complex", |b| {
-            b.iter(|| parse_winnow_str(COMPLEX_SCRIPT));
+            b.iter(|| parse_winnow_str(&complex_script));
         });
 
         // Nested expansions (balanced delimiter parsing stress test)

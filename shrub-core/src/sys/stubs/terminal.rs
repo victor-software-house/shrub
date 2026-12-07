@@ -1,12 +1,14 @@
 //! Terminal utilities.
 
+use std::io;
+use std::path::PathBuf;
+
 use crate::{error, openfiles, sys, terminal};
 
 /// Terminal configuration.
 #[derive(Clone, Debug)]
 pub struct Config;
 
-#[allow(clippy::unused_self)]
 impl Config {
     /// Creates a new `Config` from the actual terminal attributes of the
     /// terminal associated with the given file descriptor.
@@ -49,21 +51,24 @@ impl Config {
 /// Get the process ID of this process's parent.
 ///
 /// This is a stub implementation that returns `None`.
-pub fn get_parent_process_id() -> Option<sys::process::ProcessId> {
+#[must_use]
+pub const fn get_parent_process_id() -> Option<sys::process::ProcessId> {
     None
 }
 
 /// Get the process group ID for this process's process group.
 ///
 /// This is a stub implementation that returns `None`.
-pub fn get_process_group_id() -> Option<sys::process::ProcessId> {
+#[must_use]
+pub const fn get_process_group_id() -> Option<sys::process::ProcessId> {
     None
 }
 
 /// Get the foreground process ID of the attached terminal.
 ///
 /// This is a stub implementation that returns `None`.
-pub fn get_foreground_pid() -> Option<sys::process::ProcessId> {
+#[must_use]
+pub const fn get_foreground_pid() -> Option<sys::process::ProcessId> {
     None
 }
 
@@ -85,7 +90,7 @@ pub fn move_to_foreground(_pid: sys::process::ProcessId) -> Result<(), error::Er
 /// # Errors
 ///
 /// This stub implementation always succeeds.
-pub fn move_self_to_foreground() -> Result<(), std::io::Error> {
+pub fn move_self_to_foreground() -> Result<(), io::Error> {
     Ok(())
 }
 
@@ -93,7 +98,8 @@ pub fn move_self_to_foreground() -> Result<(), std::io::Error> {
 /// terminal.
 ///
 /// This is a stub implementation that always returns `None`.
-pub fn try_get_terminal_device_path() -> Option<std::path::PathBuf> {
+#[must_use]
+pub const fn try_get_terminal_device_path() -> Option<PathBuf> {
     None
 }
 
@@ -101,6 +107,7 @@ pub fn try_get_terminal_device_path() -> Option<std::path::PathBuf> {
 /// file.
 ///
 /// This is a stub implementation that always returns `None`.
+#[must_use]
 pub const fn get_columns(_file: &openfiles::OpenFile) -> Option<usize> {
     None
 }

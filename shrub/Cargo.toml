@@ -60,11 +60,11 @@ workspace = true
 shrub-shell = { workspace = true, default-features = false }
 
 [dev-dependencies]
+ctl-fixture = { workspace = true }
 anyhow = { workspace = true }
 assert_cmd = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
 shrub-test-harness = { workspace = true, features = ["insta"] }
-tempfile = { workspace = true }
 test-with = { workspace = true, features = ["executable"] }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread"] }
 which = "8.0.2"

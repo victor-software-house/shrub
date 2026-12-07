@@ -33,12 +33,11 @@ impl reedline::Prompt for InteractivePrompt {
         history_search: reedline::PromptHistorySearch,
     ) -> Cow<'_, str> {
         match history_search.status {
+            reedline::PromptHistorySearchStatus::Passing if history_search.term.is_empty() => {
+                "(rev search) ".into()
+            }
             reedline::PromptHistorySearchStatus::Passing => {
-                if history_search.term.is_empty() {
-                    "(rev search) ".into()
-                } else {
-                    std::format!("(rev search: {}) ", history_search.term).into()
-                }
+                std::format!("(rev search: {}) ", history_search.term).into()
             }
             reedline::PromptHistorySearchStatus::Failing => {
                 std::format!("(failing rev search: {}) ", history_search.term).into()

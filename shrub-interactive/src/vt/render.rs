@@ -598,11 +598,7 @@ mod tests {
     /// row. For a char that takes no cells (e.g., a combining accent), it's
     /// the cell where the next char that does would go.
     fn cell_after(before: &str, next: char, columns: usize) -> (usize, usize) {
-        let probe = if next.width().unwrap_or(0) == 0 {
-            'X'
-        } else {
-            next
-        };
+        let probe = if next.width().unwrap_or(0) == 0 { 'X' } else { next };
         let mut terminal = terminal(columns);
         play(&mut terminal, format!("{before}{probe}").as_bytes());
 

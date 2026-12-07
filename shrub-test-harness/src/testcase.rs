@@ -30,9 +30,12 @@ pub struct TestFile {
 }
 
 /// A single test case.
-#[expect(
-    clippy::unsafe_derive_deserialize,
-    reason = "the unsafe call is unrelated to deserialization"
+#[cfg_attr(
+    unix,
+    expect(
+        clippy::unsafe_derive_deserialize,
+        reason = "the unsafe call is unrelated to deserialization"
+    )
 )]
 #[expect(
     clippy::struct_excessive_bools,

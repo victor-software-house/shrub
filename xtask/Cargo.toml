@@ -24,7 +24,11 @@ clap = { workspace = true, features = ["derive"] }
 xshell = "0.2.7"
 tempfile = { workspace = true }
 
+[dev-dependencies]
+ctl-fixture = { workspace = true }
+
 [target."cfg(unix)".dependencies]
 libc = { workspace = true }
+indoc = { workspace = true }
 # Used by the unix-only containerized e2e runner to read back each adapter's JUnit.
 junit-parser = "1.7.0"

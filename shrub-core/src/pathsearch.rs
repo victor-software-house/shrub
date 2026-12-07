@@ -181,12 +181,9 @@ where
 }
 
 #[cfg(test)]
-#[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::fs;
-
-    use anyhow::Result;
+    use ctl_fixture::suite;
 
     use super::*;
 
@@ -194,13 +191,13 @@ mod tests {
     /// for a command; an executable later in the search order takes its
     /// place.
     #[test]
-    fn directory_is_not_a_command() -> Result<()> {
-        let scratch = tempfile::tempdir()?;
-        let first = scratch.path().join("first");
-        let second = scratch.path().join("second");
-        fs::create_dir_all(first.join("prog"))?;
-        fs::create_dir_all(&second)?;
-        fs::write(second.join("prog"), "")?;
+    fn directory_is_not_a_command() {
+        let suite = suite!();
+        let scratch = suite.scenario("path");
+        let first = scratch.join("first");
+        let second = scratch.join("second");
+        scratch.dir("first/prog");
+        scratch.file("second/prog", "");
 
         let paths = [first.as_path(), second.as_path()];
 
@@ -210,8 +207,6 @@ mod tests {
 
         // ...and a directory is never yielded as an executable at all.
         assert_eq!(search_for_executable(paths.iter(), "prog").next(), None);
-
-        Ok(())
     }
 
     /// On Windows, `PATHEXT` resolution has to run before directories are
@@ -219,10 +214,11 @@ mod tests {
     /// PATH entry from being found.
     #[cfg(windows)] // ast-grep-ignore: platform-cfg-outside-sys
     #[test]
-    fn same_named_directory_does_not_hide_a_pathext_match() -> Result<()> {
-        let scratch = tempfile::tempdir()?;
-        std::fs::create_dir_all(scratch.path().join("prog"))?;
-        std::fs::write(scratch.path().join("prog.bat"), "@echo off\r\n")?;
+    fn same_named_directory_does_not_hide_a_pathext_match() {
+        let suite = suite!();
+        let scratch = suite.scenario("path");
+        scratch.dir("prog");
+        scratch.file("prog.bat", "@echo off\r\n");
 
         let paths = [scratch.path()];
         for found in [
@@ -236,7 +232,5 @@ mod tests {
                 "unexpected resolution: {found:?}"
             );
         }
-
-        Ok(())
     }
 }

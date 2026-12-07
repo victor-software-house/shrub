@@ -959,7 +959,7 @@ mod tests {
 
         let (outcome, drawn) = read(&mut reader(), &shell, b"cmd a\t\r").await;
         assert_eq!(outcome, input("cmd alpha\n"));
-        assert!(!drawn.contains('\x07'), "{drawn:?}");
+        assert_eq!(drawn.matches('\x07').count(), 0, "{drawn:?}");
 
         // With nothing to extend, the first Tab rings the bell and a second
         // lists the candidates, below the line, which is then drawn
@@ -974,7 +974,7 @@ mod tests {
 
         // Only a second Tab in a row lists them.
         let (_, drawn) = read(&mut reader(), &shell, b"cmd alpha\tx\x7f\t\r").await;
-        assert!(!drawn.contains("alpha1"), "{drawn:?}");
+        assert_eq!(shown(&drawn).0, ["$ cmd alpha"], "{drawn:?}");
     }
 
     #[tokio::test]
@@ -992,10 +992,10 @@ mod tests {
 
         let (outcome, drawn) = read(&mut reader(), &shell, b"cmd z\t\r").await;
         assert_eq!(outcome, input("cmd z\n"));
-        assert!(drawn.contains('\x07'), "{drawn:?}");
+        assert_eq!(drawn.matches('\x07').count(), 1, "{drawn:?}");
 
         let (_, drawn) = read(&mut basic_reader(), &shell, b"cmd z\t\r").await;
-        assert!(!drawn.contains('\x07'), "{drawn:?}");
+        assert_eq!(drawn.matches('\x07').count(), 0, "{drawn:?}");
     }
 
     #[tokio::test]

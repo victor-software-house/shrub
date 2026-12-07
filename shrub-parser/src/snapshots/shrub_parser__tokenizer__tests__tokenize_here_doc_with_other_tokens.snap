@@ -1,6 +1,6 @@
 ---
 source: shrub-parser/src/tokenizer.rs
-expression: "test_tokenizer(r\"cat <<EOF | wc -l\nA B C\n1 2 3\nD E F\nEOF\n\")?"
+expression: "test_tokenizer(indoc!\n{r\"\n                cat <<EOF | wc -l\n                A B C\n                1 2 3\n                D E F\n                EOF\n            \"})?"
 ---
 TokenizerResult(
   input: "cat <<EOF | wc -l\nA B C\n1 2 3\nD E F\nEOF\n",

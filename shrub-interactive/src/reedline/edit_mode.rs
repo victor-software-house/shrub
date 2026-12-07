@@ -169,11 +169,8 @@ impl UpdatableBindings {
     /// definition itself.
     fn try_unbind_impl(&mut self, seq: &KeySequence, remove_from_macros: bool) -> bool {
         // Optionally remove from macros.
-        let removed_macro = if remove_from_macros {
-            self.macros.remove(seq).is_some()
-        } else {
-            false
-        };
+        let removed_macro =
+            if remove_from_macros { self.macros.remove(seq).is_some() } else { false };
 
         match seq {
             KeySequence::Strokes(_) => {
@@ -253,16 +250,15 @@ impl UpdatableBindings {
             // resolves the macro and what it will do. Subsequent changes to
             // other key binding might invalidate this. We also are *extremely*
             // limited in what we support here.
-            KeySequence::Strokes(key_strokes) => {
-                if key_strokes.is_empty() {
-                    // Empty macro target - unbind any existing binding for this
-                    // sequence.
-                    self.try_unbind(seq);
-                } else {
-                    return Err(io::Error::other(
-                        "binding key sequence to readline macro with strokes",
-                    ));
-                }
+            KeySequence::Strokes(key_strokes) if key_strokes.is_empty() => {
+                // Empty macro target - unbind any existing binding for this
+                // sequence.
+                self.try_unbind(seq);
+            }
+            KeySequence::Strokes(_) => {
+                return Err(io::Error::other(
+                    "binding key sequence to readline macro with strokes",
+                ));
             }
             KeySequence::Bytes(items) => {
                 // Flatten all byte sequences into one contiguous buffer for

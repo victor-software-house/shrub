@@ -6,17 +6,19 @@ use std::path::PathBuf;
 
 use clap::Parser;
 use clap::builder::{Styles, styling};
+use indoc::indoc;
 
 use crate::{events, productinfo};
 
 const SHORT_DESCRIPTION: &str =
     "Bo[u]rn[e] RUsty SHell 🦀 (https://github.com/victor-software-house/shrub)";
 
-const LONG_DESCRIPTION: &str = r"shrub is a bash-compatible, Rust-implemented, POSIX-style shell.
+const LONG_DESCRIPTION: &str = indoc! {r"
+    shrub is a bash-compatible, Rust-implemented, POSIX-style shell.
 
-shrub is distributed under the terms of the MIT license. If you encounter any issues or discrepancies in behavior from bash, please report them at https://github.com/victor-software-house/shrub.
+    shrub is distributed under the terms of the MIT license. If you encounter any issues or discrepancies in behavior from bash, please report them at https://github.com/victor-software-house/shrub.
 
-For more information, visit https://github.com/victor-software-house/shrub.";
+    For more information, visit https://github.com/victor-software-house/shrub."};
 
 // The second usage form is indented to line up under the first, past clap's
 // "Usage: " prefix.
