@@ -59,7 +59,7 @@ jobs:
         with:
           mirror-url: ${{ secrets.RELEASE_MIRROR_URL }}
           mirror-key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}
-          version: 2026.11.16
+          version: 2026.12.4
           cache: true
           cache_save_post: "false"
       - name: Cache builds with mbx
