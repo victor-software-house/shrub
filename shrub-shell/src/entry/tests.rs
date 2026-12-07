@@ -1,6 +1,7 @@
 use anyhow::Result;
 use pretty_assertions::{assert_eq, assert_matches};
 
+use super::backend::{CommandInput, default_input_backend, is_input_backend_available};
 use super::*;
 
 fn args(strs: &[&str]) -> Vec<String> {
