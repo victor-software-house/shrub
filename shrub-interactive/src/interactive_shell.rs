@@ -6,9 +6,10 @@ use std::{env, fmt, io};
 use shrub_core::results::ExecutionControlFlow;
 use shrub_core::terminal::TerminalControl;
 
-use crate::term_detection::TerminalEnvironment;
-use crate::term_integration::TerminalIntegration;
-use crate::{InputBackend, InteractivePrompt, ReadResult, ShellError, term_detection, zsh_hooks};
+use crate::terminal::term_detection::TerminalEnvironment;
+use crate::terminal::term_integration::TerminalIntegration;
+use crate::terminal::{term_detection, zsh_hooks};
+use crate::{InputBackend, InteractivePrompt, ReadResult, ShellError};
 
 /// Result of an interactive execution.
 pub enum InteractiveExecutionResult {

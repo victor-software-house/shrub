@@ -2,7 +2,7 @@
 
 use shrub_core::interfaces::{InputFunction, Key, KeyAction, KeySequence};
 
-pub(in crate::reedline::edit_mode) fn translate_key_sequence_to_reedline(
+pub(in crate::editors::reedline::edit_mode) fn translate_key_sequence_to_reedline(
     seq: &KeySequence,
 ) -> Option<(reedline::KeyModifiers, reedline::KeyCode)> {
     let KeySequence::Strokes(strokes) = seq else {
@@ -43,7 +43,7 @@ pub(in crate::reedline::edit_mode) fn translate_key_sequence_to_reedline(
     Some((modifiers, key_code))
 }
 
-pub(in crate::reedline::edit_mode) fn translate_action_to_reedline_event(
+pub(in crate::editors::reedline::edit_mode) fn translate_action_to_reedline_event(
     action: &KeyAction,
 ) -> Option<reedline::ReedlineEvent> {
     match action {

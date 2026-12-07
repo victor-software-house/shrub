@@ -3,7 +3,7 @@
 use shrub_core::interfaces::{InputFunction, Key, KeyAction};
 use shrub_core::trace_categories;
 
-pub(in crate::reedline::edit_mode) const fn translate_reedline_keycode(
+pub(in crate::editors::reedline::edit_mode) const fn translate_reedline_keycode(
     keycode: reedline::KeyCode,
 ) -> Option<Key> {
     match keycode {
@@ -41,7 +41,7 @@ pub(in crate::reedline::edit_mode) const fn translate_reedline_keycode(
     clippy::too_many_lines,
     reason = "one arm per reedline event and edit command that maps to an input function"
 )]
-pub(in crate::reedline::edit_mode) fn translate_reedline_event_to_action(
+pub(in crate::editors::reedline::edit_mode) fn translate_reedline_event_to_action(
     event: &reedline::ReedlineEvent,
 ) -> Option<KeyAction> {
     match event {

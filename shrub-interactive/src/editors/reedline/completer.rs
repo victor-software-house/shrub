@@ -6,7 +6,7 @@ use shrub_core::sys::fs;
 use tokio::runtime::Handle;
 use tokio::task;
 
-use crate::{completion, refs};
+use crate::editing::{completion, refs};
 
 pub(crate) struct ReedlineCompleter<SE: shrub_core::ShellExtensions> {
     pub shell: refs::ShellRef<SE>,

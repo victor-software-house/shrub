@@ -2,7 +2,7 @@ use nu_ansi_term::{Color, Style};
 use tokio::runtime::Handle;
 use tokio::task;
 
-use crate::{highlighting, refs};
+use crate::editing::{highlighting, refs};
 
 mod styles {
     use super::{Color, Style};

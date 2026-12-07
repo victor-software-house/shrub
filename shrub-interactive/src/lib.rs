@@ -84,8 +84,8 @@ pub use error::ShellError;
 mod interactive_shell;
 pub use interactive_shell::{InteractiveExecutionResult, InteractiveOptions, InteractiveShell};
 
-mod zsh_hooks;
-pub use zsh_hooks::init as init_zsh_style_hooks;
+mod terminal;
+pub use terminal::zsh_hooks::init as init_zsh_style_hooks;
 
 mod input_backend;
 pub use input_backend::{InputBackend, InteractivePrompt, ReadResult};
@@ -93,34 +93,21 @@ pub use input_backend::{InputBackend, InteractivePrompt, ReadResult};
 mod options;
 pub use options::UIOptions;
 
-mod refs;
-pub use refs::ShellRef;
-
-mod completeness;
-mod term_detection;
-mod term_integration;
-mod trace_categories;
-
+mod editing;
 #[cfg(feature = "highlighting")]
-pub mod highlighting;
+pub use editing::highlighting;
+pub use editing::refs::ShellRef;
 
-#[cfg(feature = "completion")]
-mod completion;
-
-// Reedline-based shell
-#[cfg(reedline_backend)]
-mod reedline;
-#[cfg(reedline_backend)]
-pub use reedline::ReedlineInputBackend;
-
+#[cfg(any(feature = "minimal", feature = "vt", reedline_backend))]
+mod editors;
 // Minimal shell
 #[cfg(feature = "minimal")]
-mod minimal;
-#[cfg(feature = "minimal")]
-pub use minimal::MinimalInputBackend;
-
+pub use editors::minimal::MinimalInputBackend;
+// Reedline-based shell
+#[cfg(reedline_backend)]
+pub use editors::reedline::ReedlineInputBackend;
 // Line editing over plain bytes
 #[cfg(feature = "vt")]
-pub mod vt;
+pub use editors::vt;
 #[cfg(feature = "vt")]
-pub use vt::VtInputBackend;
+pub use editors::vt::VtInputBackend;

@@ -14,8 +14,9 @@ use super::line_editor::{Action, KillBuffer, LineEditor, SearchStep, is_kill};
 use super::render::printable;
 use super::style::Style;
 use super::terminal::Terminal;
+use crate::ShellError;
+use crate::editing::completeness;
 use crate::input_backend::{InteractivePrompt, ReadResult};
-use crate::{ShellError, completeness};
 
 /// Width to assume for a terminal that doesn't report one.
 const DEFAULT_COLUMNS: usize = 80;
