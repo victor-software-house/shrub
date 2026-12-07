@@ -3,7 +3,6 @@
 //! shell keeping across commands.
 
 #![cfg(unix)]
-#![cfg(test)]
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use anyhow::Result;
