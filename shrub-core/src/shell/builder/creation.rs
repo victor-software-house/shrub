@@ -11,6 +11,10 @@ use crate::{
     openfiles,
 };
 
+#[deny(
+    clippy::fn_params_excessive_bools,
+    reason = "the module's exception is for the setters bon generates, not for these methods"
+)]
 impl<SE: extensions::ShellExtensions, S: shell_builder::IsComplete> ShellBuilder<SE, S> {
     /// Returns a new shell instance created with the options provided. Runs any
     /// configuration loading as well.
@@ -43,6 +47,10 @@ impl<SE: extensions::ShellExtensions, S: shell_builder::IsComplete> ShellBuilder
     }
 }
 
+#[deny(
+    clippy::fn_params_excessive_bools,
+    reason = "the module's exception is for the setters bon generates, not for these methods"
+)]
 impl<SE: extensions::ShellExtensions, S: shell_builder::State> ShellBuilder<SE, S> {
     /// Add a disabled option
     pub fn disable_option(mut self, option: impl Into<String>) -> Self {

@@ -1,24 +1,25 @@
-//! The quoting a `$` or backquote appears in.
+//! Whether a `$` or backquote appears inside double quotes.
 
 use super::QuoteMode;
 
-/// The quoting a `$` or backquote appears in, which the tokenizer's quote
-/// state doesn't always track (e.g., within an extglob pattern).
+/// Whether a `$` or backquote appears inside double quotes, which the
+/// tokenizer's quote state doesn't always track (e.g., within an extglob
+/// pattern).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Quoting {
-    /// Outside any quotes, where `$'...'` is ANSI-C quoting.
-    Unquoted,
+    /// Not inside double quotes, where `$'...'` is ANSI-C quoting.
+    OutsideDoubleQuotes,
     /// Inside double quotes, where `$'` starts nothing.
-    DoubleQuoted,
+    InDoubleQuotes,
 }
 
 impl Quoting {
-    /// Returns the quoting that `mode` puts a char in.
+    /// Returns whether `mode` puts a char inside double quotes.
     pub(super) const fn of(mode: &QuoteMode) -> Self {
         if matches!(mode, QuoteMode::Double(_)) {
-            Self::DoubleQuoted
+            Self::InDoubleQuotes
         } else {
-            Self::Unquoted
+            Self::OutsideDoubleQuotes
         }
     }
 }

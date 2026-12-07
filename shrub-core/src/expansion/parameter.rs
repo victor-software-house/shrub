@@ -10,6 +10,13 @@ pub(crate) enum Indirection {
     Indirect,
 }
 
+impl From<bool> for Indirection {
+    /// Converts the parser's `indirect` flag of a parameter expression.
+    fn from(indirect: bool) -> Self {
+        if indirect { Self::Indirect } else { Self::Direct }
+    }
+}
+
 /// What reading an unset parameter does while `set -u` is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum UnsetParameter {

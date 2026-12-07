@@ -289,7 +289,7 @@ pub enum QuoteMode {
     BackslashEscape,
 }
 
-pub use self::quoting::QuoteOptions;
+pub use self::quoting::{QuoteOptions, QuoteOptionsBuilder};
 
 #[expect(
     clippy::fn_params_excessive_bools,

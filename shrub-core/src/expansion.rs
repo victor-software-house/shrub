@@ -1316,7 +1316,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 parameter,
                 indirect,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 self.expand_parameter(&parameter, indirect).await
             }
             ParameterExpr::UseDefaultValues {
@@ -1325,7 +1325,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 test_type,
                 default_value,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self
                     .expand_parameter_allowing_unset(&parameter, indirect)
                     .await?;
@@ -1345,7 +1345,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 test_type,
                 default_value,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self
                     .expand_parameter_allowing_unset(&parameter, indirect)
                     .await?;
@@ -1371,7 +1371,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 test_type,
                 error_message,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self
                     .expand_parameter_allowing_unset(&parameter, indirect)
                     .await?;
@@ -1398,7 +1398,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 test_type,
                 alternative_value,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self
                     .expand_parameter_allowing_unset(&parameter, indirect)
                     .await?;
@@ -1416,7 +1416,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 parameter,
                 indirect,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 // In bash, ${#arr[i]} returns 0 for unset elements of a
                 // declared array even with `set -u`. But ${#unset_var} still
                 // errors. Allow unset only for array element/all-indices
@@ -1442,7 +1442,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
                 transform_expansion(expanded_parameter, async |s| {
@@ -1456,7 +1456,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
                 transform_expansion(expanded_parameter, async |s| {
@@ -1470,7 +1470,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1485,7 +1485,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1501,7 +1501,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 offset,
                 length,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let mut expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
 
                 // If this is ${@:...} then make sure $0 is in the array being
@@ -1596,7 +1596,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 op: ParameterTransformOp::ToAttributeFlags,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 if let (_, _, Some(var)) = self
                     .try_resolve_parameter_to_variable(&parameter, indirect)
                     .await?
@@ -1611,7 +1611,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 op: ParameterTransformOp::ToAssignmentLogic,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 if let (Some(name), index, Some(var)) = self
                     .try_resolve_parameter_to_variable(&parameter, indirect)
                     .await?
@@ -1657,7 +1657,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 op,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 // Quoting an unset parameter yields nothing, not `''`.
                 let quotes_nothing = expanded_parameter.undefined
@@ -1696,7 +1696,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1710,7 +1710,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1726,7 +1726,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1740,7 +1740,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1758,7 +1758,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 replacement,
                 match_kind,
             } => {
-                let indirect = if indirect { Indirection::Indirect } else { Indirection::Direct };
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self
                     .basic_expand_pattern(pattern.as_str())

@@ -1258,7 +1258,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                 }
 
                 // `$'...'` is ANSI-C quoting, but only outside double quotes.
-                Some('\'') if quoting == Quoting::Unquoted => {
+                Some('\'') if quoting == Quoting::OutsideDoubleQuotes => {
                     state.append_char('$');
                     state.quote_mode = QuoteMode::AnsiC(self.cross_state.cursor.clone());
                     self.consume_char()?;
@@ -1677,8 +1677,11 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                         // never taken as starting `$'..
                         // .'`, which would set `state`'s quote mode rather than
                         // this loop's own `quote`.
-                        let quoting =
-                            if quote.is_some() { Quoting::DoubleQuoted } else { Quoting::Unquoted };
+                        let quoting = if quote.is_some() {
+                            Quoting::InDoubleQuotes
+                        } else {
+                            Quoting::OutsideDoubleQuotes
+                        };
                         self.consume_dollar_or_backquote(&mut state, extglob_char, quoting)?;
                         continue;
                     }
