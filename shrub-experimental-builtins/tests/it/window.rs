@@ -2,7 +2,6 @@
 //! `ReadWindow`.
 
 #![cfg(unix)]
-#![cfg(test)]
 #![cfg(all(
     feature = "builtin.cat",
     feature = "builtin.head",
