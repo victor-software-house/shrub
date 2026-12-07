@@ -10,9 +10,11 @@ use crate::{SourcePosition, SourceSpan};
 mod char_reader;
 mod here_tag;
 mod quoting;
+mod scan;
 use char_reader::CharReader;
 use here_tag::LineEnd;
 use quoting::DoubleQuote;
+use scan::{Step, TokenContext, continues_word, does_char_end_quote};
 
 #[derive(Clone, Debug)]
 pub(crate) enum TokenEndReason {
@@ -1334,279 +1336,47 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
     /// Panics if the tokenizer's internal invariants are violated, for example
     /// if an operator is being completed with no token in progress. That
     /// indicates a bug, not bad input.
-    #[expect(
-        clippy::panic_in_result_fn,
-        reason = "its assertion guards an internal invariant, not the input"
-    )]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one loop over the input whose branches share the token being built"
-    )]
     pub(crate) fn next_token(&mut self) -> Result<TokenizeResult, TokenizerError> {
         let mut state = TokenParseState::new(&self.cross_state.cursor);
-        let mut result: Option<TokenizeResult> = None;
+        let context = TokenContext::new(self.cross_state.frame.expansion);
 
-        let expansion = self.cross_state.frame.expansion;
-        let closing_char = expansion.map(NestedExpansion::closing_char);
-        let include_space = expansion.is_some();
-        // Directly inside `${...}`, text is a word, not a command: bash
-        // recognizes no here-documents, comments or extglobs there.
-        let in_parameter_expansion = expansion == Some(NestedExpansion::ParameterExpansion);
-        let in_arithmetic_expansion = expansion.is_some_and(NestedExpansion::is_arithmetic);
-
-        while result.is_none() {
+        loop {
             // First satisfy token results from our queue. Once we exhaust the
             // queue then we'll look at the input stream.
             if !self.cross_state.queued_tokens.is_empty() {
                 return Ok(self.cross_state.queued_tokens.remove(0));
             }
 
-            // As bash does as it reads input, drop any line continuations
-            // before looking at the next char, unless the backslash
-            // would be taken literally. A token not yet started
-            // starts after them.
-            let mut next = self.peek_char()?;
-            if next == Some('\\')
-                && self.peek_second_char()? == Some('\n')
-                && !self.backslash_is_literal(&state)
-            {
-                self.skip_line_continuations()?;
-                if !state.started_token() {
-                    state.start_position = self.cross_state.cursor.clone();
-                }
-                next = self.peek_char()?;
-            }
+            let next = self.peek_past_line_continuations(&mut state)?;
             let c = next.unwrap_or('\0');
 
             // When we hit the end of the input, then we're done with the
             // current token (if there is one).
-            if next.is_none() {
-                // TODO(tokenizer): Verify we're not waiting on some terminating
-                // character? Verify we're out of all quotes.
-                if state.in_escape {
-                    return Err(TokenizerError::UnterminatedEscapeSequence);
-                }
-                match state.quote_mode {
-                    QuoteMode::None => (),
-                    QuoteMode::AnsiC(pos) => {
-                        return Err(TokenizerError::UnterminatedAnsiCQuote(pos));
-                    }
-                    QuoteMode::Single(pos) => {
-                        return Err(TokenizerError::UnterminatedSingleQuote(pos));
-                    }
-                    QuoteMode::Double(pos) => {
-                        return Err(TokenizerError::UnterminatedDoubleQuote(pos));
-                    }
-                }
-
-                // Verify we're not in a here document.
-                if !matches!(self.cross_state.frame.here_state, HereState::None) {
-                    // If the input ends while a here tag is expected, finish
-                    // the tag in progress so it's recorded
-                    // (and reported below); without one, the tag
-                    // is missing.
-                    if self.cross_state.frame.here_state.awaiting_tag() && state.started_token() {
-                        state.delimit_current_token(
-                            TokenEndReason::EndOfInput,
-                            &mut self.cross_state,
-                        )?;
-                    }
-                    if self.cross_state.frame.here_state.awaiting_tag() {
-                        return Err(TokenizerError::MissingHereTagAtEndOfInput);
-                    }
-
-                    // Only a body can end at an end tag. Outside one, an empty
-                    // tag would "match" on every pass
-                    // without making progress, looping forever.
-                    if matches!(self.cross_state.frame.here_state, HereState::InHereDocs)
-                        && self.remove_here_end_tag(&mut state, &mut result, LineEnd::EndOfInput)?
-                    {
-                        // If we hit end tag without a trailing newline, try to
-                        // get next token.
-                        continue;
-                    }
-
-                    let tag_names = self
-                        .cross_state
-                        .frame
-                        .current_here_tags
-                        .iter()
-                        .map(|tag| std::format!("`{}`", tag.tag.trim_end_matches('\n')))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    let tag_positions = self
-                        .cross_state
-                        .frame
-                        .current_here_tags
-                        .iter()
-                        .map(|tag| std::format!("{}", tag.position))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    return Err(TokenizerError::UnterminatedHereDocuments(
-                        tag_names,
-                        tag_positions,
-                    ));
-                }
-
-                result = state
-                    .delimit_current_token(TokenEndReason::EndOfInput, &mut self.cross_state)?;
+            let step = if next.is_none() {
+                self.end_of_input(&mut state)?
             //
             // Handle being in a here document.
             //
             } else if matches!(self.cross_state.frame.here_state, HereState::InHereDocs) {
-                //
-                // For now, just include the character in the current token. We
-                // also check if there are leading tabs to be
-                // removed.
-                //
-                if !self.cross_state.frame.current_here_tags.is_empty()
-                    && self.cross_state.frame.current_here_tags[0].remove_tabs
-                    && (!state.started_token() || state.current_token().ends_with('\n'))
-                    && c == '\t'
-                {
-                    // Consume it but don't include it.
-                    self.consume_char()?;
-                } else {
-                    self.consume_char()?;
-                    state.append_char(c);
-
-                    // See if this was a newline character following the
-                    // terminating here tag.
-                    if c == '\n' {
-                        self.remove_here_end_tag(&mut state, &mut result, LineEnd::Newline)?;
-                    } else if c == '\\'
-                        && self
-                            .cross_state
-                            .frame
-                            .current_here_tags
-                            .first()
-                            .is_some_and(|tag| !tag.tag_was_escaped_or_quoted)
-                    {
-                        // In the body of a here-document whose tag isn't
-                        // quoted, a backslash
-                        // escapes the next char; take that as-is too. (It isn't
-                        // a newline: that would have
-                        // been a line continuation, already removed.)
-                        if let Some(escaped) = self.next_char()? {
-                            state.append_char(escaped);
-                        }
-                    }
-                }
-            //
-            // Look for the closing char that ends the nested expansion being
-            // consumed (one that closes an opener in its contents
-            // is read like any other char, below). An operator
-            // in progress is delimited first, below, so that it takes effect: a
-            // newline may start a here-doc body, and a `<<` expects
-            // its tag (and reports it missing). Any other
-            // token in progress is delimited here, leaving the closing char to
-            // be reported on its own next time around.
-            //
-            } else if state.unquoted()
-                && !state.in_operator()
-                && closing_char == Some(c)
-                && self.cross_state.frame.closers_needed == 1
-            {
-                let reason = if state.started_token() {
-                    TokenEndReason::Other
-                } else {
-                    TokenEndReason::ExpansionClosingChar
-                };
-                result = state.delimit_current_token(reason, &mut self.cross_state)?;
+                self.here_doc_body_char(&mut state, c)?
+            } else if self.closes_expansion(&state, c, context) {
+                self.expansion_closing_char(&mut state)?
             } else if state.in_operator() {
-                //
-                // We're in an operator. See if this character continues an
-                // operator, or if it must be a separate token
-                // (because it wouldn't make a prefix of an operator).
-                //
-
-                let mut hypothetical_token = state.current_token().to_owned();
-                hypothetical_token.push(c);
-
-                if state.unquoted() && self.is_operator(hypothetical_token.as_ref()) {
-                    self.consume_char()?;
-                    state.append_char(c);
-                } else {
-                    assert!(
-                        state.started_token(),
-                        "an operator character is only reached after a token has started"
-                    );
-
-                    //
-                    // N.B. If the completed operator indicates a here-document,
-                    // then keep track that the *next* token
-                    // should be the here-tag.
-                    //
-                    // In an arithmetic context, don't consider << and <<-
-                    // special. They're not here-docs,
-                    // they're either a left-shift operator or a left-shift
-                    // operator followed by a unary minus operator.
-                    //
-                    if in_arithmetic_expansion || in_parameter_expansion {
-                        // Operators have no effect here: arithmetic contents
-                        // are arithmetic throughout,
-                        // and `${...}` contents are a word, not a command.
-                    } else if self.cross_state.frame.arithmetic_command_parens > 0 {
-                        // A `((...))` command ends at the `)` that balances its
-                        // first `(`.
-                        let parens = &mut self.cross_state.frame.arithmetic_command_parens;
-                        if state.is_specific_operator("(") {
-                            *parens += 1;
-                        } else if state.is_specific_operator(")") {
-                            *parens -= 1;
-                        }
-                    } else if state.is_specific_operator("<<") {
-                        self.cross_state.frame.here_state =
-                            HereState::NextTokenIsHereTag { remove_tabs: false };
-                    } else if state.is_specific_operator("<<-") {
-                        self.cross_state.frame.here_state =
-                            HereState::NextTokenIsHereTag { remove_tabs: true };
-                    } else if state.is_specific_operator("(") && c == '(' {
-                        // A `((...))` command starts with this `(`.
-                        self.cross_state.frame.arithmetic_command_parens = 1;
-                    }
-
-                    let reason = if state.current_token() == "\n" {
-                        TokenEndReason::UnescapedNewLine
-                    } else {
-                        TokenEndReason::OperatorEnd
-                    };
-
-                    result = state.delimit_current_token(reason, &mut self.cross_state)?;
-                }
+                self.operator_char(&mut state, c, context)?
             //
             // See if this is a character that changes the current
             // escaping/quoting state.
             //
             } else if does_char_newly_affect_quoting(&state, c) {
-                if c == '\\' {
-                    self.consume_char()?;
-                    state.in_escape = true;
-                    state.append_char(c);
-                } else if c == '\'' {
-                    // (A `$'` was already taken as ANSI-C quoting where its `$`
-                    // was read.)
-                    state.quote_mode = QuoteMode::Single(self.cross_state.cursor.clone());
-                    self.consume_char()?;
-                    state.append_char(c);
-                } else if c == '\"' {
-                    state.quote_mode = QuoteMode::Double(self.cross_state.cursor.clone());
-                    self.consume_char()?;
-                    state.append_char(c);
-                }
+                self.quoting_char(&mut state, c)?
             }
             //
             // Handle end of single-quote, double-quote, or ANSI-C quote.
-            else if !state.in_escape
-                && ((matches!(
-                    state.quote_mode,
-                    QuoteMode::Single(..) | QuoteMode::AnsiC(..)
-                ) && c == '\'')
-                    || (matches!(state.quote_mode, QuoteMode::Double(..)) && c == '\"'))
-            {
+            else if does_char_end_quote(&state, c) {
                 state.quote_mode = QuoteMode::None;
                 self.consume_char()?;
                 state.append_char(c);
+                Step::Continue
             }
             //
             // Handle end of escape sequence.
@@ -1615,6 +1385,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                 state.in_escape = false;
                 self.consume_char()?;
                 state.append_char(c);
+                Step::Continue
             } else if (state.unquoted()
                 || (matches!(state.quote_mode, QuoteMode::Double(_)) && !state.in_escape))
                 && (c == '$' || c == '`')
@@ -1622,186 +1393,37 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                 // TODO(tokenizer): handle quoted $ or ` in a double quote
                 let quoting = DoubleQuote::of(&state.quote_mode);
                 self.consume_dollar_or_backquote(&mut state, c, quoting)?;
-            }
-            //
-            // [Extension]
-            // If extended globbing is enabled, the last consumed character is an
-            // unquoted start of an extglob pattern, *and* if the current character
-            // is an open parenthesis, then this begins an extglob pattern.
-            else if c == '('
-                && self.options.enable_extended_globbing
-                && !in_parameter_expansion
-                && state.unquoted()
-                && !state.in_operator()
-                && state
-                    .current_token()
-                    .ends_with(|x| Self::can_start_extglob(x))
-            {
-                // Consume the '(' and append it.
-                self.consume_char()?;
-                state.append_char(c);
-
-                let mut paren_depth = 1;
-                // The char that closes the current quote, and whether backslash
-                // escapes within it (it doesn't in '...', but does in "..." and
-                // $'...').
-                let mut quote: Option<(char, bool)> = None;
-                let mut after_dollar = false;
-
-                // Keep consuming until we see the matching end ')'. Parens
-                // inside quotes are literal pattern characters,
-                // not delimiters. As in bash, `$(...)` and
-                // `${...}` are only nested constructs inside double
-                // quotes; elsewhere their parens simply count toward the
-                // nesting.
-                while paren_depth > 0 {
-                    // Only single quotes (including `$'...'`) keep line
-                    // continuations; double quotes don't.
-                    if !matches!(quote, Some(('\'', _))) {
-                        self.skip_line_continuations()?;
-                    }
-                    let Some(extglob_char) = self.peek_char()? else {
-                        return Err(TokenizerError::UnterminatedExtendedGlob(
-                            self.cross_state.cursor.clone(),
-                        ));
-                    };
-                    let was_after_dollar = mem::take(&mut after_dollar);
-
-                    let starts_nested_construct = match quote {
-                        None => extglob_char == '`',
-                        Some(('"', _)) => matches!(extglob_char, '`' | '$'),
-                        Some(_) => false,
-                    };
-                    if starts_nested_construct {
-                        // A `$` only gets here inside double quotes, so it's
-                        // never taken as starting `$'..
-                        // .'`, which would set `state`'s quote mode rather than
-                        // this loop's own `quote`.
-                        let quoting = quote.map_or(DoubleQuote::Outside, |_| DoubleQuote::Inside);
-                        self.consume_dollar_or_backquote(&mut state, extglob_char, quoting)?;
-                        continue;
-                    }
-
-                    // Include it in the token.
-                    self.consume_char()?;
-                    state.append_char(extglob_char);
-
-                    match extglob_char {
-                        // Take the escaped char as-is. If the input ends
-                        // instead, the next iteration reports the unterminated
-                        // extglob.
-                        '\\' if quote.is_none_or(|(_, escapes)| escapes) => {
-                            if let Some(escaped_char) = self.next_char()? {
-                                state.append_char(escaped_char);
-                            }
-                        }
-                        c if quote.is_some_and(|(close, _)| close == c) => quote = None,
-                        _ if quote.is_some() => (),
-                        '\'' => quote = Some(('\'', was_after_dollar)),
-                        '"' => quote = Some(('"', true)),
-                        // `$$` is a parameter, not a `$` that could start `$'`.
-                        '$' => after_dollar = !was_after_dollar,
-                        '(' => paren_depth += 1,
-                        ')' => paren_depth -= 1,
-                        _ => (),
-                    }
-                }
+                Step::Continue
+            } else if self.starts_extended_glob(&state, c, context) {
+                self.extended_glob(&mut state, c)?
             //
             // If the character *can* start an operator, then it will.
             //
             } else if state.unquoted() && Self::can_start_operator(c) {
-                if state.started_token() {
-                    result = state.delimit_current_token(
-                        TokenEndReason::OperatorStart,
-                        &mut self.cross_state,
-                    )?;
-                } else {
-                    state.token_is_operator = true;
-                    self.consume_char()?;
-                    state.append_char(c);
-                    self.cross_state.frame.note_unquoted_char(c);
-                }
+                self.operator_start(&mut state, c)?
             //
             // Whitespace gets discarded (and delimits tokens).
             //
             } else if state.unquoted() && is_blank(c) {
-                if state.started_token() {
-                    result = state.delimit_current_token(
-                        TokenEndReason::NonNewLineBlank,
-                        &mut self.cross_state,
-                    )?;
-
-                    // Where blanks are kept, this one begins the next token, as
-                    // written.
-                    if include_space {
-                        continue;
-                    }
-                } else if include_space {
-                    state.append_char(c);
-                } else {
-                    // Make sure we don't include this char in the token range.
-                    state.start_position.column += 1;
-                    state.start_position.index += 1;
-                }
-
-                self.consume_char()?;
-            }
-            //
-            // N.B. Inside a parameter expansion, everything left belongs to the word, even
-            // where no token was started: a `#` there never starts a comment (e.g., `${#x}`).
-            //
-            // Elsewhere, the `!only_blanks_so_far` clause keeps a comment recognizable inside a
-            // nested expansion. Blanks are kept in tokens there, so a `#` after them follows a
-            // token in progress; being only blanks, that token isn't a word, and the `#` still
-            // starts a comment (e.g., in `$( #'<newline>)`).
-            else if !state.token_is_operator
-                && (in_parameter_expansion
-                    || (state.started_token() && !(c == '#' && state.only_blanks_so_far())))
-            {
-                self.consume_char()?;
-                state.append_char(c);
-                if state.unquoted() {
-                    self.cross_state.frame.note_unquoted_char(c);
-                }
+                self.blank(&mut state, c, context)?
+            } else if continues_word(&state, c, context) {
+                self.word_char(&mut state, c)?
             } else if c == '#' {
-                // Consume the '#'.
-                self.consume_char()?;
-
-                let mut done = false;
-                while !done {
-                    done = match self.peek_char()? {
-                        Some('\n') | None => true,
-                        _ => {
-                            // Consume the peeked char; it's part of the
-                            // comment.
-                            self.consume_char()?;
-                            false
-                        }
-                    };
-                }
-                // Re-start loop as if the comment never happened.
+                self.skip_comment()?
             } else if state.started_token() {
                 // In all other cases where we have an in-progress token, we
                 // delimit here.
-                result =
-                    state.delimit_current_token(TokenEndReason::Other, &mut self.cross_state)?;
+                state
+                    .delimit_current_token(TokenEndReason::Other, &mut self.cross_state)?
+                    .into()
             } else {
-                // If we got here, then we don't have a token in progress and
-                // we're not starting an operator. Add the
-                // character to a new token.
-                self.consume_char()?;
-                state.append_char(c);
-                self.cross_state.frame.note_unquoted_char(c);
+                self.start_word(&mut state, c)?
+            };
+
+            if let Step::Done(result) = step {
+                return Ok(result);
             }
         }
-
-        #[expect(
-            clippy::unwrap_used,
-            reason = "the loop above ends only once result is set"
-        )]
-        let result = result.unwrap();
-
-        Ok(result)
     }
 
     fn remove_here_end_tag(
