@@ -3573,6 +3573,7 @@ dependencies = [
  "clap",
  "ctl-fixture",
  "fancy-regex",
+ "indoc",
  "itertools 0.15.0",
  "nix 0.31.3",
  "pretty_assertions",
