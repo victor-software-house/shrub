@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::path::Path;
 
 use jiff::Zoned;
@@ -175,12 +176,10 @@ fn format_current_working_directory(
         working_dir_str = filename.to_string_lossy().to_string();
     }
 
-    // ast-grep-ignore: platform-cfg-outside-sys
-    if cfg!(windows) {
-        working_dir_str = working_dir_str.replace('\\', "/");
+    match sys::fs::normalize_path_separators(&working_dir_str) {
+        Cow::Borrowed(_) => working_dir_str,
+        Cow::Owned(normalized) => normalized,
     }
-
-    working_dir_str
 }
 
 fn format_time(datetime: &Zoned, format: &PromptTimeFormat) -> Result<String, error::Error> {

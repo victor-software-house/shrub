@@ -1,10 +1,8 @@
 //! Encapsulation of execution results.
 
-#[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
-use std::os::unix::process::ExitStatusExt;
 use std::process::Output;
 
-use crate::{error, processes, tasks};
+use crate::{error, processes, sys, tasks};
 
 /// Represents the result of executing a command or similar item.
 #[derive(Debug, Default)]
@@ -136,8 +134,7 @@ impl From<Output> for ExecutionResult {
             return Self::new((code & 0xff) as u8);
         }
 
-        #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
-        if let Some(signal) = output.status.signal() {
+        if let Some(signal) = sys::process::exit_signal(output.status) {
             #[expect(
                 clippy::as_conversions,
                 clippy::cast_sign_loss,

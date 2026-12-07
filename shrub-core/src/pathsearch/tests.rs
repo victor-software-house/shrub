@@ -27,7 +27,7 @@ fn directory_is_not_a_command() {
 /// On Windows, `PATHEXT` resolution has to run before directories are
 /// rejected: a `prog` directory must not keep `prog.bat` in the same
 /// PATH entry from being found.
-#[cfg(windows)] // ast-grep-ignore: platform-cfg-outside-sys
+#[cfg(windows)] // ast-grep-ignore: platform-cfg-outside-sys -- PATHEXT is Windows-only
 #[test]
 fn same_named_directory_does_not_hide_a_pathext_match() {
     let suite = suite!();

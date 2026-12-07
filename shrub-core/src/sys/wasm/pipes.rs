@@ -13,6 +13,7 @@ use std::collections::VecDeque;
 use std::io::{self, Read, Write};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use crate::error;
 use crate::openfiles::{OpenFile, Stream};
 
 #[derive(Default)]
@@ -136,4 +137,19 @@ impl From<PipeWriter> for OpenFile {
 pub(crate) fn pipe() -> io::Result<(PipeReader, PipeWriter)> {
     let pipe = Arc::new(Pipe::default());
     Ok((PipeReader(Arc::clone(&pipe)), PipeWriter::new(pipe)))
+}
+
+/// Asks for a buffer of `size` bytes for the pipe that `reader` reads from.
+///
+/// An in-memory pipe grows as it is written, so this does nothing and
+/// returns `Ok(())`.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "matches the signature on other platforms"
+)]
+pub(crate) const fn request_buffer_size(
+    _reader: &PipeReader,
+    _size: usize,
+) -> Result<(), error::Error> {
+    Ok(())
 }

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 use std::fs::File;
 use std::io::{IsTerminal, PipeReader, PipeWriter, Read, Stderr, Stdin, Stdout, Write};
-#[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+#[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys -- std::os::fd is Unix-only
 use std::os::fd::{BorrowedFd, OwnedFd};
 use std::process::Stdio;
 use std::sync::Arc;
@@ -31,7 +31,7 @@ pub trait Stream: Read + Write + Send + Sync {
     ///
     /// Implementations return an error if the stream has no underlying
     /// descriptor or duplicating it fails.
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys -- OwnedFd is Unix-only
     fn try_clone_to_owned(&self) -> Result<OwnedFd, error::Error>;
 
     /// Borrows the stream as a `BorrowedFd`. Returns an error if the operation
@@ -41,7 +41,7 @@ pub trait Stream: Read + Write + Send + Sync {
     ///
     /// Implementations return an error if the stream has no underlying
     /// descriptor.
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys -- BorrowedFd is Unix-only
     fn try_borrow_as_fd(&self) -> Result<BorrowedFd<'_>, error::Error>;
 }
 
@@ -179,7 +179,7 @@ impl OpenFile {
     /// Converts the open file into an `OwnedFd`. For shared file/pipe handles
     /// this materializes a real duplicate via `dup(2)` so the caller
     /// receives an independently owned descriptor.
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys -- OwnedFd is Unix-only
     pub(crate) fn try_clone_to_owned(self) -> Result<OwnedFd, error::Error> {
         use std::os::fd::AsFd as _;
 
@@ -200,7 +200,7 @@ impl OpenFile {
     ///
     /// Returns an error if the operation is not supported for the underlying
     /// file type.
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys -- BorrowedFd is Unix-only
     pub fn try_borrow_as_fd(&self) -> Result<BorrowedFd<'_>, error::Error> {
         use std::os::fd::AsFd as _;
 
