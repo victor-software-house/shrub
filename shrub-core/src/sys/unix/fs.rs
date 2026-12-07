@@ -105,7 +105,7 @@ pub fn split_paths<T: AsRef<OsStr> + ?Sized>(s: &T) -> SplitPaths<'_> {
 pub(crate) fn get_default_executable_search_paths() -> Vec<PathBuf> {
     #[cfg(target_os = "android")]
     {
-        std::env::split_paths(ANDROID_DEFPATH).collect()
+        env::split_paths(ANDROID_DEFPATH).collect()
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -139,7 +139,7 @@ pub fn get_default_standard_utils_paths() -> Vec<PathBuf> {
 
     #[cfg(target_os = "android")]
     {
-        std::env::split_paths(ANDROID_DEFPATH).collect()
+        env::split_paths(ANDROID_DEFPATH).collect()
     }
     #[cfg(not(target_os = "android"))]
     {
