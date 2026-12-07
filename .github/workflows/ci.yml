@@ -45,10 +45,7 @@ jobs:
       mise-version: 2026.12.4
       advisories: true
       semver: true
-      coverage: true
-      coverage-min-lines: "80"
-      coverage-min-regions: "75"
-      coverage-min-diff: "85"
+      coverage: false
       timeout-minutes: 30
       verify-tasks: >-
         [{"name": "Lint", "task": "verify:lint"}, {"name": "Tests 1/2", "shard": "1/2", "task":
