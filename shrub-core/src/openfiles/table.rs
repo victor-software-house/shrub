@@ -124,7 +124,11 @@ impl OpenFiles {
             })
     }
 
-    /// Checks if the given file descriptor is in use.
+    /// Checks if this table has an entry for the given file descriptor,
+    /// open or closed.
+    ///
+    /// A closed entry counts, so it hides a descriptor of the same number in
+    /// an outer table.
     #[must_use]
     pub fn contains_fd(&self, fd: ShellFd) -> bool {
         self.files.contains_key(&fd)
@@ -170,7 +174,7 @@ impl OpenFiles {
     pub fn add(&mut self, file: OpenFile) -> Result<ShellFd, error::Error> {
         // Start searching for free file descriptors after the standard ones.
         let mut fd = Self::FIRST_NON_STDIO_FD;
-        while self.files.contains_key(&fd) {
+        while matches!(self.files.get(&fd), Some(Some(_))) {
             if fd >= Self::MAX_FD {
                 return Err(error::Failure::TooManyOpenFiles.into());
             }
@@ -192,3 +196,6 @@ where
         Self { files }
     }
 }
+
+#[cfg(test)]
+mod tests;
