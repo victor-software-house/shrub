@@ -74,12 +74,19 @@ mod unix {
     "};
 
     // Extended test expression benchmarks - various patterns
+    #[cfg(feature = "winnow-parser")]
     const EXTENDED_TEST_SIMPLE: &str = "[[ -f file.txt ]]";
+    #[cfg(feature = "winnow-parser")]
     const EXTENDED_TEST_BINARY: &str = "[[ $a == $b ]]";
+    #[cfg(feature = "winnow-parser")]
     const EXTENDED_TEST_REGEX: &str = "[[ $str =~ ^[0-9]+$ ]]";
+    #[cfg(feature = "winnow-parser")]
     const EXTENDED_TEST_COMPLEX_REGEX: &str = "[[ $input =~ ^(foo|bar)[0-9]+(baz|qux)$ ]]";
+    #[cfg(feature = "winnow-parser")]
     const EXTENDED_TEST_LOGICAL: &str = "[[ -f file.txt && -r file.txt || -w other.txt ]]";
+    #[cfg(feature = "winnow-parser")]
     const EXTENDED_TEST_NESTED: &str = "[[ ( -f $file && -r $file ) || ( -d $dir && -x $dir ) ]]";
+    #[cfg(feature = "winnow-parser")]
     const EXTENDED_TEST_COMPLEX: &str =
         "[[ ! ( $a -eq 5 && $b -gt 10 ) || ( $c =~ pattern && -f $file ) ]]";
 

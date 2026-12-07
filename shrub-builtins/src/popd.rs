@@ -1,7 +1,29 @@
 use clap::Parser;
 use shrub_core::{ExecutionResult, builtins};
 
-use crate::dirs::{DirError, DirsCommand};
+use crate::dirs::DirsCommand;
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum DirError {
+    /// Directory stack is empty.
+    #[error("directory stack is empty")]
+    DirStackEmpty,
+
+    /// A shell error occurred.
+    #[error(transparent)]
+    ShellError(#[from] shrub_core::Error),
+}
+
+impl From<&DirError> for shrub_core::ExecutionExitCode {
+    fn from(value: &DirError) -> Self {
+        match value {
+            DirError::DirStackEmpty => Self::GeneralError,
+            DirError::ShellError(e) => e.into(),
+        }
+    }
+}
+
+impl shrub_core::BuiltinError for DirError {}
 
 /// Pop a path from the current directory stack.
 #[derive(Parser)]
