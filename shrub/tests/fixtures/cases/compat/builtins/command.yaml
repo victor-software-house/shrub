@@ -52,6 +52,7 @@ cases:
     # finds nothing). This reflects where NixOS keeps its standard utilities, not a
     # shrub behavior difference, so it can't be reconciled against the oracle.
     incompatible_os: ["nixos"]
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: |
       unset PATH
 
@@ -149,6 +150,7 @@ cases:
     # See "command -v -p" above: `command -p`'s default utility path resolves
     # differently on NixOS for shrub (glibc confstr) vs. the oracle (nixpkgs bash).
     incompatible_os: ["nixos"]
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: |
       unset PATH
 
