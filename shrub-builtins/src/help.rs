@@ -31,7 +31,7 @@ impl builtins::Command for HelpCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         if self.topic_patterns.is_empty() {
             Self::display_general_help(&context)?;
             return Ok(ExecutionResult::success());
@@ -143,9 +143,9 @@ impl HelpCommand {
             colorized: stdout.is_terminal(),
         };
 
-        let content = (registration.content_func)(name, content_type, &options)?;
+        let help_text = (registration.content_func)(name, content_type, &options)?;
 
-        write!(stdout, "{content}")?;
+        write!(stdout, "{help_text}")?;
         stdout.flush()?;
 
         Ok(())

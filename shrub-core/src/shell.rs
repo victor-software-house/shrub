@@ -25,7 +25,7 @@ use crate::{
 };
 
 /// Type for storing a key bindings helper.
-pub type KeyBindingsHelper = Arc<Mutex<dyn interfaces::KeyBindings>>;
+pub(crate) type KeyBindingsHelper = Arc<Mutex<dyn interfaces::KeyBindings>>;
 
 /// Type alias for shell file descriptors.
 pub type ShellFd = i32;
@@ -360,7 +360,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
         if self
             .env
             .get_using_policy("_", EnvironmentLookup::Anywhere)
-            .is_some_and(|v| v.is_readonly())
+            .is_some_and(ShellVariable::is_readonly)
         {
             return;
         }
@@ -380,7 +380,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
             exit_status: self.last_exit_status,
             exit_status_change_count: self.last_exit_status_change_count,
             pipeline_statuses: self.last_pipeline_statuses.clone(),
-            last_arg: self.env_str("_").map(|value| value.into_owned()),
+            last_arg: self.env_str("_").map(Cow::into_owned),
         }
     }
 
@@ -585,7 +585,7 @@ impl<SE: extensions::ShellExtensions> ShellState for Shell<SE> {
             }
         }
 
-        self.name.as_deref().map(|name| name.into())
+        self.name.as_deref().map(Into::into)
     }
 
     /// Returns the current subshell depth; 0 is returned if this shell is not a
@@ -660,7 +660,7 @@ fn default_error_formatter<EF: extensions::ErrorFormatter>() -> EF {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::time::{Duration, Instant};
@@ -746,12 +746,12 @@ mod tests {
 
         shell.env.set_global(
             "IFS",
-            crate::ShellVariable::new(crate::ShellValue::Unset(ShellValueUnsetType::Untyped)),
+            ShellVariable::new(crate::ShellValue::Unset(ShellValueUnsetType::Untyped)),
         )?;
         assert_eq!(shell.env_str("IFS").as_deref(), Some(""));
         assert_eq!(shell.ifs(), " \t\n");
 
-        shell.env.set_global("IFS", crate::ShellVariable::new(""))?;
+        shell.env.set_global("IFS", ShellVariable::new(""))?;
         assert_eq!(shell.env_str("IFS").as_deref(), Some(""));
         assert_eq!(shell.ifs(), "");
 

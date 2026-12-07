@@ -49,7 +49,7 @@ fn join_error(err: JoinError) -> error::Error {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::panic;

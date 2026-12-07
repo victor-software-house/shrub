@@ -24,13 +24,13 @@ pub(super) static NO_WORDS: LineWords<'static> = LineWords {
 
 impl<'a> LineWords<'a> {
     /// Returns the command being completed for: the first word, if any.
-    pub fn command_name(&self) -> Option<&'a str> {
+    pub(super) fn command_name(&self) -> Option<&'a str> {
         self.comp_words.first().copied()
     }
 
     /// Returns the word before the cursor's word, if any; like bash, when
     /// completing the first word, that word itself.
-    pub fn preceding_word(&self) -> Option<&'a str> {
+    pub(super) fn preceding_word(&self) -> Option<&'a str> {
         let index = self.cword?.saturating_sub(1);
         self.comp_words.get(index).copied()
     }
@@ -117,7 +117,7 @@ fn is_break(scanned: &quoting::ScannedChar, word_breaks: &[char]) -> bool {
 /// special prefixes, `$` or `@`).
 ///
 /// `cursor` must be a char boundary in `input`.
-#[allow(
+#[expect(
     clippy::string_slice,
     reason = "the word starts at a char boundary, and the caller checks the cursor is one"
 )]
@@ -154,7 +154,7 @@ pub(super) fn find_completion_word(
 /// Splits `input` into the words of `COMP_WORDS`, like bash: runs of chars
 /// other than word breaks are words, and so are runs of word-break chars other
 /// than whitespace; whitespace separates words but isn't one.
-#[allow(clippy::string_slice, reason = "used indices come from char_indices")]
+#[expect(clippy::string_slice, reason = "used indices come from char_indices")]
 fn comp_words<'a>(input: &'a str, word_breaks: &[char]) -> Vec<CompWord<'a>> {
     let mut tokens = vec![];
     let mut word_start = None;
@@ -167,14 +167,14 @@ fn comp_words<'a>(input: &'a str, word_breaks: &[char]) -> Vec<CompWord<'a>> {
 
         // A word ends at whitespace, or where it switches between word breaks
         // and other chars.
-        if let Some(start) = word_start {
-            if is_whitespace || is_break != word_is_breaks {
-                tokens.push(CompWord {
-                    text: &input[start..i],
-                    start,
-                });
-                word_start = None;
-            }
+        if let Some(start) = word_start
+            && (is_whitespace || is_break != word_is_breaks)
+        {
+            tokens.push(CompWord {
+                text: &input[start..i],
+                start,
+            });
+            word_start = None;
         }
 
         if !is_whitespace && word_start.is_none() {

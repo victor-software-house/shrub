@@ -35,11 +35,10 @@ pub(crate) struct ShoptCommand {
 impl builtins::Command for ShoptCommand {
     type Error = shrub_core::Error;
 
-    #[allow(clippy::too_many_lines)]
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         if self.set && self.unset {
             writeln!(
                 context.stderr(),

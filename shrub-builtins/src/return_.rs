@@ -16,7 +16,7 @@ impl builtins::Command for ReturnCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         #[expect(clippy::cast_sign_loss)]
         let code_8bit = if let Some(code_32bit) = &self.code {
             (code_32bit & 0xff) as u8

@@ -17,7 +17,7 @@ impl builtins::Command for FgCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let mut stderr = context.stdout();
 
         // Read interactive option before taking mutable borrow on jobs

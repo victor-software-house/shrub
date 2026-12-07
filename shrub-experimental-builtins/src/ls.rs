@@ -31,7 +31,7 @@ impl builtins::Command for LsCommand {
         mut context: shrub_core::ExecutionContext<'_, SE>,
     ) -> Result<ExecutionResult, Self::Error> {
         let (options, paths) = split_args(&self.args, WITH_VALUE);
-        let lister = context.shell.options().directory_lister.clone();
+        let directory_lister = context.shell.options().directory_lister.clone();
         let operands: Vec<&str> = if paths.is_empty() {
             vec!["."]
         } else {
@@ -40,7 +40,7 @@ impl builtins::Command for LsCommand {
         let listed: Vec<Option<Vec<ListedEntry>>> = operands
             .iter()
             .map(|operand| {
-                lister
+                directory_lister
                     .as_ref()
                     .and_then(|lister| lister.list(&context.shell.absolute_path(operand)))
             })

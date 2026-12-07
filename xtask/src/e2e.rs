@@ -34,7 +34,7 @@ use crate::test::BinaryArgs;
 
 /// Arguments for containerized end-to-end tests.
 #[derive(Args, Clone)]
-pub struct E2eArgs {
+pub(crate) struct E2eArgs {
     /// Applications to test. Runs all adapters except the opt-in ones (blesh,
     /// bash-tests, bash-completion) when omitted.
     #[clap(value_name = "APP")]
@@ -73,7 +73,7 @@ pub struct E2eArgs {
     adapter_args: Vec<OsString>,
 }
 
-pub fn run(binary_args: &BinaryArgs, args: &E2eArgs, verbose: bool) -> Result<()> {
+pub(crate) fn run(binary_args: &BinaryArgs, args: &E2eArgs, verbose: bool) -> Result<()> {
     let workspace = find_workspace_root()?;
     let e2e_dir = workspace.join("e2e");
     let apps = select_e2e_apps(&e2e_dir, args)?;
@@ -1030,6 +1030,10 @@ fn discover_e2e_apps(e2e_dir: &Path, include_opt_in: bool) -> Result<Vec<String>
             continue;
         }
         if entry.path().join("Dockerfile").is_file() {
+            #[expect(
+                clippy::map_err_ignore,
+                reason = "`OsString` is not an `Error`, so it cannot be a source"
+            )]
             apps.push(
                 entry
                     .file_name()

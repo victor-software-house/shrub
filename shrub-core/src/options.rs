@@ -348,6 +348,7 @@ impl RuntimeOptions {
 
     /// Returns a string representing the current `set`-style option flags set
     /// in the shell.
+    #[must_use]
     pub fn option_flags(&self) -> String {
         let mut cs = vec![];
 
@@ -366,6 +367,7 @@ impl RuntimeOptions {
     }
 
     /// Returns a colon-separated list of sorted 'set -o' options enabled.
+    #[must_use]
     pub fn seto_optstr(&self) -> String {
         let mut cs = vec![];
 
@@ -380,6 +382,7 @@ impl RuntimeOptions {
     }
 
     /// Returns a colon-separated list of sorted 'shopt' options enabled.
+    #[must_use]
     pub fn shopt_optstr(&self) -> String {
         let mut cs = vec![];
 

@@ -132,8 +132,8 @@ impl clap::Args for ActionFlags {
 }
 
 impl CommonCompleteCommandArgs {
-    fn create_spec(&self) -> completion::Spec {
-        completion::Spec {
+    fn create_spec(&self) -> Spec {
+        Spec {
             options: self.options.iter().copied().collect(),
             actions: self.resolve_actions(),
             glob_pattern: self.glob_pattern.clone(),
@@ -203,7 +203,7 @@ impl builtins::Command for CompleteCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         mut context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         // Like bash, -D, -E, or -I name a special spec in place of any names
         // given; they take precedence in that order.
         let special = [
@@ -393,7 +393,7 @@ impl builtins::Command for CompGenCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let spec = self.common_args.create_spec();
         let word = self.word.as_deref().unwrap_or_default();
         let candidates = spec.generate(context.shell, word).await?;
@@ -447,7 +447,7 @@ impl builtins::Command for CompOptCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         // Like bash, an option given with both `-o` and `+o` is disabled,
         // whatever their order.
         let mut options =

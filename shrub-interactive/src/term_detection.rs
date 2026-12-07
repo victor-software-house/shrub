@@ -1,7 +1,7 @@
 /// Holds information about the hosting terminal.
 #[derive(Clone, Debug, Default)]
-#[allow(dead_code)]
-pub struct TerminalInfo {
+#[expect(dead_code)]
+pub(crate) struct TerminalInfo {
     /// The detected terminal, if any.
     pub terminal: Option<KnownTerminal>,
 
@@ -191,7 +191,7 @@ pub struct TerminalInfo {
 
 /// Identifies a known terminal emulator hosting this process.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KnownTerminal {
+pub(crate) enum KnownTerminal {
     /// Alacritty
     Alacritty,
     /// Apple terminal
@@ -225,7 +225,7 @@ pub(crate) trait TerminalEnvironment {
     fn get_env_var(&self, key: &str) -> Option<String>;
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines)]
 pub(crate) fn get_terminal_info(env: &impl TerminalEnvironment) -> TerminalInfo {
     let mut info = TerminalInfo {
         terminal: try_detect_terminal(env),

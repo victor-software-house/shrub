@@ -1,4 +1,5 @@
 use std::io::Write;
+use std::path::PathBuf;
 
 use clap::Parser;
 use shrub_core::{ExecutionResult, builtins};
@@ -53,7 +54,7 @@ impl builtins::Command for DirsCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         if self.clear {
             context.shell.directory_stack_mut().clear();
         } else {
@@ -65,7 +66,7 @@ impl builtins::Command for DirsCommand {
                         .directory_stack()
                         .iter()
                         .rev()
-                        .map(|p| p.as_path()),
+                        .map(PathBuf::as_path),
                 )
                 .collect::<Vec<_>>();
 

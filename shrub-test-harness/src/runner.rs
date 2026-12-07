@@ -29,6 +29,7 @@ pub struct TestRunner {
 
 impl TestRunner {
     /// Creates a new test runner with the given configuration and options.
+    #[must_use]
     pub const fn new(config: RunnerConfig, options: TestOptions) -> Self {
         Self { config, options }
     }
@@ -160,19 +161,18 @@ impl TestRunner {
 
     fn should_skip_test(&self, test_case_set: &TestCaseSet, test_case: &TestCase) -> Result<bool> {
         // Check incompatible configs (set-level and per-case).
-        if let Some(oracle) = &self.config.oracle {
-            if test_case_set.incompatible_configs.contains(&oracle.name)
-                || test_case.incompatible_configs.contains(&oracle.name)
-            {
-                return Ok(true);
-            }
+        if let Some(oracle) = &self.config.oracle
+            && (test_case_set.incompatible_configs.contains(&oracle.name)
+                || test_case.incompatible_configs.contains(&oracle.name))
+        {
+            return Ok(true);
         }
 
         // Check incompatible OS
-        if let Some(host_os_id) = &self.config.host_os_id {
-            if test_case.incompatible_os.contains(host_os_id) {
-                return Ok(true);
-            }
+        if let Some(host_os_id) = &self.config.host_os_id
+            && test_case.incompatible_os.contains(host_os_id)
+        {
+            return Ok(true);
         }
 
         // Check incompatible runtime platforms (set-level and per-case).
@@ -186,40 +186,35 @@ impl TestRunner {
         }
 
         // Check oracle version constraints
-        if let Some(oracle) = &self.config.oracle {
-            if test_case.min_oracle_version.is_some() || test_case.max_oracle_version.is_some() {
-                if let Some(actual_oracle_version_str) = &oracle.version_str {
-                    let actual_oracle_version =
-                        version_compare::Version::from(actual_oracle_version_str.as_str())
-                            .ok_or_else(|| anyhow::anyhow!("failed to parse oracle version"))?;
+        if let Some(oracle) = &self.config.oracle
+            && (test_case.min_oracle_version.is_some() || test_case.max_oracle_version.is_some())
+            && let Some(actual_oracle_version_str) = &oracle.version_str
+        {
+            let actual_oracle_version =
+                version_compare::Version::from(actual_oracle_version_str.as_str())
+                    .ok_or_else(|| anyhow::anyhow!("failed to parse oracle version"))?;
 
-                    if let Some(min_oracle_version_str) = &test_case.min_oracle_version {
-                        let min_oracle_version = version_compare::Version::from(
-                            min_oracle_version_str,
-                        )
-                        .ok_or_else(|| anyhow::anyhow!("failed to parse min oracle version"))?;
+            if let Some(min_oracle_version_str) = &test_case.min_oracle_version {
+                let min_oracle_version = version_compare::Version::from(min_oracle_version_str)
+                    .ok_or_else(|| anyhow::anyhow!("failed to parse min oracle version"))?;
 
-                        if matches!(
-                            actual_oracle_version.compare(min_oracle_version),
-                            version_compare::Cmp::Lt
-                        ) {
-                            return Ok(true);
-                        }
-                    }
+                if matches!(
+                    actual_oracle_version.compare(min_oracle_version),
+                    version_compare::Cmp::Lt
+                ) {
+                    return Ok(true);
+                }
+            }
 
-                    if let Some(max_oracle_version_str) = &test_case.max_oracle_version {
-                        let max_oracle_version = version_compare::Version::from(
-                            max_oracle_version_str,
-                        )
-                        .ok_or_else(|| anyhow::anyhow!("failed to parse max oracle version"))?;
+            if let Some(max_oracle_version_str) = &test_case.max_oracle_version {
+                let max_oracle_version = version_compare::Version::from(max_oracle_version_str)
+                    .ok_or_else(|| anyhow::anyhow!("failed to parse max oracle version"))?;
 
-                        if matches!(
-                            actual_oracle_version.compare(max_oracle_version),
-                            version_compare::Cmp::Gt
-                        ) {
-                            return Ok(true);
-                        }
-                    }
+                if matches!(
+                    actual_oracle_version.compare(max_oracle_version),
+                    version_compare::Cmp::Gt
+                ) {
+                    return Ok(true);
                 }
             }
         }
@@ -593,21 +588,21 @@ fn format_snapshot_yaml(
 
     let mut output = String::new();
 
-    writeln!(output, "exit_code: {exit_code}").ok();
+    let _ = writeln!(output, "exit_code: {exit_code}");
 
     // Format stdout
-    write!(output, "stdout: ").ok();
+    let _ = write!(output, "stdout: ");
     format_yaml_string(&mut output, stdout, 0);
 
     // Format stderr
-    write!(output, "stderr: ").ok();
+    let _ = write!(output, "stderr: ");
     format_yaml_string(&mut output, stderr, 0);
 
     // Format files if any
     if !files.is_empty() {
-        writeln!(output, "files:").ok();
+        let _ = writeln!(output, "files:");
         for (filename, contents) in files {
-            write!(output, "  {filename}: ").ok();
+            let _ = write!(output, "  {filename}: ");
             format_yaml_string(&mut output, contents, 2);
         }
     }
@@ -621,17 +616,17 @@ fn format_yaml_string(output: &mut String, s: &str, indent: usize) {
     use std::fmt::Write;
 
     if s.is_empty() {
-        writeln!(output, "\"\"").ok();
+        let _ = writeln!(output, "\"\"");
     } else if s.contains('\n') {
         // Use literal block style for multiline strings
         if s.ends_with('\n') {
-            writeln!(output, "|").ok();
+            let _ = writeln!(output, "|");
         } else {
-            writeln!(output, "|-").ok();
+            let _ = writeln!(output, "|-");
         }
         let indent_str = " ".repeat(indent + 2);
         for line in s.lines() {
-            writeln!(output, "{indent_str}{line}").ok();
+            let _ = writeln!(output, "{indent_str}{line}");
         }
         // If string ends with newline but lines() doesn't capture trailing
         // empty line
@@ -643,7 +638,7 @@ fn format_yaml_string(output: &mut String, s: &str, indent: usize) {
             // Multiple trailing newlines need explicit empty lines
             let trailing_newlines = s.len() - s.trim_end_matches('\n').len();
             for _ in 1..trailing_newlines {
-                writeln!(output, "{indent_str}").ok();
+                let _ = writeln!(output, "{indent_str}");
             }
         }
     } else {
@@ -665,9 +660,9 @@ fn format_yaml_string(output: &mut String, s: &str, indent: usize) {
                 .replace('\\', "\\\\")
                 .replace('"', "\\\"")
                 .replace('\t', "\\t");
-            writeln!(output, "\"{escaped}\"").ok();
+            let _ = writeln!(output, "\"{escaped}\"");
         } else {
-            writeln!(output, "{s}").ok();
+            let _ = writeln!(output, "{s}");
         }
     }
 }
@@ -679,8 +674,6 @@ fn collect_temp_dir_files(
     test_temp_dir: Option<&assert_fs::TempDir>,
     test_case: &TestCase,
 ) -> BTreeMap<String, String> {
-    use std::collections::BTreeMap;
-
     let mut files = BTreeMap::new();
 
     let Some(temp_dir) = test_temp_dir else {
@@ -731,7 +724,7 @@ fn collect_temp_dir_files(
 fn check_snapshot(
     _test_case_set: &TestCaseSet,
     _test_case: &TestCase,
-    _test_result: &crate::execution::RunResult,
+    _test_result: &RunResult,
     _test_temp_dir: Option<&assert_fs::TempDir>,
     _config: &RunnerConfig,
 ) -> SnapshotResult {

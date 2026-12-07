@@ -35,7 +35,7 @@ use strum::IntoEnumIterator;
 
 use crate::expansion::ExpanderOptions;
 use crate::sys::{self, users};
-use crate::variables::{self, ShellValue, ShellVariable};
+use crate::variables::{ShellValue, ShellVariable};
 use crate::{
     Shell, commands, env, error, escape, expansion, extensions, interfaces, jobs, namedoptions,
     patterns, trace_categories, traps,
@@ -241,15 +241,16 @@ pub struct GenerationOptions {
 
 impl FromIterator<CompleteOption> for GenerationOptions {
     /// Returns options with just the given ones enabled.
-    fn from_iter<I: IntoIterator<Item = CompleteOption>>(options: I) -> Self {
+    fn from_iter<I: IntoIterator<Item = CompleteOption>>(iter: I) -> Self {
         Self {
-            enabled: options.into_iter().collect(),
+            enabled: iter.into_iter().collect(),
         }
     }
 }
 
 impl GenerationOptions {
     /// Returns whether `option` is enabled.
+    #[must_use]
     pub fn get(&self, option: CompleteOption) -> bool {
         self.enabled.contains(&option)
     }
@@ -522,8 +523,10 @@ impl Spec {
             },
         };
 
-        let Generated::Candidates(SpecCandidates { candidates, .. }) =
-            self.generate_candidates(shell, &context).await?
+        let Generated::Candidates(SpecCandidates {
+            candidates,
+            file_names: _,
+        }) = self.generate_candidates(shell, &context).await?
         else {
             return Ok(Vec::new());
         };
@@ -836,7 +839,7 @@ impl Spec {
                 ),
                 CompleteAction::Job => extend_matching(
                     c,
-                    shell.jobs().jobs.iter().map(|job| job.command_name()),
+                    shell.jobs().jobs.iter().map(jobs::Job::command_name),
                     prefix,
                 ),
                 CompleteAction::Keyword => extend_matching(c, shell.get_keywords(), prefix),
@@ -847,7 +850,7 @@ impl Spec {
                         .jobs
                         .iter()
                         .filter(|job| matches!(job.state, jobs::JobState::Running))
-                        .map(|job| job.command_name()),
+                        .map(jobs::Job::command_name),
                     prefix,
                 ),
                 CompleteAction::Service => {
@@ -879,7 +882,7 @@ impl Spec {
                         .jobs
                         .iter()
                         .filter(|job| matches!(job.state, jobs::JobState::Stopped))
-                        .map(|job| job.command_name()),
+                        .map(jobs::Job::command_name),
                     prefix,
                 ),
                 CompleteAction::User => extend_matching(c, users::get_all_users()?, prefix),
@@ -989,11 +992,9 @@ async fn call_completion_function(
 
     tracing::debug!(target: trace_categories::COMPLETION, "[completion function yielded: {reply:?}]");
 
-    let candidates = match reply.as_ref().map(|reply| reply.value()) {
-        Some(variables::ShellValue::IndexedArray(values)) => {
-            values.values().map(|v| v.to_owned()).collect()
-        }
-        Some(variables::ShellValue::String(s)) => vec![s.to_owned()],
+    let candidates = match reply.as_ref().map(ShellVariable::value) {
+        Some(ShellValue::IndexedArray(values)) => values.values().map(ToOwned::to_owned).collect(),
+        Some(ShellValue::String(s)) => vec![s.to_owned()],
         _ => Vec::new(),
     };
     Ok(Generated::Candidates(candidates))
@@ -1056,6 +1057,7 @@ impl SpecialSpec {
     /// bash's does: the `complete` and `compopt` builtins accept it in
     /// place of a command name, and a completion function for the
     /// empty-line or initial-word spec gets it as `$1`.
+    #[must_use]
     pub const fn command_name(self) -> &'static str {
         match self {
             Self::Default => "_DefaultCmD_",
@@ -1065,6 +1067,7 @@ impl SpecialSpec {
     }
 
     /// Returns the special spec that `name`, bash's name for it, names, if any.
+    #[must_use]
     pub fn from_command_name(name: &str) -> Option<Self> {
         Self::iter().find(|special| special.command_name() == name)
     }
@@ -1088,6 +1091,7 @@ impl<'a> SpecName<'a> {
 
     /// Returns the name: a command's, or for a special spec, bash's name for
     /// it.
+    #[must_use]
     pub const fn as_str(self) -> &'a str {
         match self {
             Self::Command(command) => command,
@@ -1135,6 +1139,7 @@ impl Config {
     /// # Arguments
     ///
     /// * `name` - The name of the completion spec.
+    #[must_use]
     pub fn get(&self, name: SpecName<'_>) -> Option<&Spec> {
         match name {
             SpecName::Command(command) => self.commands.get(command),
@@ -1295,7 +1300,7 @@ async fn get_file_completions(
     // this point.
     let mut throwaway_shell = shell.clone();
     let params = throwaway_shell.default_exec_params();
-    let options = expansion::ExpanderOptions {
+    let options = ExpanderOptions {
         execute_command_substitutions: false,
         ..Default::default()
     };

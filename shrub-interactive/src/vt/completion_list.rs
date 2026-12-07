@@ -153,7 +153,6 @@ fn format_in_columns(names: &[String], columns: usize) -> String {
 #[cfg(test)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use shrub_core::completion::ProcessingOptions;
 
     use super::*;
 

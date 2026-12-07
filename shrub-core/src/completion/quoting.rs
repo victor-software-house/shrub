@@ -29,7 +29,7 @@ impl Quote {
     }
 
     /// Returns the char that closes the quote.
-    pub const fn as_char(self) -> char {
+    pub(super) const fn as_char(self) -> char {
         match self {
             Self::Single | Self::AnsiC => '\'',
             Self::Double => '"',
@@ -37,7 +37,7 @@ impl Quote {
     }
 
     /// Returns the text that opens the quote.
-    pub const fn opening(self) -> &'static str {
+    pub(super) const fn opening(self) -> &'static str {
         match self {
             Self::Single => "'",
             Self::Double => "\"",

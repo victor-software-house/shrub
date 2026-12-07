@@ -47,7 +47,6 @@ impl SourcePosition {
 
 #[cfg(feature = "diagnostics")]
 impl From<&SourcePosition> for miette::SourceOffset {
-    #[allow(clippy::cast_sign_loss)]
     fn from(position: &SourcePosition) -> Self {
         position.index.into()
     }
@@ -85,13 +84,14 @@ pub struct SourceSpan {
 
 impl SourceSpan {
     /// Returns the length of the token in characters.
+    #[must_use]
     pub fn length(&self) -> usize {
         self.end.index - self.start.index
     }
     pub(crate) fn within(start: &Self, end: &Self) -> Self {
         Self {
-            start: start.start.clone(),
-            end: end.end.clone(),
+            start: Arc::clone(&start.start),
+            end: Arc::clone(&end.end),
         }
     }
 }

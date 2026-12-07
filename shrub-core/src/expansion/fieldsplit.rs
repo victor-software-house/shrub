@@ -74,7 +74,7 @@ pub(super) fn split_fields(ifs: &str, expansion: Expansion) -> Vec<WordField> {
 
         for piece in existing_field.0 {
             match piece {
-                ExpansionPiece::EmptyListElement { .. } => {}
+                ExpansionPiece::EmptyListElement { has_following: _ } => {}
                 // An empty word contributes nothing (unlike a quoted empty
                 // string).
                 ExpansionPiece::UnquotedLiteral(s) if s.is_empty() => {}

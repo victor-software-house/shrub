@@ -82,6 +82,7 @@ impl Default for ShellEnvironment {
 
 impl ShellEnvironment {
     /// Returns a new shell environment.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             scopes: vec![(EnvironmentScope::Global, ShellVariableMap::default())],
@@ -326,7 +327,7 @@ impl ShellEnvironment {
         map: &mut ShellVariableMap,
         name: &str,
     ) -> Result<Option<ShellVariable>, error::Error> {
-        match map.get(name).map(|v| v.is_readonly()) {
+        match map.get(name).map(ShellVariable::is_readonly) {
             Some(true) => Err(error::ErrorKind::ReadonlyVariable.into()),
             Some(false) => Ok(map.unset(name)),
             None => Ok(None),
@@ -548,6 +549,7 @@ impl ShellVariableMap {
     /// # Arguments
     ///
     /// * `name` - The name of the variable to retrieve.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&ShellVariable> {
         self.variables.get(name)
     }
@@ -588,6 +590,7 @@ impl ShellVariableMap {
 }
 
 /// Checks if the given name is a valid variable name.
+#[must_use]
 pub fn valid_variable_name(s: &str) -> bool {
     let mut cs = s.chars();
     match cs.next() {

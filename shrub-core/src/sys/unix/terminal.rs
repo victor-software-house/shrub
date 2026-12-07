@@ -102,20 +102,21 @@ impl Config {
 }
 
 /// Get the process ID of this process's parent.
+#[must_use]
 pub fn get_parent_process_id() -> Option<sys::process::ProcessId> {
     Some(unistd::getppid().as_raw())
 }
 
 /// Get the process group ID for this process's process group.
+#[must_use]
 pub fn get_process_group_id() -> Option<sys::process::ProcessId> {
     Some(unistd::getpgrp().as_raw())
 }
 
 /// Get the foreground process ID of the attached terminal.
+#[must_use]
 pub fn get_foreground_pid() -> Option<sys::process::ProcessId> {
-    unistd::tcgetpgrp(io::stdin())
-        .ok()
-        .map(|pgid| pgid.as_raw())
+    unistd::tcgetpgrp(io::stdin()).ok().map(Pid::as_raw)
 }
 
 /// Move the specified process to the foreground of the attached terminal.
@@ -153,6 +154,7 @@ pub fn move_self_to_foreground() -> Result<(), io::Error> {
 /// Tries to get the path of the terminal device associated with the attached
 /// terminal. Returns `None` if there is no terminal attached or the lookup
 /// failed.
+#[must_use]
 pub fn try_get_terminal_device_path() -> Option<PathBuf> {
     unistd::ttyname(io::stdin()).ok()
 }
@@ -163,6 +165,7 @@ pub fn try_get_terminal_device_path() -> Option<PathBuf> {
 /// # Arguments
 ///
 /// * `file` - A reference to the open terminal.
+#[must_use]
 pub fn get_columns(file: &openfiles::OpenFile) -> Option<usize> {
     let fd = file.try_borrow_as_fd().ok()?;
     let (terminal_size::Width(columns), _) = terminal_size::terminal_size_of(fd)?;

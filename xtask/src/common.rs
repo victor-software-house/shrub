@@ -12,7 +12,7 @@ use clap::ValueEnum;
 
 /// Build profile for selecting which binary to use.
 #[derive(Clone, Copy, Debug, Default, ValueEnum, PartialEq, Eq)]
-pub enum BuildProfile {
+pub(crate) enum BuildProfile {
     /// Debug build (target/debug/).
     #[default]
     Debug,
@@ -24,7 +24,7 @@ impl BuildProfile {
     /// Returns the target subdirectory name for this profile.
     #[cfg(unix)]
     #[must_use]
-    pub const fn target_dir_name(self) -> &'static str {
+    pub(crate) const fn target_dir_name(self) -> &'static str {
         match self {
             Self::Debug => "debug",
             Self::Release => "release",
@@ -36,7 +36,7 @@ impl BuildProfile {
 ///
 /// This walks up from the xtask crate directory to find the workspace root
 /// (the directory containing the top-level Cargo.toml with `[workspace]`).
-pub fn find_workspace_root() -> Result<PathBuf> {
+pub(crate) fn find_workspace_root() -> Result<PathBuf> {
     // Start from the xtask crate directory
     let xtask_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
@@ -54,7 +54,7 @@ pub fn find_workspace_root() -> Result<PathBuf> {
 /// Otherwise, the binary is located in the workspace's target directory
 /// based on the specified profile.
 #[cfg(unix)]
-pub fn find_shrub_binary(
+pub(crate) fn find_shrub_binary(
     override_path: Option<&PathBuf>,
     profile: BuildProfile,
 ) -> Result<PathBuf> {

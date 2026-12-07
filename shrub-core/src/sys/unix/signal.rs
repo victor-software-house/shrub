@@ -12,13 +12,16 @@
 //!    `siginfo_t` and the `waitid` call in `waitid_macos`; and the `si_pid` and
 //!    `si_status` reads in `siginfo_to_wait_status`.
 
+#[cfg(target_os = "macos")]
+use std::mem;
+
 use nix::errno::Errno;
 use nix::sys::signal;
 pub(crate) use nix::sys::signal::Signal;
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet};
 use nix::sys::wait::{WaitPidFlag, WaitStatus};
+use nix::unistd;
 use nix::unistd::Pid;
-use nix::{libc, unistd};
 use tokio::signal::unix;
 use tokio::signal::unix::SignalKind;
 
@@ -254,68 +257,59 @@ fn waitid_all(
 //
 
 #[cfg(target_os = "macos")]
-fn waitid_one(
-    pid: sys::process::ProcessId,
-    flags: nix::sys::wait::WaitPidFlag,
-) -> Result<nix::sys::wait::WaitStatus, nix::errno::Errno> {
+fn waitid_one(pid: sys::process::ProcessId, flags: WaitPidFlag) -> Result<WaitStatus, Errno> {
     #[expect(clippy::cast_sign_loss, reason = "process IDs are positive")]
-    waitid_macos(nix::libc::P_PID, pid as nix::libc::id_t, flags)
+    waitid_macos(libc::P_PID, pid as libc::id_t, flags)
 }
 
 #[cfg(target_os = "macos")]
 fn waitid_macos(
-    idtype: nix::libc::idtype_t,
-    id: nix::libc::id_t,
-    flags: nix::sys::wait::WaitPidFlag,
-) -> Result<nix::sys::wait::WaitStatus, nix::errno::Errno> {
+    idtype: libc::idtype_t,
+    id: libc::id_t,
+    flags: WaitPidFlag,
+) -> Result<WaitStatus, Errno> {
     // SAFETY: `zeroed` requires that all-zero bytes are a valid value of
     // the type. macOS's `siginfo_t` holds only integers, a raw pointer and
     // padding, for which zero is valid. It is zeroed
     // rather than left uninitialized, as nix's `waitid` does, because not
     // every platform writes it when no child has changed state.
-    let mut siginfo: nix::libc::siginfo_t = unsafe { std::mem::zeroed() };
+    let mut siginfo: libc::siginfo_t = unsafe { mem::zeroed() };
 
     // SAFETY: `waitid` writes one `siginfo_t` through its pointer argument.
     // `&raw mut siginfo` points to a `siginfo_t` on this stack frame that
     // lives across the call.
-    nix::errno::Errno::result(unsafe {
-        nix::libc::waitid(idtype, id, &raw mut siginfo, flags.bits())
-    })?;
+    Errno::result(unsafe { libc::waitid(idtype, id, &raw mut siginfo, flags.bits()) })?;
 
     siginfo_to_wait_status(siginfo)
 }
 
 #[cfg(target_os = "macos")]
-fn siginfo_to_wait_status(
-    siginfo: nix::libc::siginfo_t,
-) -> Result<nix::sys::wait::WaitStatus, nix::errno::Errno> {
+fn siginfo_to_wait_status(siginfo: libc::siginfo_t) -> Result<WaitStatus, Errno> {
     // SAFETY: on macOS, libc's `si_pid` reads a plain field of `siginfo_t`
     // and has no precondition; it is unsafe for parity with Linux, where the
     // field sits in a union. `siginfo` is initialized: zeroed, then filled by
     // `waitid`.
     let si_pid = unsafe { siginfo.si_pid() };
     if si_pid == 0 {
-        return Ok(nix::sys::wait::WaitStatus::StillAlive);
+        return Ok(WaitStatus::StillAlive);
     }
 
-    let pid = nix::unistd::Pid::from_raw(si_pid);
+    let pid = Pid::from_raw(si_pid);
 
     // SAFETY: as for `si_pid` above, macOS's `si_status` reads a plain field
     // of the initialized `siginfo`.
     let si_status = unsafe { siginfo.si_status() };
 
     let status = match siginfo.si_code {
-        nix::libc::CLD_EXITED => nix::sys::wait::WaitStatus::Exited(pid, si_status),
-        nix::libc::CLD_KILLED | nix::libc::CLD_DUMPED => nix::sys::wait::WaitStatus::Signaled(
+        libc::CLD_EXITED => WaitStatus::Exited(pid, si_status),
+        libc::CLD_KILLED | libc::CLD_DUMPED => WaitStatus::Signaled(
             pid,
-            nix::sys::signal::Signal::try_from(si_status)?,
-            siginfo.si_code == nix::libc::CLD_DUMPED,
+            Signal::try_from(si_status)?,
+            siginfo.si_code == libc::CLD_DUMPED,
         ),
-        nix::libc::CLD_STOPPED => {
-            nix::sys::wait::WaitStatus::Stopped(pid, nix::sys::signal::Signal::try_from(si_status)?)
-        }
-        nix::libc::CLD_CONTINUED => nix::sys::wait::WaitStatus::Continued(pid),
-        _ => return Err(nix::errno::Errno::EINVAL),
+        libc::CLD_STOPPED => WaitStatus::Stopped(pid, Signal::try_from(si_status)?),
+        libc::CLD_CONTINUED => WaitStatus::Continued(pid),
+        _ => return Err(Errno::EINVAL),
     };
 
     Ok(status)

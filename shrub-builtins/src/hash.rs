@@ -36,7 +36,7 @@ impl builtins::Command for HashCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let mut result = ExecutionResult::success();
         let cmd = &context.command_name;
 

@@ -4,7 +4,10 @@ use shrub_core::completion::{Completions, ProcessingOptions};
 use shrub_core::escape;
 use shrub_core::sys::{fs, signal};
 
-#[allow(dead_code)]
+#[cfg_attr(
+    not(reedline_backend),
+    expect(dead_code, reason = "only the reedline backend completes input")
+)]
 pub(crate) async fn complete_async(
     shell: &mut shrub_core::Shell<impl shrub_core::ShellExtensions>,
     line: &str,
@@ -81,7 +84,10 @@ pub(crate) async fn complete_async(
     completions
 }
 
-#[allow(dead_code)]
+#[cfg_attr(
+    all(not(test), not(reedline_backend)),
+    expect(dead_code, reason = "only the reedline backend completes input")
+)]
 fn postprocess_completion_candidate(
     mut candidate: String,
     options: &ProcessingOptions,
@@ -121,10 +127,11 @@ fn postprocess_completion_candidate(
             candidate = escape::quote(&candidate, &options).to_string();
         }
     }
-    if completing_end_of_line && !options.no_trailing_space_at_end_of_line {
-        if !options.treat_as_filenames || !fs::ends_with_path_separator(&candidate) {
-            candidate.push(' ');
-        }
+    if completing_end_of_line
+        && !options.no_trailing_space_at_end_of_line
+        && (!options.treat_as_filenames || !fs::ends_with_path_separator(&candidate))
+    {
+        candidate.push(' ');
     }
 
     candidate
@@ -132,7 +139,6 @@ fn postprocess_completion_candidate(
 
 #[cfg(test)]
 mod tests {
-    use shrub_core::completion::ProcessingOptions;
 
     use super::*;
 

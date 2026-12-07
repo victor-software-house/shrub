@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use crate::{Shell, error, extensions};
+use crate::{Shell, error};
 
 /// Trait for static shell extensions. Collects all associated types needed to
 /// instantiate a shell into a single containing struct.
@@ -34,11 +34,7 @@ pub trait ErrorFormatter: Clone + Default + Send + Sync + 'static {
     ///
     /// * `error` - The error to format
     /// * `shell` - The shell context in which the error occurred.
-    fn format_error(
-        &self,
-        error: &error::Error,
-        shell: &Shell<impl extensions::ShellExtensions>,
-    ) -> String {
+    fn format_error(&self, error: &error::Error, shell: &Shell<impl ShellExtensions>) -> String {
         let _ = shell;
         std::format!("error: {error:#}\n")
     }

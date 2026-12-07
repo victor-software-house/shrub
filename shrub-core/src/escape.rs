@@ -268,10 +268,10 @@ pub fn expand_backslash_escapes(
     }
 
     // In ANSI-C quotes, we crop the result at the first NUL.
-    if matches!(mode, EscapeExpansionMode::AnsiCQuotes) {
-        if let Some(nul_index) = result.iter().position(|&b| b == 0) {
-            result.truncate(nul_index);
-        }
+    if matches!(mode, EscapeExpansionMode::AnsiCQuotes)
+        && let Some(nul_index) = result.iter().position(|&b| b == 0)
+    {
+        result.truncate(nul_index);
     }
 
     Ok((result, true))
@@ -333,6 +333,7 @@ pub struct QuoteOptions {
 ///
 /// * `s` - The string to quote.
 /// * `options` - How to quote it.
+#[must_use]
 pub fn quote<'a>(s: &'a str, options: &QuoteOptions) -> Cow<'a, str> {
     let use_ansi_c_quotes = s.contains(|c| {
         needs_ansi_c_quoting(c) && (!options.avoid_ansi_c_quoting_newline || c != '\n')
@@ -362,6 +363,7 @@ pub fn quote<'a>(s: &'a str, options: &QuoteOptions) -> Cow<'a, str> {
 ///
 /// * `s` - The string to escape.
 /// * `mode` - The quoting mode to use.
+#[must_use]
 pub fn force_quote(s: &str, mode: QuoteMode) -> String {
     let options = QuoteOptions {
         always_quote: true,
@@ -379,6 +381,7 @@ pub fn force_quote(s: &str, mode: QuoteMode) -> String {
 ///
 /// * `s` - The string to escape.
 /// * `mode` - The quoting mode to use.
+#[must_use]
 pub fn quote_if_needed(s: &str, mode: QuoteMode) -> Cow<'_, str> {
     let options = QuoteOptions {
         always_quote: false,
@@ -416,6 +419,7 @@ fn backslash_escape<'a>(s: &'a str, options: &QuoteOptions) -> Cow<'a, str> {
 /// # Arguments
 ///
 /// * `s` - The string to quote.
+#[must_use]
 pub fn single_quote(s: &str) -> Cow<'_, str> {
     // Special-case the empty string and a lone single quote; both are rendered
     // without any empty quoted runs.

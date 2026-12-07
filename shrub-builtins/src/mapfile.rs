@@ -51,32 +51,32 @@ impl builtins::Command for MapFileCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         if self.callback_group_size != 5000 || self.callback.is_some() {
             return error::unimp("mapfile -C/-c is not yet implemented");
         }
 
-        if let Some(origin) = self.origin {
-            if origin < 0 {
-                writeln!(
-                    context.stderr(),
-                    "{}: {origin}: invalid array origin",
-                    context.command_name
-                )?;
-                return Ok(ExecutionExitCode::GeneralError.into());
-            }
+        if let Some(origin) = self.origin
+            && origin < 0
+        {
+            writeln!(
+                context.stderr(),
+                "{}: {origin}: invalid array origin",
+                context.command_name
+            )?;
+            return Ok(ExecutionExitCode::GeneralError.into());
         }
 
-        if let Some((_, var)) = context.shell.env().get(&self.array_var_name) {
-            if var.value().is_associative_array() {
-                writeln!(
-                    context.stderr(),
-                    "{}: {}: not an indexed array",
-                    context.command_name,
-                    self.array_var_name
-                )?;
-                return Ok(ExecutionExitCode::GeneralError.into());
-            }
+        if let Some((_, var)) = context.shell.env().get(&self.array_var_name)
+            && var.value().is_associative_array()
+        {
+            writeln!(
+                context.stderr(),
+                "{}: {}: not an indexed array",
+                context.command_name,
+                self.array_var_name
+            )?;
+            return Ok(ExecutionExitCode::GeneralError.into());
         }
 
         let input_file = context
@@ -91,7 +91,7 @@ impl builtins::Command for MapFileCommand {
             for (elem_idx, (_key, value)) in results.0.into_iter().enumerate() {
                 // If the user is getting to wraparounds in *bash*, they got
                 // bigger problems.
-                #[allow(clippy::cast_possible_wrap)]
+                #[expect(clippy::cast_possible_wrap)]
                 let elem_idx = elem_idx as i64;
                 context.shell.env_mut().update_or_add_array_element(
                     &self.array_var_name,

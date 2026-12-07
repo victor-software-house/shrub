@@ -127,7 +127,7 @@ impl builtins::Command for DeclareCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         mut context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let verb = match context.command_name.as_str() {
             "local" => DeclareVerb::Local,
             "readonly" => DeclareVerb::Readonly,
@@ -140,19 +140,7 @@ impl builtins::Command for DeclareCommand {
         }
 
         let mut result = ExecutionResult::success();
-        if !self.declarations.is_empty() {
-            for declaration in &self.declarations {
-                if self.print && !matches!(verb, DeclareVerb::Readonly) {
-                    if !self.try_display_declaration(&context, declaration, verb)? {
-                        result = ExecutionResult::general_error();
-                    }
-                } else {
-                    if !self.process_declaration(&mut context, declaration, verb)? {
-                        result = ExecutionResult::general_error();
-                    }
-                }
-            }
-        } else {
+        if self.declarations.is_empty() {
             // Display matching declarations from the variable environment.
             if !self.function_names_only && !self.function_names_or_defs_only {
                 self.display_matching_env_declarations(&context, verb)?;
@@ -163,6 +151,16 @@ impl builtins::Command for DeclareCommand {
                 && (!self.print || self.function_names_only || self.function_names_or_defs_only)
             {
                 self.display_matching_functions(&context)?;
+            }
+        } else {
+            for declaration in &self.declarations {
+                if self.print && !matches!(verb, DeclareVerb::Readonly) {
+                    if !self.try_display_declaration(&context, declaration, verb)? {
+                        result = ExecutionResult::general_error();
+                    }
+                } else if !self.process_declaration(&mut context, declaration, verb)? {
+                    result = ExecutionResult::general_error();
+                }
             }
         }
 
@@ -435,20 +433,14 @@ impl DeclareCommand {
                 // array[index]`. In such case, we ignore the
                 // index and treat it as a declaration of
                 // the array.
-                #[allow(
-                    clippy::unwrap_in_result,
-                    clippy::unwrap_used,
-                    reason = "regex is valid and should not fail"
-                )]
+                #[expect(clippy::unwrap_used, reason = "regex is valid and should not fail")]
                 static ARRAY_AND_INDEX_RE: LazyLock<fancy_regex::Regex> =
                     LazyLock::new(|| fancy_regex::Regex::new(r"^(.*?)\[(.*?)\]$").unwrap());
 
                 if let Some(captures) = ARRAY_AND_INDEX_RE.captures(s)? {
                     name = captures
                         .get(1)
-                        .ok_or_else(|| {
-                            shrub_core::ErrorKind::InternalError("declaration parse error".into())
-                        })?
+                        .ok_or_else(|| ErrorKind::InternalError("declaration parse error".into()))?
                         .as_str()
                         .to_owned();
 

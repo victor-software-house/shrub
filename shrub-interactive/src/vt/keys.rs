@@ -28,20 +28,20 @@ pub(crate) struct Keypress {
 
 impl Keypress {
     /// Returns the char this key types, if it's a plain character key.
-    pub const fn typed_char(&self) -> Option<char> {
+    pub(super) const fn typed_char(&self) -> Option<char> {
         match &self.stroke {
             Some(KeyStroke {
                 alt: false,
                 control: false,
                 key: Key::Character(c),
-                ..
+                shift: _,
             }) => Some(*c),
             _ => None,
         }
     }
 
     /// Whether this is the Escape key on its own.
-    pub fn is_escape(&self) -> bool {
+    pub(super) fn is_escape(&self) -> bool {
         self.stroke.as_ref() == Some(&KeyStroke::from(Key::Escape))
     }
 }
@@ -61,7 +61,7 @@ pub(crate) struct KeyReader {
 impl KeyReader {
     /// Returns the next key, waiting for one if need be; `None` at the end of
     /// input.
-    pub fn next(&mut self, terminal: &mut impl Terminal) -> io::Result<Option<Keypress>> {
+    pub(super) fn next(&mut self, terminal: &mut impl Terminal) -> io::Result<Option<Keypress>> {
         loop {
             if let Some(key) = self.queued.pop_front() {
                 return Ok(Some(key));
@@ -97,7 +97,7 @@ impl KeyReader {
     }
 
     /// Returns the next key if it arrives within `timeout`.
-    pub fn next_within(
+    pub(super) fn next_within(
         &mut self,
         terminal: &mut impl Terminal,
         timeout: Duration,
@@ -109,7 +109,7 @@ impl KeyReader {
     }
 
     /// Puts keys back, to be returned, in order, before any others.
-    pub fn push_front(&mut self, keys: Vec<Keypress>) {
+    pub(super) fn push_front(&mut self, keys: Vec<Keypress>) {
         for key in keys.into_iter().rev() {
             self.queued.push_front(key);
         }
@@ -395,7 +395,7 @@ const fn alt(c: char) -> KeyStroke {
 mod tests {
     use super::*;
 
-    #[allow(
+    #[expect(
         clippy::unnecessary_wraps,
         reason = "what's decoded is compared as an Option"
     )]

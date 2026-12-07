@@ -685,6 +685,10 @@ pub(crate) fn parse_array_assignment(
     elements: &[&String],
     options: &ParserOptions,
 ) -> Result<ast::Assignment, &'static str> {
+    #[expect(
+        clippy::map_err_ignore,
+        reason = "the error type is `&'static str`, which has no place for a source"
+    )]
     let (assignment_name, append) =
         expansion_parser::name_equals(word, options).map_err(|_| "not array assignment word")?;
 
@@ -748,6 +752,10 @@ fn parse_array_elements<'a>(
     elements
         .into_iter()
         .map(|element| {
+            #[expect(
+                clippy::map_err_ignore,
+                reason = "the error type is `&'static str`, which has no place for a source"
+            )]
             let (key, value) = expansion_parser::literal_array_element(element, options)
                 .map_err(|_| "invalid array element in literal")?;
             Ok((
@@ -1278,7 +1286,7 @@ peg::parser! {
             &[_] {? if parser_options.enable_extended_globbing { Ok(()) } else { Err("no extglob") } }
 
         rule non_posix_extensions_enabled() -> () =
-            &[_] {? if !parser_options.sh_mode { Ok(()) } else { Err("posix") } }
+            &[_] {? if parser_options.sh_mode { Err("posix") } else { Ok(()) } }
 
         rule tilde_exprs_at_word_start_enabled() -> () =
             &[_] {? if parser_options.tilde_expansion_at_word_start { Ok(()) } else { Err("no tilde expansion at word start") } }
@@ -1337,7 +1345,7 @@ peg::parser! {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;
@@ -1345,7 +1353,6 @@ mod tests {
     use pretty_assertions::assert_matches;
 
     use super::*;
-    use crate::tokenizer;
 
     #[derive(serde::Serialize, serde::Deserialize)]
     struct ParseTestResults<'a> {
@@ -1354,7 +1361,7 @@ mod tests {
     }
 
     fn test_parse(word: &str) -> Result<ParseTestResults<'_>> {
-        let parsed = super::parse(word, &ParserOptions::default())?;
+        let parsed = parse(word, &ParserOptions::default())?;
         Ok(ParseTestResults {
             input: word,
             result: parsed,
@@ -1381,21 +1388,21 @@ mod tests {
         // `~N` and `~-N` fall through to a user name; `~+N` cannot, because '+'
         // is not a valid user-name character, so it stays literal text. Both
         // match what bash does with an out-of-range index.
-        let parsed = super::parse("~99999999999999999999", &ParserOptions::default())?;
+        let parsed = parse("~99999999999999999999", &ParserOptions::default())?;
         assert_eq!(parsed.len(), 1);
         assert_matches!(
             parsed[0].piece,
             WordPiece::TildeExpansion(TildeExpr::UserHome(_))
         );
 
-        let parsed = super::parse("~-99999999999999999999", &ParserOptions::default())?;
+        let parsed = parse("~-99999999999999999999", &ParserOptions::default())?;
         assert_eq!(parsed.len(), 1);
         assert_matches!(
             parsed[0].piece,
             WordPiece::TildeExpansion(TildeExpr::UserHome(_))
         );
 
-        let parsed = super::parse("~+99999999999999999999", &ParserOptions::default())?;
+        let parsed = parse("~+99999999999999999999", &ParserOptions::default())?;
         assert_eq!(parsed.len(), 1);
         assert_matches!(parsed[0].piece, WordPiece::Text(_));
 
@@ -1404,11 +1411,11 @@ mod tests {
 
     #[test]
     fn parse_tilde_with_in_range_dir_stack_index() -> Result<()> {
-        let parsed = super::parse("~+2", &ParserOptions::default())?;
+        let parsed = parse("~+2", &ParserOptions::default())?;
         assert_eq!(parsed.len(), 1);
         assert_matches!(
             parsed[0].piece,
-            WordPiece::TildeExpansion(TildeExpr::NthDirFromTopOfDirStack { n: 2, .. })
+            WordPiece::TildeExpansion(TildeExpr::NthDirFromTopOfDirStack { n: 2, plus_used: _ })
         );
 
         Ok(())
@@ -1421,7 +1428,7 @@ mod tests {
             ..ParserOptions::default()
         };
 
-        let parsed = super::parse("a:~", &opts)?;
+        let parsed = parse("a:~", &opts)?;
 
         // Should have: Text("a:"), TildeExpansion("")
         assert_eq!(parsed.len(), 2);
@@ -1445,7 +1452,7 @@ mod tests {
 
     #[test]
     fn parse_command_substitution() -> Result<()> {
-        super::expansion_parser::command_substitution("$(echo hi)", &ParserOptions::default())?;
+        expansion_parser::command_substitution("$(echo hi)", &ParserOptions::default())?;
 
         assert_ron_snapshot!(test_parse("$(echo hi)")?);
 
@@ -1454,10 +1461,7 @@ mod tests {
 
     #[test]
     fn parse_command_substitution_with_embedded_quotes() -> Result<()> {
-        super::expansion_parser::command_substitution(
-            r#"$(echo "hi")"#,
-            &ParserOptions::default(),
-        )?;
+        expansion_parser::command_substitution(r#"$(echo "hi")"#, &ParserOptions::default())?;
 
         assert_ron_snapshot!(test_parse(r#"$(echo "hi")"#)?);
         Ok(())
@@ -1534,10 +1538,10 @@ mod tests {
             (r"`printf \\\\`", r"printf \\"),
             (r"`printf \\\\\\`", r"printf \\\\"),
         ] {
-            let parsed = super::parse(input, &ParserOptions::default())?;
+            let parsed = parse(input, &ParserOptions::default())?;
             assert_matches!(
                 &parsed[..],
-                [WordPieceWithSource { piece: WordPiece::BackquotedCommandSubstitution(command), .. }]
+                [WordPieceWithSource { piece: WordPiece::BackquotedCommandSubstitution(command), start_index: _, end_index: _ }]
                     if command == expected,
                 "parsing {input:?}"
             );
@@ -1569,10 +1573,10 @@ mod tests {
         // executing the expression as a command substitution.
         for expr in ["echo unexpected [", "1[", "a[1", "[ ["] {
             let word = std::format!("$(({expr}))");
-            let parsed = super::parse(&word, &ParserOptions::default())?;
+            let parsed = parse(&word, &ParserOptions::default())?;
             assert_matches!(
                 parsed.as_slice(),
-                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), .. }] if e.value == expr,
+                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.value == expr,
                 "for {word:?}"
             );
         }
@@ -1587,10 +1591,10 @@ mod tests {
         let expr = std::format!("{}1{}", "[".repeat(15_000), "]".repeat(15_000));
         for (open, close) in [("$((", "))"), ("$[", "]")] {
             let word = std::format!("{open}{expr}{close}");
-            let parsed = super::parse(&word, &ParserOptions::default())?;
+            let parsed = parse(&word, &ParserOptions::default())?;
             assert_matches!(
                 parsed.as_slice(),
-                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), .. }] if e.value == expr
+                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.value == expr
             );
         }
         Ok(())
@@ -1606,10 +1610,10 @@ mod tests {
             ("$[ 'é]' ]", " 'é]' "),
             ("$[ \\] ]", " \\] "),
         ] {
-            let parsed = super::parse(word, &ParserOptions::default())?;
+            let parsed = parse(word, &ParserOptions::default())?;
             assert_matches!(
                 parsed.as_slice(),
-                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), .. }] if e.value == expr,
+                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.value == expr,
                 "for {word:?}"
             );
         }
@@ -1622,7 +1626,7 @@ mod tests {
         // none parses, the text is malformed, not literal text.
         let options = ParserOptions::default();
         for word in ["a$(echo", "\"$(echo\"", "$((1 +", "$[1 +", "\"a $[1 + b\""] {
-            assert!(super::parse(word, &options).is_err(), "for {word:?}");
+            assert!(parse(word, &options).is_err(), "for {word:?}");
         }
         for body in [
             "a $(echo hi\n",
@@ -1630,10 +1634,7 @@ mod tests {
             "a $((1 + b\n",
             "a $[1 + b\n",
         ] {
-            assert!(
-                super::parse_heredoc(body, &options).is_err(),
-                "for {body:?}"
-            );
+            assert!(parse_heredoc(body, &options).is_err(), "for {body:?}");
         }
     }
 
@@ -1646,9 +1647,9 @@ mod tests {
         let options = ParserOptions::default();
         let nested =
             |inner: &str| std::format!("{}{inner}{}\n", "${x:-".repeat(30), "}".repeat(30));
-        assert!(super::parse_heredoc(&nested("$(echo"), &options).is_err());
-        assert!(super::parse_heredoc(&nested("$((1 +"), &options).is_err());
-        assert!(super::parse(&std::format!("\"{}\"", nested("$[1").trim_end()), &options).is_err());
+        parse_heredoc(&nested("$(echo"), &options).unwrap_err();
+        parse_heredoc(&nested("$((1 +"), &options).unwrap_err();
+        parse(&std::format!("\"{}\"", nested("$[1").trim_end()), &options).unwrap_err();
     }
 
     #[test]
@@ -1657,9 +1658,9 @@ mod tests {
         for word in [
             "$", "a$", "$ b", "$%", "\"$\"", "\"a$ b\"", "\"$'x'\"", "${x}$",
         ] {
-            super::parse(word, &options)?;
+            parse(word, &options)?;
         }
-        super::parse_heredoc("cost: $5 $ $% \"$'x'\" a$\n", &options)?;
+        parse_heredoc("cost: $5 $ $% \"$'x'\" a$\n", &options)?;
         Ok(())
     }
 
@@ -1674,8 +1675,8 @@ mod tests {
         };
         let limit = tokenizer::MAX_EXPANSION_NESTING;
         let options = ParserOptions::default();
-        super::parse_heredoc(&nested(limit), &options)?;
-        assert!(super::parse_heredoc(&nested(limit + 1), &options).is_err());
+        parse_heredoc(&nested(limit), &options)?;
+        parse_heredoc(&nested(limit + 1), &options).unwrap_err();
         Ok(())
     }
 
@@ -1683,33 +1684,33 @@ mod tests {
     fn test_arithmetic_word_parsing() {
         let options = ParserOptions::default();
 
-        assert!(super::expansion_parser::is_arithmetic_word("a", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word("b", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word(" a + b ", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word("(a)", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word("((a))", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word("(((a)))", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word("(1+2)", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word("(1+2)*3", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word("((1+2)*3)", &options).is_ok());
+        expansion_parser::is_arithmetic_word("a", &options).unwrap();
+        expansion_parser::is_arithmetic_word("b", &options).unwrap();
+        expansion_parser::is_arithmetic_word(" a + b ", &options).unwrap();
+        expansion_parser::is_arithmetic_word("(a)", &options).unwrap();
+        expansion_parser::is_arithmetic_word("((a))", &options).unwrap();
+        expansion_parser::is_arithmetic_word("(((a)))", &options).unwrap();
+        expansion_parser::is_arithmetic_word("(1+2)", &options).unwrap();
+        expansion_parser::is_arithmetic_word("(1+2)*3", &options).unwrap();
+        expansion_parser::is_arithmetic_word("((1+2)*3)", &options).unwrap();
     }
 
     #[test]
     fn test_arithmetic_word_piece_parsing() {
         let options = ParserOptions::default();
 
-        assert!(super::expansion_parser::is_arithmetic_word_piece("a", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("b", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word_piece(" a + b ", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("(a)", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("((a))", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("(((a)))", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("(1+2)", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("((1+2))", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("((1+2)*3)", &options).is_ok());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("(a", &options).is_err());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("(a))", &options).is_err());
-        assert!(super::expansion_parser::is_arithmetic_word_piece("((a)", &options).is_err());
+        expansion_parser::is_arithmetic_word_piece("a", &options).unwrap();
+        expansion_parser::is_arithmetic_word_piece("b", &options).unwrap();
+        expansion_parser::is_arithmetic_word_piece(" a + b ", &options).unwrap();
+        expansion_parser::is_arithmetic_word_piece("(a)", &options).unwrap();
+        expansion_parser::is_arithmetic_word_piece("((a))", &options).unwrap();
+        expansion_parser::is_arithmetic_word_piece("(((a)))", &options).unwrap();
+        expansion_parser::is_arithmetic_word_piece("(1+2)", &options).unwrap();
+        expansion_parser::is_arithmetic_word_piece("((1+2))", &options).unwrap();
+        expansion_parser::is_arithmetic_word_piece("((1+2)*3)", &options).unwrap();
+        assert!(expansion_parser::is_arithmetic_word_piece("(a", &options).is_err());
+        assert!(expansion_parser::is_arithmetic_word_piece("(a))", &options).is_err());
+        assert!(expansion_parser::is_arithmetic_word_piece("((a)", &options).is_err());
     }
 
     #[test]
@@ -1719,7 +1720,7 @@ mod tests {
         let inputs = ["x{a,b}y", "{a,b{1,2}}"];
 
         for input in inputs {
-            assert_ron_snapshot!(super::parse_brace_expansions(input, &options)?.ok_or_else(
+            assert_ron_snapshot!(parse_brace_expansions(input, &options)?.ok_or_else(
                 || anyhow::anyhow!("Expected brace expansion to be parsed successfully")
             )?);
         }
@@ -1731,11 +1732,11 @@ mod tests {
     fn test_scalar_assignment_parsing() -> Result<()> {
         let options = ParserOptions::default();
 
-        super::parse_scalar_assignment("x=3", &options)?;
-        super::parse_scalar_assignment("x=", &options)?;
-        super::parse_scalar_assignment("x[3]=a", &options)?;
-        super::parse_scalar_assignment("x[${y[3]}]=a", &options)?;
-        super::parse_scalar_assignment("x[y[3]]=a", &options)?;
+        parse_scalar_assignment("x=3", &options)?;
+        parse_scalar_assignment("x=", &options)?;
+        parse_scalar_assignment("x[3]=a", &options)?;
+        parse_scalar_assignment("x[${y[3]}]=a", &options)?;
+        parse_scalar_assignment("x[y[3]]=a", &options)?;
         Ok(())
     }
 
@@ -1792,7 +1793,7 @@ mod tests {
     fn test_brace_sequence_increment_out_of_range() -> Result<()> {
         let options = ParserOptions::default();
         let in_range = |input| {
-            super::expansion_parser::brace_expr(input, &options)
+            expansion_parser::brace_expr(input, &options)
                 .map(|_| ())
                 .map_err(anyhow::Error::from)
         };
@@ -1817,7 +1818,7 @@ mod tests {
                 "{input} parsed as a brace expression"
             );
             assert_eq!(
-                super::parse_brace_expansions(input, &options)?
+                parse_brace_expansions(input, &options)?
                     .ok_or_else(|| anyhow::anyhow!("Expected {input} to parse as text"))?
                     .len(),
                 1,

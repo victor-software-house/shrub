@@ -24,8 +24,6 @@ use std::path::{Path, PathBuf};
 use std::ptr;
 use std::{env, io};
 
-#[cfg(not(target_os = "android"))]
-use nix::libc;
 use nix::unistd;
 use nix::unistd::AccessFlags;
 
@@ -125,6 +123,7 @@ pub(crate) fn get_default_executable_search_paths() -> Vec<PathBuf> {
 
 /// Retrieves the platform-specific set of paths that should contain standard
 /// system utilities. Used by `command -p`, for example.
+#[must_use]
 pub fn get_default_standard_utils_paths() -> Vec<PathBuf> {
     //
     // Try to call confstr(_CS_PATH). If that fails, can't find a string value,
@@ -156,7 +155,13 @@ pub fn get_default_standard_utils_paths() -> Vec<PathBuf> {
     }
 }
 
-#[allow(clippy::unnecessary_wraps)]
+#[cfg_attr(
+    target_os = "android",
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "the Android path is a constant and cannot fail"
+    )
+)]
 fn confstr_cs_path() -> Result<Option<PathBuf>, io::Error> {
     #[cfg(target_os = "android")]
     {
@@ -253,16 +258,19 @@ pub fn open_null_file() -> Result<File, error::Error> {
 /// # Errors
 ///
 /// This implementation never returns `Some`, so it reports no error.
+#[must_use]
 pub const fn try_open_special_file(_path: &Path) -> Option<Result<File, io::Error>> {
     None
 }
 
 /// Returns the path to the system-wide shell profile script.
+#[must_use]
 pub fn get_system_profile_path() -> Option<&'static Path> {
     Some(Path::new("/etc/profile"))
 }
 
 /// Returns the path to the system-wide shell rc script.
+#[must_use]
 pub fn get_system_rc_path() -> Option<&'static Path> {
     Some(Path::new("/etc/bash.bashrc"))
 }
@@ -270,6 +278,7 @@ pub fn get_system_rc_path() -> Option<&'static Path> {
 /// Returns true if the string contains a path separator character.
 ///
 /// On Unix, only `/` is considered a path separator.
+#[must_use]
 pub fn contains_path_separator(s: &str) -> bool {
     s.contains('/')
 }
@@ -277,6 +286,7 @@ pub fn contains_path_separator(s: &str) -> bool {
 /// Returns true if the string ends with a path separator character.
 ///
 /// On Unix, only `/` is considered a path separator.
+#[must_use]
 pub fn ends_with_path_separator(s: &str) -> bool {
     s.ends_with('/')
 }
@@ -284,6 +294,7 @@ pub fn ends_with_path_separator(s: &str) -> bool {
 /// Returns the string with a trailing path separator removed, if present.
 ///
 /// On Unix, only `/` is considered a path separator.
+#[must_use]
 pub fn strip_path_separator_suffix(s: &str) -> &str {
     s.strip_suffix('/').unwrap_or(s)
 }
@@ -291,6 +302,7 @@ pub fn strip_path_separator_suffix(s: &str) -> &str {
 /// Returns the platform default for case-insensitive pathname expansion.
 ///
 /// On Unix, filesystems are typically case-sensitive, so this returns `false`.
+#[must_use]
 pub const fn default_case_insensitive_path_expansion() -> bool {
     false
 }
@@ -298,6 +310,7 @@ pub const fn default_case_insensitive_path_expansion() -> bool {
 /// Finds the byte index of the last path separator in the string.
 ///
 /// On Unix, only `/` is considered a path separator.
+#[must_use]
 pub fn rfind_path_separator(s: &str) -> Option<usize> {
     s.rfind('/')
 }
@@ -315,12 +328,9 @@ pub fn split_path_for_pattern(s: &str) -> impl Iterator<Item = &str> {
 ///
 /// On Unix, an empty first component (from splitting a path like `/foo`)
 /// indicates an absolute path rooted at `/`.
+#[must_use]
 pub fn pattern_path_root(first_component: &str) -> Option<PathBuf> {
-    if first_component.is_empty() {
-        Some(PathBuf::from("/"))
-    } else {
-        None
-    }
+    first_component.is_empty().then(|| PathBuf::from("/"))
 }
 
 /// Pushes a component onto a path for pattern expansion.
@@ -333,6 +343,7 @@ pub fn push_path_for_pattern(path: &mut PathBuf, component: &str) {
 /// Normalizes path separators for shell output.
 ///
 /// On Unix, this is a no-op since paths already use `/`.
+#[must_use]
 pub const fn normalize_path_separators(s: &str) -> Cow<'_, str> {
     Cow::Borrowed(s)
 }
@@ -345,13 +356,9 @@ pub const fn normalize_path_separators(s: &str) -> Cow<'_, str> {
 ///
 /// On Windows this function may append a `PATHEXT` extension and return a
 /// possibly-different `PathBuf`.
+#[must_use]
 pub fn resolve_executable(path: PathBuf) -> Option<PathBuf> {
-    use crate::sys::fs::PathExt;
-    if path.as_path().executable() {
-        Some(path)
-    } else {
-        None
-    }
+    path.as_path().executable().then_some(path)
 }
 
 /// Resolves a path to a potential executable.

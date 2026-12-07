@@ -265,7 +265,7 @@ impl<SE: ShellExtensions> DerefMut for ShellGuard<'_, SE> {
 impl<SE: ShellExtensions> ShellGuard<'_, SE> {
     /// Returns whether this guard's frame is on top of the call stack, `depth`
     /// frames deep.
-    fn frame_on_top(&self, depth: usize, is_expected: fn(&callstack::FrameType) -> bool) -> bool {
+    fn frame_on_top(&self, depth: usize, is_expected: fn(&FrameType) -> bool) -> bool {
         let stack = &self.shell.call_stack;
         stack.depth() == depth
             && stack
@@ -275,7 +275,7 @@ impl<SE: ShellExtensions> ShellGuard<'_, SE> {
 
     /// Pops this guard's frame if it's on top, `depth` frames deep; returns
     /// whether it was.
-    fn pop_frame(&mut self, depth: usize, is_expected: fn(&callstack::FrameType) -> bool) -> bool {
+    fn pop_frame(&mut self, depth: usize, is_expected: fn(&FrameType) -> bool) -> bool {
         let on_top = self.frame_on_top(depth, is_expected);
         if on_top {
             self.shell.call_stack.pop();
@@ -310,11 +310,11 @@ impl<SE: ShellExtensions> Drop for ShellGuard<'_, SE> {
         let left = match self.leave {
             Leave::Function { frames, scopes } => {
                 // Pop the frame and its scope together, or neither.
-                let left = self.frame_on_top(frames, callstack::FrameType::is_function)
+                let left = self.frame_on_top(frames, FrameType::is_function)
                     && self.pop_scope(scopes, env::EnvironmentScope::Local);
                 if left
                     && let Some(frame) = self.shell.call_stack.pop()
-                    && let callstack::FrameType::Function(call) = frame.frame_type
+                    && let FrameType::Function(call) = frame.frame_type
                     && tracing::enabled!(target: trace_categories::FUNCTIONS, tracing::Level::DEBUG)
                 {
                     let depth = self.shell.call_stack.function_call_depth();
@@ -323,13 +323,13 @@ impl<SE: ShellExtensions> Drop for ShellGuard<'_, SE> {
                 }
                 left
             }
-            Leave::Script { frames } => self.pop_frame(frames, callstack::FrameType::is_script),
+            Leave::Script { frames } => self.pop_frame(frames, FrameType::is_script),
             Leave::TrapHandler {
                 frames,
                 last_exit_status,
             } => {
                 self.shell.last_exit_status = last_exit_status;
-                self.pop_frame(frames, callstack::FrameType::is_trap_handler)
+                self.pop_frame(frames, FrameType::is_trap_handler)
             }
             Leave::Scope { scopes, scope } => self.pop_scope(scopes, scope),
             Leave::TrapBlock => {
@@ -346,7 +346,7 @@ impl<SE: ShellExtensions> Drop for ShellGuard<'_, SE> {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::iter;

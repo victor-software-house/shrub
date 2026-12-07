@@ -209,7 +209,6 @@ fn format_date(datetime: &Zoned, format: &PromptDateFormat) -> Result<String, er
 mod tests {
     use jiff::Timestamp;
     use jiff::tz::TimeZone;
-    use shrub_parser::prompt::{PromptDateFormat, PromptTimeFormat};
 
     use super::*;
 

@@ -10,19 +10,19 @@ use crate::{InputBackend, ShellError, completeness};
 pub struct MinimalInputBackend;
 
 impl InputBackend for MinimalInputBackend {
-    #[allow(
+    #[expect(
         clippy::unused_async_trait_impl,
         reason = "this backend reads synchronously; the trait is async for those that don't"
     )]
     async fn read_line(
         &mut self,
-        shell_ref: &crate::ShellRef<impl shrub_core::ShellExtensions>,
+        shell: &crate::ShellRef<impl shrub_core::ShellExtensions>,
         prompt: InteractivePrompt,
     ) -> Result<ReadResult, ShellError> {
         let stdin = io::stdin();
         let prompt = stdin.is_terminal().then_some(&prompt);
 
-        Self::read_program_from(shell_ref, prompt, &mut stdin.lock(), &mut io::stderr())
+        Self::read_program_from(shell, prompt, &mut stdin.lock(), &mut io::stderr())
     }
 }
 

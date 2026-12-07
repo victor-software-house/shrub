@@ -25,9 +25,7 @@ pub enum ParseError {
 }
 
 #[cfg(feature = "diagnostics")]
-#[allow(clippy::cast_sign_loss)]
-#[allow(unused)] // Workaround unused warnings in nightly versions of the compiler
-pub mod miette {
+pub(crate) mod miette {
     use miette::SourceOffset;
 
     use super::ParseError;
@@ -40,7 +38,10 @@ pub mod miette {
                 Self::ParsingNear(ref pos) => {
                     Some(SourceOffset::from_location(&input, pos.line, pos.column))
                 }
-                Self::Tokenizing { ref position, .. } => position
+                Self::Tokenizing {
+                    ref position,
+                    inner: _,
+                } => position
                     .as_ref()
                     .map(|p| SourceOffset::from_location(&input, p.line, p.column)),
                 Self::ParsingAtEndOfInput => {

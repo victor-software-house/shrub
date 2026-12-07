@@ -41,7 +41,7 @@ type RegexWord = Vec<RegexPiece>;
 
 /// Encapsulates a regular expression usable in the shell.
 #[derive(Clone, Debug)]
-pub struct Regex {
+pub(crate) struct Regex {
     pieces: RegexWord,
     case_insensitive: bool,
     multiline: bool,
@@ -63,7 +63,7 @@ impl Regex {
     /// # Arguments
     ///
     /// * `value` - The new case sensitivity value.
-    pub const fn set_case_insensitive(mut self, value: bool) -> Self {
+    pub(crate) const fn set_case_insensitive(mut self, value: bool) -> Self {
         self.case_insensitive = value;
         self
     }
@@ -75,7 +75,7 @@ impl Regex {
     /// # Arguments
     ///
     /// * `value` - The new multiline value.
-    pub const fn set_multiline(mut self, value: bool) -> Self {
+    pub(crate) const fn set_multiline(mut self, value: bool) -> Self {
         self.multiline = value;
         self
     }
@@ -92,7 +92,7 @@ impl Regex {
     ///   not compile.
     /// * [`error::ErrorKind::RegexError`] if matching fails at runtime, for
     ///   example when a backtracking limit is exceeded.
-    pub fn matches(&self, value: &str) -> Result<Option<Vec<Option<String>>>, error::Error> {
+    pub(crate) fn matches(&self, value: &str) -> Result<Option<Vec<Option<String>>>, error::Error> {
         let regex_pattern: String = self
             .pieces
             .iter()

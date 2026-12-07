@@ -35,7 +35,7 @@ use crate::config::{ShellConfig, WhichShell};
 use crate::testcase::{ShellInvocation, TestCase, TestCaseSet, TestFile};
 
 /// Default timeout for test commands in seconds.
-pub const DEFAULT_TIMEOUT_IN_SECONDS: u64 = 15;
+pub(crate) const DEFAULT_TIMEOUT_IN_SECONDS: u64 = 15;
 
 /// Result of running a shell command.
 #[derive(Debug)]
@@ -178,7 +178,6 @@ impl TestCase {
                 // invoked directly.
                 WhichShell::NamedShell(name) => (Self::new_shell_command(name, None), None),
             },
-            ShellInvocation::ExecScript(_) => unimplemented!("exec script test"),
         };
 
         if matches!(shell_config.which, WhichShell::ShellUnderTest(_)) {
@@ -326,7 +325,13 @@ impl TestCase {
         }
     }
 
-    #[allow(unused_mut, reason = "only mutated on some platforms")]
+    #[cfg_attr(
+        not(unix),
+        expect(
+            unused_mut,
+            reason = "only the unix `pre_exec` hook mutates the command"
+        )
+    )]
     fn run_command_with_stdin(&self, mut cmd: Command) -> Result<RunResult> {
         // SAFETY: `pre_exec` requires a closure that is safe to run in a
         // forked child of a process that may have other threads: no

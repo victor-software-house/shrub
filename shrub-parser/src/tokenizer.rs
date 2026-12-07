@@ -55,6 +55,7 @@ pub enum Token {
 
 impl Token {
     /// Returns the string value of the token.
+    #[must_use]
     pub fn to_str(&self) -> &str {
         match self {
             Self::Operator(s, _) => s,
@@ -63,6 +64,7 @@ impl Token {
     }
 
     /// Returns the location of the token in the source script.
+    #[must_use]
     pub const fn location(&self) -> &SourceSpan {
         match self {
             Self::Operator(_, l) => l,
@@ -180,6 +182,7 @@ pub enum TokenizerError {
 impl TokenizerError {
     /// Returns true if the error represents an error that could possibly be due
     /// to an incomplete input stream.
+    #[must_use]
     pub const fn is_incomplete(&self) -> bool {
         matches!(
             self,
@@ -241,7 +244,11 @@ impl HereState {
     const fn awaiting_tag(&self) -> bool {
         matches!(
             self,
-            Self::NextTokenIsHereTag { .. } | Self::CurrentTokenIsHereTag { .. }
+            Self::NextTokenIsHereTag { remove_tabs: _ }
+                | Self::CurrentTokenIsHereTag {
+                    remove_tabs: _,
+                    operator_token_result: _
+                }
         )
     }
 }
@@ -450,7 +457,7 @@ struct TokenParseState {
 }
 
 impl TokenParseState {
-    pub fn new(start_position: &SourcePosition) -> Self {
+    pub(crate) fn new(start_position: &SourcePosition) -> Self {
         Self {
             start_position: start_position.to_owned(),
             token_so_far: String::new(),
@@ -460,7 +467,7 @@ impl TokenParseState {
         }
     }
 
-    pub fn pop(&mut self, end_position: &SourcePosition) -> Token {
+    pub(crate) fn pop(&mut self, end_position: &SourcePosition) -> Token {
         let end = Arc::new(end_position.to_owned());
         let token_location = SourceSpan {
             start: Arc::new(mem::take(&mut self.start_position)),
@@ -480,7 +487,7 @@ impl TokenParseState {
         token
     }
 
-    pub const fn started_token(&self) -> bool {
+    pub(crate) const fn started_token(&self) -> bool {
         !self.token_so_far.is_empty()
     }
 
@@ -490,31 +497,31 @@ impl TokenParseState {
     /// are accumulated into the token so that the original text of a nested
     /// expansion can be reproduced. Such blanks are not a word, so a `#`
     /// following them still begins a comment.
-    pub fn only_blanks_so_far(&self) -> bool {
+    pub(crate) fn only_blanks_so_far(&self) -> bool {
         !self.token_so_far.is_empty() && self.token_so_far.chars().all(is_blank)
     }
 
-    pub fn append_char(&mut self, c: char) {
+    pub(crate) fn append_char(&mut self, c: char) {
         self.token_so_far.push(c);
     }
 
-    pub fn append_str(&mut self, s: &str) {
+    pub(crate) fn append_str(&mut self, s: &str) {
         self.token_so_far.push_str(s);
     }
 
-    pub const fn unquoted(&self) -> bool {
+    pub(crate) const fn unquoted(&self) -> bool {
         !self.in_escape && matches!(self.quote_mode, QuoteMode::None)
     }
 
-    pub fn current_token(&self) -> &str {
+    pub(crate) fn current_token(&self) -> &str {
         &self.token_so_far
     }
 
-    pub fn is_specific_operator(&self, operator: &str) -> bool {
+    pub(crate) fn is_specific_operator(&self, operator: &str) -> bool {
         self.token_is_operator && self.current_token() == operator
     }
 
-    pub const fn in_operator(&self) -> bool {
+    pub(crate) const fn in_operator(&self) -> bool {
         self.token_is_operator
     }
 
@@ -535,8 +542,8 @@ impl TokenParseState {
     /// - [`TokenizerError::MissingHereTagForDocumentBody`] if a here-document
     ///   body ends with no recorded tag, which indicates inconsistent tokenizer
     ///   state.
-    #[allow(clippy::too_many_lines)]
-    pub fn delimit_current_token(
+    #[expect(clippy::too_many_lines)]
+    pub(crate) fn delimit_current_token(
         &mut self,
         reason: TokenEndReason,
         cross_token_state: &mut CrossTokenParseState,
@@ -810,17 +817,18 @@ pub fn uncached_tokenize_str(
     options: &TokenizerOptions,
 ) -> Result<Vec<Token>, TokenizerError> {
     let mut reader = BufReader::new(input.as_bytes());
-    let mut tokenizer = crate::tokenizer::Tokenizer::new(&mut reader, options);
+    let mut tokenizer = Tokenizer::new(&mut reader, options);
 
     let mut tokens = vec![];
     loop {
         match tokenizer.next_token()? {
             TokenizeResult {
-                token: Some(token), ..
+                token: Some(token),
+                reason: _,
             } => tokens.push(token),
             TokenizeResult {
                 reason: TokenEndReason::EndOfInput,
-                ..
+                token: _,
             } => break,
             _ => (),
         }
@@ -886,7 +894,7 @@ fn expansion_body<'a>(
 }
 
 impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
-    pub fn new(reader: &'a mut R, options: &TokenizerOptions) -> Self {
+    pub(crate) fn new(reader: &'a mut R, options: &TokenizerOptions) -> Self {
         Tokenizer {
             options: options.clone(),
             char_reader: CharReader::new(reader.chars()),
@@ -905,7 +913,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
     }
 
     #[expect(clippy::unnecessary_wraps)]
-    pub fn current_location(&self) -> Option<SourcePosition> {
+    pub(crate) fn current_location(&self) -> Option<SourcePosition> {
         Some(self.cross_state.cursor.clone())
     }
 
@@ -1054,10 +1062,16 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
         // or pop: tokens are only read from the input (and so
         // expansions only consumed) once the queue is empty, and
         // consuming one leaves it empty.
-        debug_assert!(self.cross_state.queued_tokens.is_empty());
+        debug_assert!(
+            self.cross_state.queued_tokens.is_empty(),
+            "no tokens may be queued when an expansion frame is pushed"
+        );
         let enclosing = mem::replace(&mut self.cross_state.frame, frame);
         let result = self.consume_expansion_contents(state, expansion);
-        debug_assert!(result.is_err() || self.cross_state.queued_tokens.is_empty());
+        debug_assert!(
+            result.is_err() || self.cross_state.queued_tokens.is_empty(),
+            "consuming an expansion must leave no tokens queued"
+        );
         self.cross_state.frame = enclosing;
         result
     }
@@ -1160,7 +1174,6 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
     /// it to `state`'s token. `in_double_quotes` says whether `c` is inside
     /// double quotes, which `state` doesn't always track (e.g., within an
     /// extglob pattern).
-    #[allow(clippy::unwrap_in_result)]
     fn consume_dollar_or_backquote(
         &mut self,
         state: &mut TokenParseState,
@@ -1305,8 +1318,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
     #[expect(clippy::if_same_then_else)]
     #[expect(clippy::panic_in_result_fn)]
     #[expect(clippy::too_many_lines)]
-    #[allow(clippy::unwrap_in_result)]
-    pub fn next_token(&mut self) -> Result<TokenizeResult, TokenizerError> {
+    pub(crate) fn next_token(&mut self) -> Result<TokenizeResult, TokenizerError> {
         let mut state = TokenParseState::new(&self.cross_state.cursor);
         let mut result: Option<TokenizeResult> = None;
 
@@ -1491,7 +1503,10 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                     self.consume_char()?;
                     state.append_char(c);
                 } else {
-                    assert!(state.started_token());
+                    assert!(
+                        state.started_token(),
+                        "an operator character is only reached after a token has started"
+                    );
 
                     //
                     // N.B. If the completed operator indicates a here-document,
@@ -1792,12 +1807,12 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
             next_here_tag.tag.as_str().into()
         };
 
-        let tag_str = if !ends_with_newline {
+        let tag_str = if ends_with_newline {
+            tag_str.as_ref()
+        } else {
             tag_str
                 .strip_suffix('\n')
                 .unwrap_or_else(|| tag_str.as_ref())
-        } else {
-            tag_str.as_ref()
         };
 
         // At the end of input, the tag's line may lack its newline (`cat
@@ -1944,6 +1959,7 @@ const fn is_quoting_char(c: char) -> bool {
 /// # Arguments
 ///
 /// * `s` - The string to unquote.
+#[must_use]
 pub fn unquote_str(s: &str) -> String {
     let mut result = String::with_capacity(s.len());
     // The quote (`'` or `"`) the next char is in, if any.
@@ -2219,7 +2235,7 @@ echo after
 SOMETHING
 ",
         );
-        assert!(result.is_err());
+        result.unwrap_err();
     }
 
     #[test]
@@ -2482,7 +2498,7 @@ SOMETHING
                 ")".repeat(depth)
             ))
         };
-        assert!(nested(MAX_EXPANSION_NESTING).is_ok());
+        nested(MAX_EXPANSION_NESTING).unwrap();
         assert_matches!(
             nested(MAX_EXPANSION_NESTING + 1),
             Err(TokenizerError::ExpansionNestingTooDeep)
@@ -2495,7 +2511,7 @@ SOMETHING
             r"cat <<
 ",
         );
-        assert!(result.is_err());
+        result.unwrap_err();
     }
 
     #[test]

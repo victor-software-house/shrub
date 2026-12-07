@@ -14,7 +14,7 @@ impl builtins::Command for ShiftCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let n = self.n.unwrap_or(1);
 
         if n < 0 {

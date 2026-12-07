@@ -354,7 +354,15 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
         token_range: &Range<usize>,
         saw_command_token: &mut bool,
     ) -> HighlightKind {
-        if !*saw_command_token {
+        if *saw_command_token {
+            if self.shell.is_keyword(w) {
+                HighlightKind::Keyword
+            } else if w.starts_with('-') {
+                HighlightKind::HyphenOption
+            } else {
+                HighlightKind::Default
+            }
+        } else {
             if w.contains('=') {
                 HighlightKind::Assignment
             } else {
@@ -368,14 +376,6 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
                     CommandType::NotFound => HighlightKind::NotFoundCommand,
                     CommandType::Unknown => HighlightKind::UnknownCommand,
                 }
-            }
-        } else {
-            if self.shell.is_keyword(w) {
-                HighlightKind::Keyword
-            } else if w.starts_with('-') {
-                HighlightKind::HyphenOption
-            } else {
-                HighlightKind::Default
             }
         }
     }
@@ -406,12 +406,10 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
             } else {
                 CommandType::NotFound
             }
+        } else if self.shell.find_first_executable_in_path(name).is_some() {
+            CommandType::External
         } else {
-            if self.shell.find_first_executable_in_path(name).is_some() {
-                CommandType::External
-            } else {
-                CommandType::NotFound
-            }
+            CommandType::NotFound
         }
     }
 }
@@ -419,7 +417,6 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
 #[cfg(test)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::iter;
 
     use super::*;
 
@@ -569,7 +566,7 @@ mod tests {
         for (boundary, _) in full.char_indices().chain(iter::once((full.len(), ' '))) {
             // `boundary` is sourced from char_indices(), so slicing is on a
             // char boundary.
-            #[allow(clippy::string_slice)]
+            #[expect(clippy::string_slice)]
             let line = &full[..boundary];
             let highlighted = highlight_command(&shell, line, line.len());
             assert_spans_are_valid(&highlighted);

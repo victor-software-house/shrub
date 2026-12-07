@@ -1,17 +1,16 @@
 //! Information about this shell project.
 
 /// The formal name of this product.
-pub const PRODUCT_NAME: &str = "shrub";
+pub(crate) const PRODUCT_NAME: &str = "shrub";
 
 const PRODUCT_HOMEPAGE: &str = env!("CARGO_PKG_HOMEPAGE");
 const PRODUCT_REPO: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// The URI to display as the product's homepage.
-#[allow(clippy::const_is_empty)]
-pub const PRODUCT_DISPLAY_URI: &str = if !PRODUCT_HOMEPAGE.is_empty() {
-    PRODUCT_HOMEPAGE
-} else {
+pub(crate) const PRODUCT_DISPLAY_URI: &str = if PRODUCT_HOMEPAGE.is_empty() {
     PRODUCT_REPO
+} else {
+    PRODUCT_HOMEPAGE
 };
 
 /// Marks builds that aren't from a release (e.g. "+canary" for builds of
@@ -24,11 +23,11 @@ const PRODUCT_VERSION_SUFFIX: &str = match option_env!("SHRUB_VERSION_SUFFIX") {
 
 /// The version of the product, in string form, as shown to users. Scripts see
 /// the unsuffixed version through `SHRUB_VERSION`.
-pub const PRODUCT_VERSION: &str =
+pub(crate) const PRODUCT_VERSION: &str =
     const_format::concatcp!(env!("CARGO_PKG_VERSION"), PRODUCT_VERSION_SUFFIX);
 
 /// Info regarding the specific version of sources used to build this product.
-pub const PRODUCT_GIT_VERSION: &str = git_version::git_version!(
+pub(crate) const PRODUCT_GIT_VERSION: &str = git_version::git_version!(
     prefix = "git:",
     cargo_prefix = "cargo:",
     fallback = "unknown:",

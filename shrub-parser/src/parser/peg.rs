@@ -606,11 +606,11 @@ peg::parser! {
                 newline()* {}
             }
 
-        rule separator_op() -> ast::SeparatorOperator =
-            specific_operator("&") { ast::SeparatorOperator::Async } /
-            specific_operator(";") { ast::SeparatorOperator::Sequence }
+        rule separator_op() -> SeparatorOperator =
+            specific_operator("&") { SeparatorOperator::Async } /
+            specific_operator(";") { SeparatorOperator::Sequence }
 
-        rule separator() -> Option<ast::SeparatorOperator> =
+        rule separator() -> Option<SeparatorOperator> =
             s:separator_op() linebreak() { Some(s) } /
             newline_list() { None }
 
@@ -681,6 +681,10 @@ peg::parser! {
                 Ok((parsed, ast::Word::with_location(&all_as_word, &loc)))
             } /
             [Token::Word(w, l)] {?
+                #[expect(
+                    clippy::map_err_ignore,
+                    reason = "the error type is `&'static str`, which has no place for a source"
+                )]
                 let mut parsed = word::parse_scalar_assignment(w.as_str(), parser_options).map_err(|_| "not assignment word")?;
                 parsed.loc = l.clone();
                 Ok((parsed, ast::Word::with_location(w, l)))
@@ -715,7 +719,12 @@ peg::parser! {
                 // `echo 99999999999999999999>&1` overflows. Decline the rule
                 // instead of unwrapping, so the token is reconsidered as an
                 // ordinary word rather than panicking the parser.
-                w.parse().map_err(|_| "io number out of range")
+                #[expect(
+                    clippy::map_err_ignore,
+                    reason = "the error type is `&'static str`, which has no place for a source"
+                )]
+                let io_number = w.parse().map_err(|_| "io number out of range")?;
+                Ok(io_number)
             }
 
         //
@@ -728,7 +737,7 @@ peg::parser! {
             [Token::Word(w, _) if w.as_str() == expected]
 
         rule non_posix_extensions_enabled() -> () =
-            &[_] {? if !parser_options.sh_mode { Ok(()) } else { Err("posix") } }
+            &[_] {? if parser_options.sh_mode { Err("posix") } else { Ok(()) } }
     }
 }
 
@@ -764,7 +773,7 @@ fn add_pipe_extension_redirection(c: &mut ast::Command) {
 }
 
 #[inline]
-fn locations_are_contiguous(loc_left: &crate::SourceSpan, loc_right: &crate::SourceSpan) -> bool {
+fn locations_are_contiguous(loc_left: &SourceSpan, loc_right: &SourceSpan) -> bool {
     loc_left.end.index == loc_right.start.index
 }
 
@@ -815,17 +824,17 @@ impl<'a> peg::ParseSlice<'a> for Tokens<'a> {
     /// synthetic here-document end-tag tokens), the gap check evaluates
     /// false and no space is inserted — a safe degradation to the previous
     /// behavior, which also omitted spaces between non-word tokens.
-    fn parse_slice(&'a self, start: usize, end: usize) -> Self::Slice {
+    fn parse_slice(&'a self, p1: usize, p2: usize) -> Self::Slice {
         let mut result = String::new();
         let mut prev_end_index: Option<usize> = None;
 
-        for token in &self.tokens[start..end] {
+        for token in &self.tokens[p1..p2] {
             let loc = token.location();
 
-            if let Some(prev_end) = prev_end_index {
-                if loc.start.index > prev_end {
-                    result.push(' ');
-                }
+            if let Some(prev_end) = prev_end_index
+                && loc.start.index > prev_end
+            {
+                result.push(' ');
             }
 
             result.push_str(token.to_str());

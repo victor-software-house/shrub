@@ -62,7 +62,7 @@ impl Default for VtKeyBindings {
 
 impl VtKeyBindings {
     /// Looks up what `keys` are bound to.
-    pub fn lookup(&self, keys: &[Keypress]) -> Lookup {
+    pub(super) fn lookup(&self, keys: &[Keypress]) -> Lookup {
         let mut lookup = Lookup::default();
         for (seq, target) in &self.targets {
             // Sequences of actions aren't supported.
@@ -298,10 +298,9 @@ impl interfaces::KeyBindings for VtKeyBindings {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn, reason = "assertions in tests")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::io;
 
     use interfaces::KeyBindings as _;
 

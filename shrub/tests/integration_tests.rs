@@ -30,7 +30,7 @@ async fn run_shrub_tests(mut options: TestOptions) -> Result<bool> {
     // Resolve test cases directory (in cases/shrub/).
     let test_cases_dir = options.test_cases_path.as_deref().map_or_else(
         || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/cases/shrub"),
-        |p| p.to_owned(),
+        ToOwned::to_owned,
     );
 
     let test_shell = options.create_test_shell_config()?;

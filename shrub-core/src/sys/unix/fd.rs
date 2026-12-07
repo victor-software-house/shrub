@@ -88,6 +88,7 @@ pub fn try_iter_open_fds() -> impl Iterator<Item = (ShellFd, openfiles::OpenFile
 /// # Arguments
 ///
 /// * `fd` - The file descriptor to open.
+#[must_use]
 pub fn try_get_file_for_open_fd(fd: RawFd) -> Option<openfiles::OpenFile> {
     open_file_by_fd(fd).ok()
 }

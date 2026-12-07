@@ -146,6 +146,7 @@ pub struct RestoreReport {
 
 impl RestoreReport {
     /// Returns whether every item was applied.
+    #[must_use]
     pub const fn is_complete(&self) -> bool {
         self.failed.is_empty()
     }

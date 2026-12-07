@@ -110,7 +110,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             .into());
         }
 
-        let source_info = crate::SourceInfo::from(path.to_owned());
+        let source_info = SourceInfo::from(path.to_owned());
 
         let mut result = self
             .source_file(opened_file, &source_info, args, params, call_type)
@@ -142,7 +142,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     async fn source_file<F: Read, S: Into<String>, I: Iterator<Item = S>>(
         &mut self,
         file: F,
-        source_info: &crate::SourceInfo,
+        source_info: &SourceInfo,
         args: I,
         params: &ExecutionParameters,
         call_type: callstack::ScriptCallType,
@@ -176,7 +176,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     pub async fn run_string<S: Into<String>>(
         &mut self,
         command: S,
-        source_info: &crate::SourceInfo,
+        source_info: &SourceInfo,
         params: &ExecutionParameters,
     ) -> Result<ExecutionResult, error::Error> {
         let parse_result = self.parse_string(command);
@@ -261,7 +261,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     pub(crate) async fn run_parsed_result(
         &mut self,
         parse_result: Result<Program, shrub_parser::ParseError>,
-        source_info: &crate::SourceInfo,
+        source_info: &SourceInfo,
         params: &ExecutionParameters,
     ) -> Result<ExecutionResult, error::Error> {
         // If parsing succeeded, run the program. If there's a parse error, it's

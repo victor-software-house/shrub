@@ -36,6 +36,7 @@ pub struct ShellConfig {
 
 impl ShellConfig {
     /// Computes the PATH variable to use for tests.
+    #[must_use]
     pub fn compute_test_path_var(&self) -> OsString {
         let mut dirs = vec![];
 
@@ -119,6 +120,7 @@ impl RunnerConfig {
     /// N.B. Callers typically override `test_shell` via
     /// `TestOptions::create_test_shell_config()`, which adds
     /// platform-appropriate flags like `--input-backend=basic`.
+    #[must_use]
     pub fn new(test_shell_path: PathBuf, test_cases_dir: PathBuf) -> Self {
         Self {
             mode: TestMode::Expectation,
@@ -296,6 +298,7 @@ impl TestOptions {
     /// Returns the configured platform tags as a set. With none configured,
     /// shrub runs natively, so its platform is the host's OS (e.g., "linux",
     /// "macos", "windows").
+    #[must_use]
     pub fn platform_tags(&self) -> HashSet<String> {
         if self.shrub_platform_tags.is_empty() {
             HashSet::from([consts::OS.to_owned()])
@@ -359,6 +362,7 @@ impl TestOptions {
     }
 
     /// Returns whether the given config name should be enabled.
+    #[must_use]
     pub fn should_enable_config(&self, config: &str, default_configs: &[&str]) -> bool {
         let enabled_configs = if self.enabled_configs.is_empty() {
             default_configs.iter().map(|s| String::from(*s)).collect()
@@ -370,6 +374,7 @@ impl TestOptions {
     }
 
     /// Returns whether a test should run based on include/exclude filters.
+    #[must_use]
     pub fn should_run_test(&self, qualified_name: &str) -> bool {
         if self.include_filters.is_empty() && self.exclude_filters.is_empty() {
             return true;

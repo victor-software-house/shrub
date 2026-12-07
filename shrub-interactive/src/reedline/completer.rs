@@ -42,7 +42,7 @@ impl<SE: shrub_core::ShellExtensions> ReedlineCompleter<SE> {
             .collect()
     }
 
-    #[allow(
+    #[expect(
         clippy::string_slice,
         reason = "all indices + counts are expected to be at char boundaries"
     )]
@@ -63,12 +63,12 @@ impl<SE: shrub_core::ShellExtensions> ReedlineCompleter<SE> {
 
             if insertion_index + delete_count <= line.len() {
                 let removed = &line[insertion_index..insertion_index + delete_count];
-                if let Some(last_sep_index) = fs::rfind_path_separator(removed) {
-                    if candidate.starts_with(removed) {
-                        candidate = candidate.split_off(last_sep_index + 1);
-                        insertion_index += last_sep_index + 1;
-                        delete_count -= last_sep_index + 1;
-                    }
+                if let Some(last_sep_index) = fs::rfind_path_separator(removed)
+                    && candidate.starts_with(removed)
+                {
+                    candidate = candidate.split_off(last_sep_index + 1);
+                    insertion_index += last_sep_index + 1;
+                    delete_count -= last_sep_index + 1;
                 }
             }
         }

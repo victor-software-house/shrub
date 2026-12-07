@@ -111,7 +111,7 @@ impl builtins::Command for GetOptsCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         mut context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         // Validate the target variable name.
         if !env::valid_variable_name(&self.variable_name) {
             writeln!(
@@ -143,7 +143,7 @@ impl builtins::Command for GetOptsCommand {
             context.shell.env_mut().unset(VAR_GETOPTS_NEXT_CHAR_INDEX)?;
         }
 
-        #[allow(clippy::cast_sign_loss)] // .max(1) guarantees positive
+        #[expect(clippy::cast_sign_loss)] // .max(1) guarantees positive
         let next_index = next_index_signed.max(1) as usize;
 
         // Select the arguments to parse. If none were explicitly provided, we
@@ -151,11 +151,11 @@ impl builtins::Command for GetOptsCommand {
         // Clone positional params to avoid borrowing context immutably while we
         // also need it mutably in parse_next_option.
         let owned_args;
-        let args_to_parse = if !self.args.is_empty() {
-            &self.args
-        } else {
+        let args_to_parse = if self.args.is_empty() {
             owned_args = context.shell.current_shell_args().to_vec();
             &owned_args
+        } else {
+            &self.args
         };
 
         let result = parse_next_option(&mut context, &spec, args_to_parse, next_index)?;
@@ -287,7 +287,7 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
 
 /// Resolves the argument for an option that takes a value. Returns the updated
 /// `(variable_value, optarg, is_last_char, next_index)` tuple.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn resolve_option_argument<SE: shrub_core::ShellExtensions>(
     context: &shrub_core::ExecutionContext<'_, SE>,
     spec: &OptionSpec,
@@ -341,11 +341,7 @@ fn report_unknown_option<SE: shrub_core::ShellExtensions>(
         writeln!(context.stderr(), "getopts: illegal option -- {c}")?;
     }
 
-    let optarg = if spec.silent_errors {
-        Some(String::from(c))
-    } else {
-        None
-    };
+    let optarg = spec.silent_errors.then(|| String::from(c));
 
     Ok((String::from("?"), optarg))
 }

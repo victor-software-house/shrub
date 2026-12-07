@@ -15,8 +15,10 @@ impl builtins::Command for EvalCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
-        if !self.args.is_empty() {
+    ) -> Result<ExecutionResult, Self::Error> {
+        if self.args.is_empty() {
+            Ok(ExecutionResult::success())
+        } else {
             let args_concatenated = self.args.join(" ");
 
             tracing::debug!("Applying eval to: {:?}", args_concatenated);
@@ -36,8 +38,6 @@ impl builtins::Command for EvalCommand {
                 .shell
                 .run_string(args_concatenated, &source_info, &context.params)
                 .await
-        } else {
-            Ok(ExecutionResult::success())
         }
     }
 }

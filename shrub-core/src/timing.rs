@@ -14,7 +14,7 @@ struct StopwatchTime {
 }
 
 impl StopwatchTime {
-    #[allow(clippy::unchecked_time_subtraction)]
+    #[expect(clippy::unchecked_time_subtraction)]
     fn minus(&self, other: &Self) -> Result<StopwatchTiming, error::Error> {
         let user = (self.self_user - other.self_user) + (self.children_user - other.children_user);
         let system =
@@ -40,7 +40,7 @@ impl Stopwatch {
     /// Returns an error if the current time or resource usage cannot be read,
     /// or if the system clock moved backwards since the stopwatch started
     /// ([`error::ErrorKind::TimeError`]).
-    pub fn stop(&self) -> Result<StopwatchTiming, error::Error> {
+    pub(crate) fn stop(&self) -> Result<StopwatchTiming, error::Error> {
         let end = get_current_stopwatch_time()?;
         end.minus(&self.start)
     }
@@ -76,6 +76,7 @@ fn get_current_stopwatch_time() -> Result<StopwatchTime, error::Error> {
 /// # Arguments
 ///
 /// * `duration` - The duration to format.
+#[must_use]
 pub fn format_duration_non_posixly(duration: &Duration) -> String {
     let minutes = duration.as_secs() / 60;
     let seconds = duration.as_secs() % 60;
@@ -88,6 +89,7 @@ pub fn format_duration_non_posixly(duration: &Duration) -> String {
 /// # Arguments
 ///
 /// * `duration` - The duration to format.
+#[must_use]
 pub fn format_duration_posixly(duration: &Duration) -> String {
     let seconds = duration.as_secs();
     let ten_millis = duration.subsec_millis() / 10;
@@ -97,7 +99,6 @@ pub fn format_duration_posixly(duration: &Duration) -> String {
 #[cfg(test)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::time::Duration;
 
     use super::*;
 

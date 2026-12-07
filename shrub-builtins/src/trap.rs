@@ -29,12 +29,12 @@ impl builtins::Command for TrapCommand {
             traps::format_signals(context.stdout(), TrapSignal::iterator())
                 .map(|()| ExecutionResult::success())
         } else if self.print_trap_commands || self.args.is_empty() {
-            if !self.args.is_empty() {
+            if self.args.is_empty() {
+                Self::display_all_handlers(&context)?;
+            } else {
                 for signal_type in &self.args {
                     Self::display_handlers_for(&context, signal_type.parse()?)?;
                 }
-            } else {
-                Self::display_all_handlers(&context)?;
             }
             Ok(ExecutionResult::success())
         } else if self.args.len() == 1 {

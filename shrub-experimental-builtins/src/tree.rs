@@ -198,8 +198,6 @@ fn is_component(name: &str) -> bool {
 #[cfg(test)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
 
     use super::*;
 

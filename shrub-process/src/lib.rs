@@ -233,6 +233,7 @@ impl Spawn {
     }
 
     /// The program the request runs.
+    #[must_use]
     pub fn program(&self) -> &OsStr {
         &self.program
     }
@@ -452,6 +453,7 @@ pub fn spawn(mut request: Spawn) -> Result<Spawned, Error> {
 /// for a step this platform cannot take, or this platform cannot replace a
 /// process; [`Error::FdMapping`] when the descriptor map cannot be applied;
 /// [`Error::Spawn`] when the exec or a setup step fails.
+#[must_use]
 pub fn exec(mut request: Spawn) -> Error {
     match sys::command(&mut request) {
         Ok(command) => sys::exec(command),
@@ -465,6 +467,7 @@ pub fn exec(mut request: Spawn) -> Error {
 ///
 /// A child reports only an errno from before its program runs, so a cgroup
 /// file that is gone reads as a missing program; this tells them apart.
+#[must_use]
 pub fn missing_cgroup(options: &SpawnOptions) -> Option<io::Error> {
     let cgroup_procs = options.cgroup_procs.as_ref()?;
     sys::is_missing(cgroup_procs).then(|| {

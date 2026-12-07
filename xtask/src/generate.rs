@@ -36,7 +36,7 @@ fn run_gen_example(sh: &Shell, args: &[&OsStr]) -> Result<()> {
 
 /// Generate various artifacts.
 #[derive(Parser)]
-pub enum GenCommand {
+pub(crate) enum GenCommand {
     /// Generate completion scripts.
     #[clap(subcommand)]
     Completion(CompletionCommand),
@@ -50,7 +50,7 @@ pub enum GenCommand {
 
 /// Documentation generation commands.
 #[derive(Parser)]
-pub enum DocsCommand {
+pub(crate) enum DocsCommand {
     /// Generate man content.
     Man(GenerateManArgs),
     /// Generate help content in markdown format.
@@ -62,7 +62,7 @@ pub enum DocsCommand {
 
 /// Completion script generation commands.
 #[derive(Parser)]
-pub enum CompletionCommand {
+pub(crate) enum CompletionCommand {
     /// Generate completion script for `bash`.
     Bash,
     /// Generate completion script for `elvish`.
@@ -77,7 +77,7 @@ pub enum CompletionCommand {
 
 /// Arguments for man page generation.
 #[derive(Parser)]
-pub struct GenerateManArgs {
+pub(crate) struct GenerateManArgs {
     /// Output directory.
     #[clap(long = "output-dir", short = 'o')]
     output_dir: PathBuf,
@@ -85,7 +85,7 @@ pub struct GenerateManArgs {
 
 /// Arguments for markdown documentation generation.
 #[derive(Parser)]
-pub struct GenerateMarkdownArgs {
+pub(crate) struct GenerateMarkdownArgs {
     /// Output file path.
     #[clap(long = "out", short = 'o')]
     output_path: PathBuf,
@@ -93,7 +93,7 @@ pub struct GenerateMarkdownArgs {
 
 /// Arguments for documentation distribution generation.
 #[derive(Parser)]
-pub struct GenerateDistArgs {
+pub(crate) struct GenerateDistArgs {
     /// Output file path for the distribution archive (defaults to
     /// shrub-docs.tar.gz).
     #[clap(long = "out", short = 'o', default_value = "shrub-docs.tar.gz")]
@@ -110,21 +110,21 @@ pub struct GenerateDistArgs {
 
 /// Schema generation commands.
 #[derive(Parser)]
-pub enum SchemaCommand {
+pub(crate) enum SchemaCommand {
     /// Generate JSON schema for the configuration file.
     Config(GenerateSchemaArgs),
 }
 
 /// Arguments for schema generation.
 #[derive(Parser)]
-pub struct GenerateSchemaArgs {
+pub(crate) struct GenerateSchemaArgs {
     /// Output file path.
     #[clap(long = "out", short = 'o')]
     output_path: PathBuf,
 }
 
 /// Run a generation command.
-pub fn run(cmd: &GenCommand, verbose: bool) -> Result<()> {
+pub(crate) fn run(cmd: &GenCommand, verbose: bool) -> Result<()> {
     let sh = Shell::new()?;
     match cmd {
         GenCommand::Docs(docs_cmd) => match docs_cmd {

@@ -558,11 +558,11 @@ impl ReadCommand {
 
         // Display prompt on stderr, but only if input is from a terminal (per
         // bash behavior).
-        if let Some(prompt) = &self.prompt {
-            if input_file.is_terminal() {
-                write!(stderr_file, "{prompt}")?;
-                stderr_file.flush()?;
-            }
+        if let Some(prompt) = &self.prompt
+            && input_file.is_terminal()
+        {
+            write!(stderr_file, "{prompt}")?;
+            stderr_file.flush()?;
         }
 
         // Determine delimiter based on options.
@@ -634,15 +634,15 @@ impl ReadCommand {
         &self,
         context: &shrub_core::ExecutionContext<'_, impl shrub_core::ShellExtensions>,
     ) -> Result<Option<shrub_core::ExecutionResult>, shrub_core::Error> {
-        if let Some(timeout) = self.timeout_in_seconds {
-            if timeout < 0.0 {
-                writeln!(
-                    context.stderr(),
-                    "{}: -t: invalid timeout specification",
-                    context.command_name
-                )?;
-                return Ok(Some(shrub_core::ExecutionResult::general_error()));
-            }
+        if let Some(timeout) = self.timeout_in_seconds
+            && timeout < 0.0
+        {
+            writeln!(
+                context.stderr(),
+                "{}: -t: invalid timeout specification",
+                context.command_name
+            )?;
+            return Ok(Some(shrub_core::ExecutionResult::general_error()));
         }
         Ok(None)
     }
@@ -736,7 +736,6 @@ fn split_line_by_ifs(ifs: &str, line: &str, max_fields: Option<usize>) -> VecDeq
 #[cfg(test)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::io;
 
     use itertools::assert_equal;
 

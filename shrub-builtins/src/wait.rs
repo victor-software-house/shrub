@@ -43,7 +43,16 @@ impl builtins::Command for WaitCommand {
 
         let mut result = ExecutionResult::success();
 
-        if !self.ids.is_empty() {
+        if self.ids.is_empty() {
+            // Wait for all jobs.
+            let jobs = context.shell.jobs_mut().wait_all().await?;
+
+            if context.shell.options().enable_job_control {
+                for job in jobs {
+                    writeln!(context.stdout(), "{job}")?;
+                }
+            }
+        } else {
             for id in &self.ids {
                 if id.starts_with('%') {
                     // It's a job spec.
@@ -62,15 +71,6 @@ impl builtins::Command for WaitCommand {
                 } else {
                     // It's a process ID.
                     return error::unimp("wait with process IDs");
-                }
-            }
-        } else {
-            // Wait for all jobs.
-            let jobs = context.shell.jobs_mut().wait_all().await?;
-
-            if context.shell.options().enable_job_control {
-                for job in jobs {
-                    writeln!(context.stdout(), "{job}")?;
                 }
             }
         }

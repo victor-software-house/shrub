@@ -10,7 +10,7 @@ use tracing_subscriber::filter::Targets;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::reload::Handle;
 use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::{Layer, Registry, filter, fmt, reload};
+use tracing_subscriber::{Layer, Registry, fmt, reload};
 
 /// Type of event to trace.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, clap::ValueEnum)]
@@ -76,7 +76,10 @@ pub(crate) struct TraceEventConfig {
 }
 
 impl TraceEventConfig {
-    pub fn init(enabled_debug_events: &[TraceEvent], disabled_events: &[TraceEvent]) -> Self {
+    pub(crate) fn init(
+        enabled_debug_events: &[TraceEvent],
+        disabled_events: &[TraceEvent],
+    ) -> Self {
         let enabled_debug_events: HashSet<TraceEvent> =
             enabled_debug_events.iter().copied().collect();
         let disabled_events: HashSet<TraceEvent> = disabled_events.iter().copied().collect();
@@ -114,7 +117,7 @@ impl TraceEventConfig {
     }
 
     fn compose_filter(&self) -> Targets {
-        let mut filter = Targets::new().with_default(filter::LevelFilter::INFO);
+        let mut filter = Targets::new().with_default(LevelFilter::INFO);
 
         for event in &self.enabled_debug_events {
             let targets = Self::event_to_tracing_targets(event);
@@ -150,7 +153,7 @@ impl TraceEventConfig {
         }
     }
 
-    pub const fn get_enabled_events(&self) -> &HashSet<TraceEvent> {
+    pub(crate) const fn get_enabled_events(&self) -> &HashSet<TraceEvent> {
         &self.enabled_debug_events
     }
 
@@ -161,7 +164,7 @@ impl TraceEventConfig {
     /// Returns [`shrub_core::ErrorKind::Unimplemented`] when the event was not
     /// already enabled and tracing was never initialized or the filter cannot
     /// be reloaded.
-    pub fn enable(&mut self, event: TraceEvent) -> Result<(), Error> {
+    pub(crate) fn enable(&mut self, event: TraceEvent) -> Result<(), Error> {
         // Don't bother to reload config if nothing has changed.
         if !self.enabled_debug_events.insert(event) {
             return Ok(());
@@ -177,7 +180,7 @@ impl TraceEventConfig {
     /// Returns [`shrub_core::ErrorKind::Unimplemented`] when the event was
     /// enabled and tracing was never initialized or the filter cannot be
     /// reloaded.
-    pub fn disable(&mut self, event: TraceEvent) -> Result<(), Error> {
+    pub(crate) fn disable(&mut self, event: TraceEvent) -> Result<(), Error> {
         // Don't bother to reload config if nothing has changed.
         if !self.enabled_debug_events.remove(&event) {
             return Ok(());

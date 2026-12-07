@@ -51,16 +51,7 @@ impl builtins::Command for EnableCommand {
             return error::unimp("enable -d");
         }
 
-        if !self.names.is_empty() {
-            for name in &self.names {
-                if let Some(builtin) = context.shell.builtin_mut(name) {
-                    builtin.disabled = self.disable;
-                } else {
-                    writeln!(context.stderr(), "{name}: not a shell builtin")?;
-                    result = ExecutionResult::general_error();
-                }
-            }
-        } else {
+        if self.names.is_empty() {
             let builtins: Vec<_> = context
                 .shell
                 .builtins()
@@ -73,10 +64,8 @@ impl builtins::Command for EnableCommand {
                     if !builtin.disabled {
                         continue;
                     }
-                } else if self.print_list {
-                    if builtin.disabled {
-                        continue;
-                    }
+                } else if self.print_list && builtin.disabled {
+                    continue;
                 }
 
                 if self.special_only && !builtin.special_builtin {
@@ -86,6 +75,15 @@ impl builtins::Command for EnableCommand {
                 let prefix = if builtin.disabled { "-n " } else { "" };
 
                 writeln!(context.stdout(), "enable {prefix}{builtin_name}")?;
+            }
+        } else {
+            for name in &self.names {
+                if let Some(builtin) = context.shell.builtin_mut(name) {
+                    builtin.disabled = self.disable;
+                } else {
+                    writeln!(context.stderr(), "{name}: not a shell builtin")?;
+                    result = ExecutionResult::general_error();
+                }
             }
         }
 

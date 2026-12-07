@@ -376,7 +376,10 @@ fn saved_variable(var: &ShellVariable) -> Option<SavedVariable> {
         ShellValue::String(value) => SavedValue::String(value.clone()),
         ShellValue::IndexedArray(values) => SavedValue::IndexedArray(values.clone()),
         ShellValue::AssociativeArray(values) => SavedValue::AssociativeArray(values.clone()),
-        ShellValue::Dynamic { .. } => return None,
+        ShellValue::Dynamic {
+            getter: _,
+            setter: _,
+        } => return None,
     };
     Some(SavedVariable {
         value,

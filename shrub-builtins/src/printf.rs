@@ -26,7 +26,7 @@ pub(crate) struct PrintfCommand {
 }
 
 impl builtins::Command for PrintfCommand {
-    type Error = shrub_core::Error;
+    type Error = Error;
 
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
@@ -38,9 +38,12 @@ impl builtins::Command for PrintfCommand {
             format(self.format_and_args.as_slice(), &mut result)?;
 
             // Convert to a string.
-            let result_str = String::from_utf8(result).map_err(|_| {
-                shrub_core::ErrorKind::PrintfInvalidUsage("invalid UTF-8 output".into())
-            })?;
+            #[expect(
+                clippy::map_err_ignore,
+                reason = "`ErrorKind::PrintfInvalidUsage` holds a message, not a source"
+            )]
+            let result_str = String::from_utf8(result)
+                .map_err(|_| ErrorKind::PrintfInvalidUsage("invalid UTF-8 output".into()))?;
 
             // Assign to the selected variable.
             expansion::assign_to_named_parameter(
@@ -59,7 +62,7 @@ impl builtins::Command for PrintfCommand {
     }
 }
 
-fn format(format_and_args: &[String], writer: impl Write) -> Result<(), shrub_core::Error> {
+fn format(format_and_args: &[String], writer: impl Write) -> Result<(), Error> {
     match format_and_args {
         // Handle format string with arguments using uucore
         [fmt, args @ ..] => format_via_uucore(fmt, args.iter(), writer),
@@ -73,7 +76,7 @@ fn format_via_uucore(
     format_string: &str,
     args: impl Iterator<Item = impl Into<OsString>>,
     mut writer: impl Write,
-) -> Result<(), shrub_core::Error> {
+) -> Result<(), Error> {
     // Convert string arguments to FormatArgument::Unparsed
     let format_args: Vec<_> = args
         .map(|s| format::FormatArgument::Unparsed(s.into()))
@@ -159,10 +162,10 @@ fn quote_printf_q(s: &str) -> String {
 
 type ParsedFormatItem = (format::FormatItem<format::EscapedChar>, bool);
 
-fn parse_format_string(format_string: &str) -> Result<Vec<ParsedFormatItem>, shrub_core::Error> {
+fn parse_format_string(format_string: &str) -> Result<Vec<ParsedFormatItem>, Error> {
     let format_items: Result<Vec<_>, _> = format::parse_spec_and_escape(format_string.as_bytes())
         .map(|result| match result {
-            Ok(item @ format::FormatItem::Spec(format::Spec::QuotedString { .. })) => {
+            Ok(item @ format::FormatItem::Spec(format::Spec::QuotedString { position: _ })) => {
                 Ok((item, true))
             }
             Ok(item) => Ok((item, false)),

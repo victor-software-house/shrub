@@ -42,7 +42,7 @@ pub(crate) trait History {
 /// empty.
 impl<T: History + ?Sized> History for Option<&T> {
     fn len(&self) -> usize {
-        self.map_or(0, |history| history.len())
+        self.map_or(0, History::len)
     }
 
     fn get(&self, index: usize) -> Option<&str> {
@@ -164,7 +164,7 @@ impl<'a> LineEditor<'a> {
     ///   terminal (shown again when the screen is cleared or candidates
     ///   listed).
     /// * `style` - How to draw.
-    pub fn new(prompt: &'a str, prompt_above: String, style: Style) -> Self {
+    pub(super) fn new(prompt: &'a str, prompt_above: String, style: Style) -> Self {
         Self {
             prompt,
             prompt_above,
@@ -179,19 +179,19 @@ impl<'a> LineEditor<'a> {
     }
 
     /// Rings the bell, if the style rings it.
-    pub fn bell(&self, out: &mut impl Write) -> io::Result<()> {
+    pub(super) fn bell(&self, out: &mut impl Write) -> io::Result<()> {
         if self.style == Style::Vt {
             out.write_all(b"\x07")?;
         }
         Ok(())
     }
 
-    pub const fn searching(&self) -> bool {
+    pub(super) const fn searching(&self) -> bool {
         self.search.is_some()
     }
 
     /// Draws the line, replacing what was drawn before.
-    pub fn draw(&mut self, out: &mut impl Write, columns: usize) -> io::Result<()> {
+    pub(super) fn draw(&mut self, out: &mut impl Write, columns: usize) -> io::Result<()> {
         let prompt = self.search_prompt();
         let prompt = prompt.as_deref().unwrap_or(self.prompt);
         self.renderer.draw(
@@ -204,7 +204,7 @@ impl<'a> LineEditor<'a> {
     }
 
     /// Draws the line a last time, and moves to the next.
-    pub fn finish(&mut self, out: &mut impl Write, columns: usize) -> io::Result<()> {
+    pub(super) fn finish(&mut self, out: &mut impl Write, columns: usize) -> io::Result<()> {
         let prompt = self.search_prompt();
         let prompt = prompt.as_deref().unwrap_or(self.prompt);
         self.renderer
@@ -215,7 +215,7 @@ impl<'a> LineEditor<'a> {
     /// does, it's erased, to be drawn again where it was; returns `true`.
     /// Without cursor addressing, there's no erasing it, so it's left in
     /// place and the next line is drawn afresh below; returns `false`.
-    pub fn set_aside(&mut self, out: &mut impl Write, columns: usize) -> io::Result<bool> {
+    pub(super) fn set_aside(&mut self, out: &mut impl Write, columns: usize) -> io::Result<bool> {
         if let Renderer::Vt(renderer) = &mut self.renderer {
             renderer.erase(out)?;
             Ok(true)
@@ -227,12 +227,12 @@ impl<'a> LineEditor<'a> {
 
     /// Moves to the start of a row of its own to start drawing, so the line
     /// doesn't overwrite output that didn't end with a newline.
-    pub fn start_on_own_row(&self, out: &mut impl Write, columns: usize) -> io::Result<()> {
+    pub(super) fn start_on_own_row(&self, out: &mut impl Write, columns: usize) -> io::Result<()> {
         self.renderer.start_on_own_row(out, columns)
     }
 
     /// Writes the prompt's lines before its last, to start drawing it afresh.
-    pub fn show_prompt_above(&self, out: &mut impl Write) -> io::Result<()> {
+    pub(super) fn show_prompt_above(&self, out: &mut impl Write) -> io::Result<()> {
         if !self.prompt_above.is_empty() {
             out.write_all(self.prompt_above.as_bytes())?;
             out.write_all(b"\n")?;
@@ -249,7 +249,7 @@ impl<'a> LineEditor<'a> {
     }
 
     /// Inserts `c` at the cursor.
-    pub fn insert(&mut self, c: char) {
+    pub(super) fn insert(&mut self, c: char) {
         self.buffer.insert(c.encode_utf8(&mut [0; 4]));
     }
 
@@ -263,7 +263,7 @@ impl<'a> LineEditor<'a> {
     /// * `history` - The history to browse and search.
     /// * `out` - The terminal.
     /// * `columns` - The terminal's width.
-    pub fn perform(
+    pub(super) fn perform(
         &mut self,
         function: &InputFunction,
         kills: &mut KillBuffer,
@@ -382,7 +382,7 @@ impl<'a> LineEditor<'a> {
     /// typing extends the query, Backspace shortens it, Ctrl-R finds an older
     /// match, Ctrl-G cancels the search, and Escape ends it. Anything else ends
     /// the search, and is then to take effect as usual.
-    pub fn search_step(
+    pub(super) fn search_step(
         &mut self,
         action: &Action,
         history: &(impl History + ?Sized),
@@ -454,10 +454,9 @@ impl<'a> LineEditor<'a> {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn, reason = "assertions in tests")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::io;
 
     use InputFunction as F;
 
@@ -508,7 +507,7 @@ mod tests {
                         }
                     }
                     Action::Insert(c) => self.editor.insert(*c),
-                    Action::Command(_) | Action::Unbound { .. } => {}
+                    Action::Command(_) | Action::Unbound { escape: _ } => {}
                 }
                 self.kills.chained = matches!(action, Action::Function(f) if is_kill(f));
             }

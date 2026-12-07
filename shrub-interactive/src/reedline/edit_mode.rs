@@ -12,7 +12,7 @@ use tokio::sync::Mutex;
 use tokio::task;
 
 #[derive(thiserror::Error, Debug)]
-pub enum KeyError {
+pub(super) enum KeyError {
     /// Unsupported key sequence
     #[error("unsupported key sequence: {0}")]
     UnsupportedKeySequence(KeySequence),
@@ -27,14 +27,14 @@ pub(crate) struct MutableEditMode {
 }
 
 impl MutableEditMode {
-    pub fn new(bindings: reedline::Keybindings) -> Self {
+    pub(super) fn new(bindings: reedline::Keybindings) -> Self {
         Self {
             inner: Arc::new(Mutex::new(UpdatableBindings::new(bindings))),
         }
     }
 
-    pub fn bindings(&self) -> Arc<Mutex<UpdatableBindings>> {
-        self.inner.clone()
+    pub(super) fn bindings(&self) -> Arc<Mutex<UpdatableBindings>> {
+        Arc::clone(&self.inner)
     }
 }
 
@@ -57,13 +57,13 @@ pub(crate) struct UpdatableBindings {
     edit_mode: Box<dyn reedline::EditMode>,
     /// Trie for raw byte sequences. Supports both exact lookups and prefix
     /// matching during macro resolution.
-    raw_mappings: Trie<Vec<u8>, interfaces::KeyAction>,
+    raw_mappings: Trie<Vec<u8>, KeyAction>,
     /// Tracks defined macros.
-    macros: HashMap<interfaces::KeySequence, interfaces::KeySequence>,
+    macros: HashMap<KeySequence, KeySequence>,
 }
 
 impl UpdatableBindings {
-    pub fn new(bindings: reedline::Keybindings) -> Self {
+    pub(super) fn new(bindings: reedline::Keybindings) -> Self {
         // Clone the bindings so we can keep a copy for later updates.
         let edit_mode = Self::rebuild_edit_mode(&bindings);
 
@@ -75,7 +75,7 @@ impl UpdatableBindings {
         }
     }
 
-    pub fn update(&mut self, f: impl Fn(&mut reedline::Keybindings)) {
+    pub(super) fn update(&mut self, f: impl Fn(&mut reedline::Keybindings)) {
         f(&mut self.bindings);
         self.try_update_bindings_for_all_macros();
         self.edit_mode = Self::rebuild_edit_mode(&self.bindings);
@@ -97,37 +97,37 @@ impl reedline::EditMode for UpdatableBindings {
 }
 
 impl interfaces::KeyBindings for UpdatableBindings {
-    fn get_current(&self) -> HashMap<interfaces::KeySequence, interfaces::KeyAction> {
+    fn get_current(&self) -> HashMap<KeySequence, KeyAction> {
         let mut results = HashMap::new();
 
         for (key_combo, event) in self.bindings.get_keybindings() {
             let action = translate_reedline_event_to_action(event);
-            if let Some(action) = action {
-                if let Some(key) = translate_reedline_keycode(key_combo.key_code) {
-                    let mut stroke = KeyStroke::from(key);
+            if let Some(action) = action
+                && let Some(key) = translate_reedline_keycode(key_combo.key_code)
+            {
+                let mut stroke = KeyStroke::from(key);
 
-                    if key_combo.modifier.contains(reedline::KeyModifiers::CONTROL) {
-                        stroke.control = true;
-                    }
-                    if key_combo.modifier.contains(reedline::KeyModifiers::ALT) {
-                        stroke.alt = true;
-                    }
-                    if key_combo.modifier.contains(reedline::KeyModifiers::SHIFT) {
-                        stroke.shift = true;
-                    }
-                    if key_combo.modifier.contains(reedline::KeyModifiers::HYPER) {
-                        // TODO
-                    }
-                    if key_combo.modifier.contains(reedline::KeyModifiers::META) {
-                        // TODO
-                    }
-                    if key_combo.modifier.contains(reedline::KeyModifiers::SUPER) {
-                        // TODO
-                    }
-
-                    let seq = KeySequence::from(stroke);
-                    results.insert(seq, action);
+                if key_combo.modifier.contains(reedline::KeyModifiers::CONTROL) {
+                    stroke.control = true;
                 }
+                if key_combo.modifier.contains(reedline::KeyModifiers::ALT) {
+                    stroke.alt = true;
+                }
+                if key_combo.modifier.contains(reedline::KeyModifiers::SHIFT) {
+                    stroke.shift = true;
+                }
+                if key_combo.modifier.contains(reedline::KeyModifiers::HYPER) {
+                    // TODO
+                }
+                if key_combo.modifier.contains(reedline::KeyModifiers::META) {
+                    // TODO
+                }
+                if key_combo.modifier.contains(reedline::KeyModifiers::SUPER) {
+                    // TODO
+                }
+
+                let seq = KeySequence::from(stroke);
+                results.insert(seq, action);
             }
         }
 
@@ -171,7 +171,7 @@ impl UpdatableBindings {
         };
 
         match seq {
-            interfaces::KeySequence::Strokes(_) => {
+            KeySequence::Strokes(_) => {
                 if let Some((modifiers, key_code)) = translate_key_sequence_to_reedline(seq) {
                     let found = self.bindings.find_binding(modifiers, key_code).is_some();
 
@@ -186,7 +186,7 @@ impl UpdatableBindings {
                     removed_macro
                 }
             }
-            interfaces::KeySequence::Bytes(bytes) => {
+            KeySequence::Bytes(bytes) => {
                 let flat_bytes: Vec<u8> = bytes.iter().flatten().copied().collect();
                 let removed_raw = self.raw_mappings.remove(&flat_bytes).is_some();
 
@@ -206,7 +206,7 @@ impl UpdatableBindings {
         };
 
         match seq {
-            interfaces::KeySequence::Strokes(_) => {
+            KeySequence::Strokes(_) => {
                 if let Some((modifiers, key_code)) = translate_key_sequence_to_reedline(&seq) {
                     if rebuild_for_reedline {
                         self.update(|bindings| {
@@ -222,7 +222,7 @@ impl UpdatableBindings {
                     Err(io::Error::other(KeyError::UnsupportedKeySequence(seq)))
                 }
             }
-            interfaces::KeySequence::Bytes(ref bytes) => {
+            KeySequence::Bytes(ref bytes) => {
                 let flat_bytes: Vec<u8> = bytes.iter().flatten().copied().collect();
                 self.raw_mappings.insert(flat_bytes, action);
 
@@ -248,7 +248,7 @@ impl UpdatableBindings {
             // resolves the macro and what it will do. Subsequent changes to
             // other key binding might invalidate this. We also are *extremely*
             // limited in what we support here.
-            interfaces::KeySequence::Strokes(key_strokes) => {
+            KeySequence::Strokes(key_strokes) => {
                 if key_strokes.is_empty() {
                     // Empty macro target - unbind any existing binding for this
                     // sequence.
@@ -259,7 +259,7 @@ impl UpdatableBindings {
                     ));
                 }
             }
-            interfaces::KeySequence::Bytes(items) => {
+            KeySequence::Bytes(items) => {
                 // Flatten all byte sequences into one contiguous buffer for
                 // prefix matching.
                 let flat_bytes: Vec<u8> = items.iter().flatten().copied().collect();
@@ -639,14 +639,12 @@ fn translate_reedline_event_to_action(event: &reedline::ReedlineEvent) -> Option
                 reedline::ReedlineEvent::Edit(ref edit_cmds),
                 reedline::ReedlineEvent::Enter,
             ] = evts.as_slice()
-            {
-                if let &[
+                && let &[
                     reedline::EditCommand::MoveToStart { select: false },
                     reedline::EditCommand::InsertChar('#'),
                 ] = edit_cmds.as_slice()
-                {
-                    return Some(KeyAction::DoInputFunction(InputFunction::InsertComment));
-                }
+            {
+                return Some(KeyAction::DoInputFunction(InputFunction::InsertComment));
             }
 
             // TODO(input): Try to extract something from these?

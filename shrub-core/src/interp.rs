@@ -35,7 +35,7 @@ struct PipelineExecutionContext<'a, SE: extensions::ShellExtensions> {
 #[derive(Clone, Default)]
 pub struct ExecutionParameters {
     /// The open files tracked by the current context.
-    open_files: openfiles::OpenFiles,
+    open_files: OpenFiles,
     /// Policy for how to manage spawned external processes.
     pub process_group_policy: ProcessGroupPolicy,
     /// Whether `errexit` (exit on error) behavior should be
@@ -61,7 +61,7 @@ impl ExecutionParameters {
     ///
     /// * `shell` - The shell context.
     pub fn try_stdin(&self, shell: &Shell<impl extensions::ShellExtensions>) -> Option<OpenFile> {
-        self.try_fd(shell, openfiles::OpenFiles::STDIN_FD)
+        self.try_fd(shell, OpenFiles::STDIN_FD)
     }
 
     /// Returns the standard output file; usable with `write!` et al. In the
@@ -84,7 +84,7 @@ impl ExecutionParameters {
     ///
     /// * `shell` - The shell context.
     pub fn try_stdout(&self, shell: &Shell<impl extensions::ShellExtensions>) -> Option<OpenFile> {
-        self.try_fd(shell, openfiles::OpenFiles::STDOUT_FD)
+        self.try_fd(shell, OpenFiles::STDOUT_FD)
     }
 
     /// Returns the standard error file; usable with `write!` et al. In the
@@ -106,7 +106,7 @@ impl ExecutionParameters {
     ///
     /// * `shell` - The shell context.
     pub fn try_stderr(&self, shell: &Shell<impl extensions::ShellExtensions>) -> Option<OpenFile> {
-        self.try_fd(shell, openfiles::OpenFiles::STDERR_FD)
+        self.try_fd(shell, OpenFiles::STDERR_FD)
     }
 
     /// Returns the file descriptor with the given number. Returns `None`
@@ -120,7 +120,7 @@ impl ExecutionParameters {
         &self,
         shell: &Shell<impl extensions::ShellExtensions>,
         fd: ShellFd,
-    ) -> Option<openfiles::OpenFile> {
+    ) -> Option<OpenFile> {
         match self.open_files.fd_entry(fd) {
             openfiles::OpenFileEntry::Open(f) => Some(f.clone()),
             openfiles::OpenFileEntry::NotPresent => None,
@@ -139,7 +139,7 @@ impl ExecutionParameters {
     ///
     /// * `fd` - The file descriptor number to set.
     /// * `file` - The open file to set.
-    pub fn set_fd(&mut self, fd: ShellFd, file: openfiles::OpenFile) {
+    pub fn set_fd(&mut self, fd: ShellFd, file: OpenFile) {
         self.open_files.set_fd(fd, file);
     }
 
@@ -151,14 +151,14 @@ impl ExecutionParameters {
     pub fn iter_fds(
         &self,
         shell: &Shell<impl extensions::ShellExtensions>,
-    ) -> impl Iterator<Item = (ShellFd, openfiles::OpenFile)> {
+    ) -> impl Iterator<Item = (ShellFd, OpenFile)> {
         let our_fds = self.open_files.iter_fds();
         let shell_fds = shell
             .persistent_open_files()
             .iter_fds()
             .filter(|(fd, _)| !self.open_files.contains_fd(*fd));
 
-        #[allow(clippy::needless_collect)]
+        #[expect(clippy::needless_collect)]
         let all_fds: Vec<_> = our_fds
             .chain(shell_fds)
             .map(|(fd, file)| (fd, file.clone()))
@@ -179,7 +179,7 @@ pub enum ProcessGroupPolicy {
 }
 
 #[async_trait::async_trait]
-pub trait Execute {
+pub(crate) trait Execute {
     async fn execute(
         &self,
         shell: &mut Shell<impl extensions::ShellExtensions>,
@@ -285,7 +285,7 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
 
     // Redirect stdin to null, per spec.
     if let Ok(null) = openfiles::null() {
-        cloned_params.set_fd(openfiles::OpenFiles::STDIN_FD, null);
+        cloned_params.set_fd(OpenFiles::STDIN_FD, null);
     }
 
     let tasks = cloned_shell.tasks().clone();
@@ -393,7 +393,7 @@ impl Execute for ast::Pipeline {
 
         // Invert the exit code if requested.
         if self.bang {
-            result.exit_code = ExecutionExitCode::from(if result.is_success() { 1 } else { 0 });
+            result.exit_code = ExecutionExitCode::from(u8::from(result.is_success()));
         }
 
         // Update exit status.
@@ -404,10 +404,12 @@ impl Execute for ast::Pipeline {
         // suppresses the ERR trap in exactly the same contexts it
         // suppresses errexit (conditionals, `!`-prefixed pipelines,
         // etc.).
-        if !result.is_success() && !params.suppress_errexit && !self.bang {
-            if shell.traps().handles(TrapSignal::Err) {
-                shell.invoke_trap_handler(TrapSignal::Err, &params).await?;
-            }
+        if !result.is_success()
+            && !params.suppress_errexit
+            && !self.bang
+            && shell.traps().handles(TrapSignal::Err)
+        {
+            shell.invoke_trap_handler(TrapSignal::Err, &params).await?;
         }
 
         // Apply errexit if not suppressed (and not negated)
@@ -417,7 +419,7 @@ impl Execute for ast::Pipeline {
 
         // If requested, report timing.
         if let (Some(timed), Some(stopwatch)) = (&self.timed, &stopwatch)
-            && let Some(mut stderr) = params.try_fd(shell, openfiles::OpenFiles::STDERR_FD)
+            && let Some(mut stderr) = params.try_fd(shell, OpenFiles::STDERR_FD)
         {
             let timing = stopwatch.stop()?;
             if timed.is_posix_output() {
@@ -500,7 +502,12 @@ async fn spawn_pipeline_processes(
             cmd_params.open_files.set_fd(OpenFiles::STDOUT_FD, writer);
         }
 
-        let pipeline_context = if !run_in_current_shell {
+        let pipeline_context = if run_in_current_shell {
+            PipelineExecutionContext {
+                shell: commands::ShellForCommand::ParentShell(shell),
+                process_group_id,
+            }
+        } else {
             // Make sure that all commands in the pipeline are in the same
             // process group.
             if current_pipeline_index > 0 {
@@ -514,11 +521,6 @@ async fn spawn_pipeline_processes(
                 },
                 process_group_id,
             }
-        } else {
-            PipelineExecutionContext {
-                shell: commands::ShellForCommand::ParentShell(shell),
-                process_group_id,
-            }
         };
 
         let spawn_result = command
@@ -526,10 +528,10 @@ async fn spawn_pipeline_processes(
             .await?;
 
         // Update the process group ID if something was spawned.
-        if let ExecutionSpawnResult::StartedProcess(child) = &spawn_result {
-            if process_group_id.is_none() {
-                process_group_id = child.pgid();
-            }
+        if let ExecutionSpawnResult::StartedProcess(child) = &spawn_result
+            && process_group_id.is_none()
+        {
+            process_group_id = child.pgid();
         }
 
         spawn_results.push_back(spawn_result);
@@ -552,10 +554,10 @@ async fn wait_for_pipeline_processes_and_update_status(
     shell.last_pipeline_statuses_mut().clear();
 
     while let Some(child) = process_spawn_results.pop_front() {
-        let wait_result = if !stopped_children.is_empty() {
-            child.poll().await?
-        } else {
+        let wait_result = if stopped_children.is_empty() {
             child.wait().await?
+        } else {
+            child.poll().await?
         };
 
         match wait_result {
@@ -584,10 +586,10 @@ async fn wait_for_pipeline_processes_and_update_status(
     }
 
     // Apply pipefail semantics if enabled
-    if shell.options().return_last_failure_from_pipeline {
-        if let Some(failure_exit_code) = last_failure_exit_code {
-            result.exit_code = failure_exit_code;
-        }
+    if shell.options().return_last_failure_from_pipeline
+        && let Some(failure_exit_code) = last_failure_exit_code
+    {
+        result.exit_code = failure_exit_code;
     }
 
     if shell.options().interactive {
@@ -616,32 +618,32 @@ async fn wait_for_pipeline_processes_and_update_status(
 impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
     async fn execute_in_pipeline(
         &self,
-        mut pipeline_context: PipelineExecutionContext<'_, SE>,
+        mut context: PipelineExecutionContext<'_, SE>,
         mut params: ExecutionParameters,
     ) -> Result<ExecutionSpawnResult, error::Error> {
-        if pipeline_context.shell.options().do_not_execute_commands {
+        if context.shell.options().do_not_execute_commands {
             return Ok(ExecutionSpawnResult::Completed(ExecutionResult::success()));
         }
 
         // Updates the shell with information about the currently executing
         // command.
-        pipeline_context.shell.set_current_cmd(self);
+        context.shell.set_current_cmd(self);
 
         match self {
-            Self::Simple(simple) => simple.execute_in_pipeline(pipeline_context, params).await,
+            Self::Simple(simple) => simple.execute_in_pipeline(context, params).await,
             Self::Compound(compound, redirects) => {
                 // Set up any additional redirects.
                 if let Some(redirects) = redirects {
                     for redirect in &redirects.0 {
-                        setup_redirect(&mut pipeline_context.shell, &mut params, redirect).await?;
+                        setup_redirect(&mut context.shell, &mut params, redirect).await?;
                     }
                 }
 
-                match pipeline_context.shell {
+                match context.shell {
                     // An owned shell is a discarded clone, so this stage can
                     // run asynchronously. That lets the pipeline start readers
                     // before writers fill the pipe.
-                    commands::ShellForCommand::OwnedShell { target, .. } => {
+                    commands::ShellForCommand::OwnedShell { target, parent: _ } => {
                         // Taken through the box: a borrow of `shell` would keep
                         // it in this future's state
                         // across the await below.
@@ -660,10 +662,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
                     }
                 }
             }
-            Self::Function(func) => Ok(func
-                .execute(&mut pipeline_context.shell, &params)
-                .await?
-                .into()),
+            Self::Function(func) => Ok(func.execute(&mut context.shell, &params).await?.into()),
         }
     }
 }
@@ -681,10 +680,10 @@ impl Execute for ast::CompoundCommand {
         params: &ExecutionParameters,
     ) -> Result<ExecutionResult, error::Error> {
         match self {
-            Self::BraceGroup(ast::BraceGroupCommand { list, .. }) => {
+            Self::BraceGroup(ast::BraceGroupCommand { list, loc: _ }) => {
                 list.execute(shell, params).await
             }
-            Self::Subshell(ast::SubshellCommand { list, .. }) => {
+            Self::Subshell(ast::SubshellCommand { list, loc: _ }) => {
                 // Clone off a new subshell, and run the body of the subshell
                 // there. TODO(source-info): Do we need to reset
                 // the line number?
@@ -719,12 +718,9 @@ impl Execute for ast::CompoundCommand {
             Self::ArithmeticForClause(a) => a.execute(shell, params).await,
             Self::Coprocess(c) => c.execute(shell, params).await,
             Self::ExtendedTest(e) => {
-                let result =
-                    if extendedtests::eval_extended_test_expr(&e.expr, shell, params).await? {
-                        0
-                    } else {
-                        1
-                    };
+                let result = u8::from(
+                    !extendedtests::eval_extended_test_expr(&e.expr, shell, params).await?,
+                );
                 Ok(ExecutionResult::new(result))
             }
         }
@@ -1178,7 +1174,7 @@ impl Execute for ast::FunctionDefinition {
 }
 
 #[async_trait::async_trait]
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines)]
 impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleCommand {
     async fn execute_in_pipeline(
         &self,
@@ -1232,33 +1228,31 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                         // scoped assignment. Add it to the list we're
                         // accumulating.
                         assignments.push(assignment);
+                    } else if command_takes_assignments {
+                        // This looks like an assignment, and the command
+                        // being invoked is a
+                        // well-known builtin that takes arguments that need
+                        // to function like
+                        // assignments (but which are processed by the
+                        // builtin).
+                        let expanded =
+                            expand_assignment(&mut context.shell, &params, assignment).await?;
+                        args.push(CommandArg::Assignment(expanded));
                     } else {
-                        if command_takes_assignments {
-                            // This looks like an assignment, and the command
-                            // being invoked is a
-                            // well-known builtin that takes arguments that need
-                            // to function like
-                            // assignments (but which are processed by the
-                            // builtin).
-                            let expanded =
-                                expand_assignment(&mut context.shell, &params, assignment).await?;
-                            args.push(CommandArg::Assignment(expanded));
-                        } else {
-                            // This *looks* like an assignment, but it's really
-                            // a string we should
-                            // fully treat as a regular looking
-                            // argument.
-                            let mut next_args = expansion::full_expand_and_split_word(
-                                &mut context.shell,
-                                &params,
-                                word,
-                            )
-                            .await?
-                            .into_iter()
-                            .map(CommandArg::String)
-                            .collect();
-                            args.append(&mut next_args);
-                        }
+                        // This *looks* like an assignment, but it's really
+                        // a string we should
+                        // fully treat as a regular looking
+                        // argument.
+                        let mut next_args = expansion::full_expand_and_split_word(
+                            &mut context.shell,
+                            &params,
+                            word,
+                        )
+                        .await?
+                        .into_iter()
+                        .map(CommandArg::String)
+                        .collect();
+                        args.append(&mut next_args);
                     }
                 }
                 CommandPrefixOrSuffixItem::Word(arg) => {
@@ -1266,48 +1260,48 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                         expansion::full_expand_and_split_word(&mut context.shell, &params, arg)
                             .await?;
 
-                    if args.is_empty() {
-                        if let Some(cmd_name) = next_args.first() {
-                            // Aliases are only expanded when `expand_aliases`
-                            // is enabled; it's
-                            // enabled by default for interactive shells.
-                            if context.shell.options().expand_aliases
-                                && let Some(alias_value) =
-                                    context.shell.aliases().get(cmd_name.as_str())
-                            {
-                                //
-                                // TODO(#57): This is a total hack; aliases are
-                                // supposed to be
-                                // handled much earlier in the process.
-                                //
-                                // N.B. Tokenizing first releases our borrow of
-                                // the shell's aliases,
-                                // so we can take a mutable borrow of the shell
-                                // to expand the words.
-                                let alias_words = tokenize_alias_body(&context.shell, alias_value);
-                                let mut alias_pieces =
-                                    expand_words(&mut context.shell, &params, alias_words).await?;
+                    if args.is_empty()
+                        && let Some(cmd_name) = next_args.first()
+                    {
+                        // Aliases are only expanded when `expand_aliases`
+                        // is enabled; it's
+                        // enabled by default for interactive shells.
+                        if context.shell.options().expand_aliases
+                            && let Some(alias_value) =
+                                context.shell.aliases().get(cmd_name.as_str())
+                        {
+                            //
+                            // TODO(#57): This is a total hack; aliases are
+                            // supposed to be
+                            // handled much earlier in the process.
+                            //
+                            // N.B. Tokenizing first releases our borrow of
+                            // the shell's aliases,
+                            // so we can take a mutable borrow of the shell
+                            // to expand the words.
+                            let alias_words = tokenize_alias_body(&context.shell, alias_value);
+                            let mut alias_pieces =
+                                expand_words(&mut context.shell, &params, alias_words).await?;
 
-                                next_args.remove(0);
-                                alias_pieces.append(&mut next_args);
+                            next_args.remove(0);
+                            alias_pieces.append(&mut next_args);
 
-                                next_args = alias_pieces;
-                            }
+                            next_args = alias_pieces;
+                        }
 
-                            // Check if we're going to be invoking a special
-                            // declaration builtin.
-                            // That will change how we parse and process args.
-                            // (An alias with an
-                            // empty body leaves us with no words at all.)
-                            if let Some(first_arg) = next_args.first()
-                                && context
-                                    .shell
-                                    .builtins()
-                                    .get(first_arg.as_str())
-                                    .is_some_and(|r| !r.disabled && r.declaration_builtin)
-                            {
-                                command_takes_assignments = true;
-                            }
+                        // Check if we're going to be invoking a special
+                        // declaration builtin.
+                        // That will change how we parse and process args.
+                        // (An alias with an
+                        // empty body leaves us with no words at all.)
+                        if let Some(first_arg) = next_args.first()
+                            && context
+                                .shell
+                                .builtins()
+                                .get(first_arg.as_str())
+                                .is_some_and(|r| !r.disabled && r.declaration_builtin)
+                        {
+                            command_takes_assignments = true;
                         }
                     }
 
@@ -1805,10 +1799,10 @@ pub(crate) async fn setup_redirect(
                                 // First check to see if the path points to an
                                 // existing regular
                                 // file.
-                                if !expanded_file_path.is_file() {
-                                    options.create(true);
-                                } else {
+                                if expanded_file_path.is_file() {
                                     options.create_new(true);
+                                } else {
+                                    options.create(true);
                                 }
                                 options.write(true);
                             } else {
@@ -1902,6 +1896,10 @@ pub(crate) async fn setup_redirect(
                     if expanded.is_empty() {
                         // Nothing to do
                     } else if expanded.chars().all(|c: char| c.is_ascii_digit()) {
+                        #[expect(
+                            clippy::map_err_ignore,
+                            reason = "`ErrorKind::InvalidRedirection` has no place for a source"
+                        )]
                         let source_fd_num = expanded
                             .parse::<ShellFd>()
                             .map_err(|_| error::ErrorKind::InvalidRedirection)?;
@@ -2124,7 +2122,7 @@ fn setup_open_file_with_contents(contents: &str) -> Result<OpenFile, error::Erro
 // measured.
 #[cfg(test)]
 #[cfg(target_os = "linux")] // ast-grep-ignore: platform-cfg-outside-sys
-#[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use super::*;

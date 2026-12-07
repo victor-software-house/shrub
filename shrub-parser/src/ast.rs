@@ -217,6 +217,7 @@ impl<'a> From<(PipelineOperator, &'a Pipeline)> for AndOr {
 
 impl AndOrList {
     /// Returns an iterator over the pipelines in this `AndOrList`.
+    #[must_use]
     pub fn iter(&self) -> AndOrListIter<'_> {
         self.into_iter()
     }
@@ -296,6 +297,7 @@ impl Display for PipelineTimed {
 
 impl PipelineTimed {
     /// Returns true if the pipeline should be timed with POSIX-like output.
+    #[must_use]
     pub const fn is_posix_output(&self) -> bool {
         matches!(self, Self::TimedWithPosixOutput(_))
     }
@@ -1443,6 +1445,7 @@ pub enum AssignmentName {
 impl AssignmentName {
     /// Returns the base name of the assignment, without any array indexing
     /// if present.
+    #[must_use]
     pub fn base_name(&self) -> &str {
         match self {
             Self::VariableName(name) => name,
@@ -2088,6 +2091,7 @@ impl AsRef<str> for Word {
 
 impl Word {
     /// Constructs a new `Word` from a given string.
+    #[must_use]
     pub fn new(s: &str) -> Self {
         Self {
             value: s.to_owned(),
@@ -2096,6 +2100,7 @@ impl Word {
     }
 
     /// Constructs a new `Word` from a given string and location.
+    #[must_use]
     pub fn with_location(s: &str, loc: &SourceSpan) -> Self {
         Self {
             value: s.to_owned(),
@@ -2104,6 +2109,7 @@ impl Word {
     }
 
     /// Returns the raw text of the word, consuming the `Word`.
+    #[must_use]
     pub fn flatten(&self) -> String {
         self.value.clone()
     }
@@ -2408,7 +2414,6 @@ impl Display for ArithmeticTarget {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::io::BufReader;

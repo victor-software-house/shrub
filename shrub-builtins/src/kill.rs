@@ -33,7 +33,7 @@ impl builtins::Command for KillCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let mut signal_zero = false;
 
         // Default signal is SIGKILL.
@@ -110,38 +110,38 @@ impl builtins::Command for KillCommand {
 
         if self.list_signals {
             return print_signals(&context, self.args.as_ref());
-        } else {
-            let Some(pid_or_job_spec) = pid_or_job_spec else {
-                writeln!(context.stderr(), "{}: invalid usage", context.command_name)?;
-                return Ok(ExecutionExitCode::InvalidUsage.into());
-            };
+        }
 
-            if pid_or_job_spec.starts_with('%') {
-                // It's a job spec.
-                if let Some(job) = context.shell.jobs_mut().resolve_job_spec(pid_or_job_spec) {
-                    if signal_zero {
-                        job.check_signalable()?;
-                    } else {
-                        job.kill(trap_signal)?;
-                    }
+        let Some(pid_or_job_spec) = pid_or_job_spec else {
+            writeln!(context.stderr(), "{}: invalid usage", context.command_name)?;
+            return Ok(ExecutionExitCode::InvalidUsage.into());
+        };
+
+        if pid_or_job_spec.starts_with('%') {
+            // It's a job spec.
+            if let Some(job) = context.shell.jobs_mut().resolve_job_spec(pid_or_job_spec) {
+                if signal_zero {
+                    job.check_signalable()?;
                 } else {
-                    writeln!(
-                        context.stderr(),
-                        "{}: {}: no such job",
-                        context.command_name,
-                        pid_or_job_spec
-                    )?;
-                    return Ok(ExecutionResult::general_error());
+                    job.kill(trap_signal)?;
                 }
             } else {
-                let pid = int_utils::parse(pid_or_job_spec.as_str(), 10)?;
+                writeln!(
+                    context.stderr(),
+                    "{}: {}: no such job",
+                    context.command_name,
+                    pid_or_job_spec
+                )?;
+                return Ok(ExecutionResult::general_error());
+            }
+        } else {
+            let pid = int_utils::parse(pid_or_job_spec.as_str(), 10)?;
 
-                // It's a pid.
-                if signal_zero {
-                    sys::signal::check_signalable(pid)?;
-                } else {
-                    sys::signal::kill_process(pid, trap_signal)?;
-                }
+            // It's a pid.
+            if signal_zero {
+                sys::signal::check_signalable(pid)?;
+            } else {
+                sys::signal::kill_process(pid, trap_signal)?;
             }
         }
         Ok(ExecutionResult::success())
@@ -153,45 +153,43 @@ fn print_signals(
     signals: &[String],
 ) -> Result<ExecutionResult, shrub_core::Error> {
     let mut exit_code = ExecutionResult::success();
-    if !signals.is_empty() {
-        for s in signals {
-            // If the user gives us a code, we print the name; if they give a
-            // name, we print its code.
-            enum PrintSignal {
-                Name(&'static str),
-                Num(i32),
-            }
-
-            let signal = if let Ok(n) = s.parse::<i32>() {
-                // bash compatibility. `SIGHUP` -> `HUP`
-                TrapSignal::try_from(n).map(|s| {
-                    PrintSignal::Name(s.as_str().strip_prefix("SIG").unwrap_or(s.as_str()))
-                })
-            } else {
-                TrapSignal::try_from(s.as_str()).map(|sig| {
-                    i32::try_from(sig).map_or(PrintSignal::Name(sig.as_str()), PrintSignal::Num)
-                })
-            };
-
-            match signal {
-                Ok(PrintSignal::Num(n)) => {
-                    writeln!(context.stdout(), "{n}")?;
-                }
-                Ok(PrintSignal::Name(s)) => {
-                    writeln!(context.stdout(), "{s}")?;
-                }
-                Err(e) => {
-                    writeln!(context.stderr(), "{e}")?;
-                    exit_code = ExecutionResult::general_error();
-                }
-            }
-        }
-    } else {
+    if signals.is_empty() {
         return traps::format_signals(
             context.stdout(),
             TrapSignal::iterator().filter(|s| !matches!(s, TrapSignal::Exit)),
         )
         .map(|()| ExecutionResult::success());
+    }
+    for s in signals {
+        // If the user gives us a code, we print the name; if they give a
+        // name, we print its code.
+        enum PrintSignal {
+            Name(&'static str),
+            Num(i32),
+        }
+
+        let signal = if let Ok(n) = s.parse::<i32>() {
+            // bash compatibility. `SIGHUP` -> `HUP`
+            TrapSignal::try_from(n)
+                .map(|s| PrintSignal::Name(s.as_str().strip_prefix("SIG").unwrap_or(s.as_str())))
+        } else {
+            TrapSignal::try_from(s.as_str()).map(|sig| {
+                i32::try_from(sig).map_or(PrintSignal::Name(sig.as_str()), PrintSignal::Num)
+            })
+        };
+
+        match signal {
+            Ok(PrintSignal::Num(n)) => {
+                writeln!(context.stdout(), "{n}")?;
+            }
+            Ok(PrintSignal::Name(s)) => {
+                writeln!(context.stdout(), "{s}")?;
+            }
+            Err(e) => {
+                writeln!(context.stderr(), "{e}")?;
+                exit_code = ExecutionResult::general_error();
+            }
+        }
     }
 
     Ok(exit_code)

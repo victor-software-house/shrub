@@ -12,7 +12,7 @@ use xshell::{Shell, cmd};
 
 /// Run analysis and comparison tools.
 #[derive(Parser)]
-pub enum AnalyzeCommand {
+pub(crate) enum AnalyzeCommand {
     /// Run benchmarks and output results.
     Bench(BenchArgs),
     /// Compare public API against a base branch.
@@ -21,7 +21,7 @@ pub enum AnalyzeCommand {
 
 /// Arguments for benchmark analysis.
 #[derive(Parser)]
-pub struct BenchArgs {
+pub(crate) struct BenchArgs {
     /// Output file for benchmark results (bencher format).
     #[clap(long, short = 'o')]
     output: Option<PathBuf>,
@@ -29,7 +29,7 @@ pub struct BenchArgs {
 
 /// Arguments for public API analysis.
 #[derive(Parser)]
-pub struct PublicApiArgs {
+pub(crate) struct PublicApiArgs {
     /// Base branch to compare against (e.g., 'main' or 'origin/main').
     #[clap(long, short = 'b', default_value = "origin/main")]
     base: String,
@@ -40,7 +40,7 @@ pub struct PublicApiArgs {
 }
 
 /// Run an analysis command.
-pub fn run(cmd: &AnalyzeCommand, verbose: bool) -> Result<()> {
+pub(crate) fn run(cmd: &AnalyzeCommand, verbose: bool) -> Result<()> {
     let sh = Shell::new()?;
 
     match cmd {

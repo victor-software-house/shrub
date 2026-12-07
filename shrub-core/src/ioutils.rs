@@ -39,7 +39,7 @@ impl FailingReaderWriter {
     /// # Arguments
     ///
     /// * `message` - The error message to use for all operations.
-    pub const fn new(message: &'static str) -> Self {
+    pub(crate) const fn new(message: &'static str) -> Self {
         Self { message }
     }
 }

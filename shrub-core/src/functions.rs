@@ -18,6 +18,7 @@ impl FunctionEnv {
     /// # Arguments
     ///
     /// * `name` - The name of the function to retrieve.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&Registration> {
         self.functions.get(name)
     }
@@ -91,6 +92,7 @@ impl Registration {
     ///
     /// * `definition` - The function definition.
     /// * `source_info` - Source information for the function definition.
+    #[must_use]
     pub fn new(definition: FunctionDefinition, source_info: &crate::SourceInfo) -> Self {
         Self {
             definition: Arc::new(definition),
@@ -100,11 +102,13 @@ impl Registration {
     }
 
     /// Returns a reference to the function definition.
+    #[must_use]
     pub fn definition(&self) -> &FunctionDefinition {
         &self.definition
     }
 
     /// Returns a reference to the source info for the function definition.
+    #[must_use]
     pub const fn source(&self) -> &crate::SourceInfo {
         &self.source_info
     }
@@ -120,6 +124,7 @@ impl Registration {
     }
 
     /// Returns whether this function is exported.
+    #[must_use]
     pub const fn is_exported(&self) -> bool {
         self.exported
     }

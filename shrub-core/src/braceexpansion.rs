@@ -18,15 +18,13 @@ pub(crate) fn generate_and_combine_brace_expansions(
         .map(|v| v.join(""))
 }
 
-fn expand_brace_expr_or_text(
-    beot: word::BraceExpressionOrText,
-) -> Box<dyn Iterator<Item = String>> {
+fn expand_brace_expr_or_text(beot: BraceExpressionOrText) -> Box<dyn Iterator<Item = String>> {
     match beot {
-        word::BraceExpressionOrText::Expr(members) => {
+        BraceExpressionOrText::Expr(members) => {
             // Chain all member iterators together
             Box::new(members.into_iter().flat_map(expand_brace_expr_member))
         }
-        word::BraceExpressionOrText::Text(text) => Box::new(iter::once(text)),
+        BraceExpressionOrText::Text(text) => Box::new(iter::once(text)),
     }
 }
 

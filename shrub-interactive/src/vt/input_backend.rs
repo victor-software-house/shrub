@@ -1,4 +1,5 @@
 use std::io;
+use std::sync::Arc;
 
 use super::line_reader::LineReader;
 use super::style::Style;
@@ -72,7 +73,8 @@ impl<T: Terminal> VtInputBackend<T> {
         &self,
         shell: &mut shrub_core::Shell<impl shrub_core::ShellExtensions>,
     ) {
-        shell.set_key_bindings(Some(self.reader.bindings.clone()));
+        let bindings = Arc::clone(&self.reader.bindings);
+        shell.set_key_bindings(Some(bindings));
     }
 }
 
@@ -114,9 +116,9 @@ impl<T: Terminal> InputBackend for VtInputBackend<T> {
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::pin::pin;
-    use std::sync::{Arc, PoisonError};
+    use std::sync;
+    use std::sync::PoisonError;
     use std::task::{Context, Waker};
-    use std::{io, sync};
 
     use shrub_core::interfaces::{Key, KeyAction, KeyBindings as _, KeySequence, KeyStroke};
     use tokio::sync::Mutex;
