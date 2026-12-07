@@ -114,24 +114,48 @@ fn binds_keys_that_send_the_same_bytes_as_others(
     Ok(())
 }
 
-#[rstest]
-#[case::ctrl_close_bracket(&ctrl(']'), b"\x1d")]
-#[case::ctrl_underscore(&ctrl('_'), b"\x1f")]
-#[case::ctrl_at(&ctrl('@'), b"\x00")]
-#[case::back_tab(&KeyStroke::from(Key::BackTab), b"\x1b[Z")]
-#[case::page_up(&KeyStroke::from(Key::PageUp), b"\x1b[5~")]
-#[case::insert(&KeyStroke::from(Key::Insert), b"\x1b[2~")]
-#[case::f5(&KeyStroke::from(Key::F(5)), b"\x1b[15~")]
-fn binds_keys_beyond_the_editing_keys(
-    #[case] stroke: &KeyStroke,
-    #[case] bytes: &[u8],
-) -> Result<(), io::Error> {
+/// Returns the default bindings with the seven keys of
+/// `binds_keys_beyond_the_editing_keys` bound together, each to a command
+/// named after its key, so a key whose bytes clash with another's resolves
+/// to the wrong name.
+fn bindings_of_keys_beyond_the_editing_keys() -> Result<VtKeyBindings, io::Error> {
     let mut bindings = VtKeyBindings::default();
-    bindings.bind(KeySequence::Strokes(vec![stroke.clone()]), command("cmd"))?;
+    bindings.bind(KeySequence::Strokes(vec![ctrl(']')]), command("ctrl-]"))?;
+    bindings.bind(KeySequence::Strokes(vec![ctrl('_')]), command("ctrl-_"))?;
+    bindings.bind(KeySequence::Strokes(vec![ctrl('@')]), command("ctrl-@"))?;
+    bindings.bind(
+        KeySequence::Strokes(vec![Key::BackTab.into()]),
+        command("back-tab"),
+    )?;
+    bindings.bind(
+        KeySequence::Strokes(vec![Key::PageUp.into()]),
+        command("page-up"),
+    )?;
+    bindings.bind(
+        KeySequence::Strokes(vec![Key::Insert.into()]),
+        command("insert"),
+    )?;
+    bindings.bind(KeySequence::Strokes(vec![Key::F(5).into()]), command("f5"))?;
+    Ok(bindings)
+}
+
+#[rstest]
+#[case::ctrl_close_bracket(b"\x1d", "ctrl-]")]
+#[case::ctrl_underscore(b"\x1f", "ctrl-_")]
+#[case::ctrl_at(b"\x00", "ctrl-@")]
+#[case::back_tab(b"\x1b[Z", "back-tab")]
+#[case::page_up(b"\x1b[5~", "page-up")]
+#[case::insert(b"\x1b[2~", "insert")]
+#[case::f5(b"\x1b[15~", "f5")]
+fn binds_keys_beyond_the_editing_keys(
+    #[case] bytes: &[u8],
+    #[case] name: &str,
+) -> Result<(), io::Error> {
+    let bindings = bindings_of_keys_beyond_the_editing_keys()?;
     assert_eq!(
         bindings.lookup(&typed(bytes)),
-        bound_command("cmd"),
-        "{stroke:?}"
+        bound_command(name),
+        "{name}"
     );
     Ok(())
 }
