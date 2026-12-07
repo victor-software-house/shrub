@@ -1,5 +1,10 @@
+use std::collections::VecDeque;
+#[cfg(unix)]
+use std::io;
+
 use itertools::assert_equal;
 
+use super::assign::{build_array_fields, build_variable_fields, split_line_by_ifs};
 use super::*;
 
 // ==================== UTF-8 decoding tests ====================
