@@ -47,6 +47,7 @@ cases:
       esac
 
   - name: "dollar-_"
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: |
       # Check on start
       [[ "$0" == "$_" ]] && echo '$_ matches $0 on start'

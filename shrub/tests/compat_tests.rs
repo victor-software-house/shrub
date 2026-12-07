@@ -5,6 +5,7 @@
 
 #![cfg(any(unix, windows))]
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::{env, process};
 
@@ -52,6 +53,16 @@ fn create_sh_oracle(options: &TestOptions) -> OracleConfig {
         },
         version_str: None,
     }
+}
+
+/// Returns the options' platform tags, with `bundled-coreutils` added when
+/// this build of shrub registers the bundled coreutils as builtins.
+fn platform_tags(options: &TestOptions) -> HashSet<String> {
+    let mut tags = options.platform_tags();
+    if cfg!(feature = "experimental-bundled-coreutils") {
+        tags.insert(String::from("bundled-coreutils"));
+    }
+    tags
 }
 
 fn create_test_shell_config(options: &TestOptions, oracle_name: &str) -> Result<ShellConfig> {
@@ -102,7 +113,7 @@ async fn run_compat_tests(mut options: TestOptions) -> Result<bool> {
         let config = RunnerConfig::new(PathBuf::from(&options.shrub_path), test_cases_dir.clone())
             .with_oracle(oracle)
             .with_mode(TestMode::Oracle)
-            .with_platform_tags(options.platform_tags());
+            .with_platform_tags(platform_tags(&options));
 
         let config = RunnerConfig {
             test_shell,
@@ -122,7 +133,7 @@ async fn run_compat_tests(mut options: TestOptions) -> Result<bool> {
         let config = RunnerConfig::new(PathBuf::from(&options.shrub_path), test_cases_dir.clone())
             .with_oracle(oracle)
             .with_mode(TestMode::Oracle)
-            .with_platform_tags(options.platform_tags());
+            .with_platform_tags(platform_tags(&options));
 
         let config = RunnerConfig {
             test_shell,

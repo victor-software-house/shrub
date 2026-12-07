@@ -323,6 +323,7 @@ cases:
       compgen -A command | sort | grep -v "^shrub"
 
   - name: "compgen -A command in a constrained PATH"
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: |
       SORT=$(command -v sort)
       GREP=$(command -v grep)

@@ -4,6 +4,7 @@ cases:
     stdin: type
 
   - name: "Test type with a valid command"
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: type ls
 
   - name: "Test type with an invalid command"
@@ -14,6 +15,7 @@ cases:
     stdin: type -t cd
 
   - name: "Test type with -t option and an external command"
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: type -t ls
 
   - name: "Test type with -t option and non-existent command"
@@ -31,6 +33,7 @@ cases:
     stdin: type -p cd
 
   - name: Test type with -p option and an external command
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: type -p ls
 
   - name: Test type with -p option and non-existent command
@@ -52,6 +55,7 @@ cases:
       type -f myfunc
 
   - name: Test type with -f option and a command
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: type -f ls
 
   - name: Test type with -a option and a function
@@ -60,11 +64,13 @@ cases:
       type -a myfunc
 
   - name: Test type with hashed path
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: |
       hash -p /some/ls ls
       type ls
 
   - name: Test type -a with hashed path
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: |
       hash -p /some/ls ls
       type -a ls

@@ -20,6 +20,7 @@ cases:
       echo "Result: $?"
 
   - name: "Display not-yet-hashed program"
+    incompatible_platforms: ["bundled-coreutils"]
     ignore_stderr: true
     stdin: |
       hash -t ls
