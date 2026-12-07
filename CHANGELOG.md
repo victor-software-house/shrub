@@ -1,5 +1,9 @@
 # Changelog
 
+## shrub [0.8.0-rc.5](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.4...v0.8.0-rc.5) - 2026-12-07
+
+- The exported macro `minus_or_plus_flag_arg!` takes the `+` form of its flag as a fourth argument. On Windows and WebAssembly, `shrub_core::sys` exports only the functions those targets use: the stubs that nothing called are gone, and the WebAssembly filesystem functions sit in the wasm module ([`8a1066f`](https://github.com/victor-software-house/shrub/commit/8a1066fd51e42f822b055db7df4c823428a19310)).
+
 ## shrub [0.8.0-rc.4](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.3...v0.8.0-rc.4) - 2026-12-07
 
 - `shrub-builtins` built with a subset of its builtin features pulls in less and always compiles. `uucore`, `rlimit` and `procfs` are optional and come with `builtin.printf`, `builtin.ulimit` and `builtin.umask`; `builtin.popd` and `builtin.pushd` enable `builtin.dirs`, whose directory stack they use; and `uucore` is built without its unused `signals` feature ([`cafd7c8`](https://github.com/victor-software-house/shrub/commit/cafd7c8eea3e30b5122de2732214312cd7898761)).
