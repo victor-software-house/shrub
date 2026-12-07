@@ -1,5 +1,7 @@
 use std::str;
 
+use rstest::rstest;
+
 use super::*;
 
 /// Returns a terminal `columns` wide to play what's drawn on.
@@ -31,28 +33,28 @@ fn shown(terminal: &vt100::Parser) -> (Vec<String>, (usize, usize)) {
 
 /// Starts lines below output that didn't end with a newline, and where
 /// output that did end with one left the cursor.
-#[test]
-fn starts_lines_on_their_own_rows() -> io::Result<()> {
+#[rstest]
+#[case::nothing("", &["$ ab"])]
+#[case::a_finished_line("done\n", &["done", "$ ab"])]
+#[case::one_char("h", &["h", "$ ab"])]
+#[case::an_unfinished_line("hello", &["hello", "$ ab"])]
+#[case::a_row_but_one_column("1234567", &["1234567", "$ ab"])]
+#[case::a_full_row("12345678", &["12345678", "$ ab"])]
+fn starts_lines_on_their_own_rows(
+    #[case] output: &str,
+    #[case] expected: &[&str],
+) -> io::Result<()> {
     const COLUMNS: usize = 8;
-    for (output, expected) in [
-        ("", vec!["$ ab"]),
-        ("done\n", vec!["done", "$ ab"]),
-        ("h", vec!["h", "$ ab"]),
-        ("hello", vec!["hello", "$ ab"]),
-        ("1234567", vec!["1234567", "$ ab"]),
-        ("12345678", vec!["12345678", "$ ab"]),
-    ] {
-        let mut terminal = terminal(COLUMNS);
-        play(&mut terminal, output.replace('\n', "\r\n").as_bytes());
+    let mut terminal = terminal(COLUMNS);
+    play(&mut terminal, output.replace('\n', "\r\n").as_bytes());
 
-        let mut out = vec![];
-        VtRenderer::start_on_own_row(&mut out, COLUMNS)?;
-        VtRenderer::default().draw(&mut out, "$ ", "ab", 2, COLUMNS)?;
-        play(&mut terminal, &out);
+    let mut out = vec![];
+    VtRenderer::start_on_own_row(&mut out, COLUMNS)?;
+    VtRenderer::default().draw(&mut out, "$ ", "ab", 2, COLUMNS)?;
+    play(&mut terminal, &out);
 
-        let (rows, _) = shown(&terminal);
-        assert_eq!(rows, expected, "after {output:?}");
-    }
+    let (rows, _) = shown(&terminal);
+    assert_eq!(rows, expected, "after {output:?}");
     Ok(())
 }
 
@@ -67,15 +69,7 @@ fn redraws_in_place_across_wrapped_rows() -> io::Result<()> {
 
     // Each step is the text, the cursor's position in it, and the cursor's
     // expected row and column.
-    for (text, cursor, row, column) in [
-        ("", 0, 0, 2),
-        ("abc", 3, 1, 0),
-        ("abcdefg", 7, 1, 4),
-        ("abcdefgh", 8, 2, 0),
-        ("abcdefgh", 1, 0, 3),
-        ("abcd", 4, 1, 1),
-        ("a", 0, 0, 2),
-    ] {
+    let mut draws = |text: &str, cursor: usize, row: usize, column: usize| -> io::Result<()> {
         let mut out = vec![];
         renderer.draw(&mut out, prompt, text, cursor, COLUMNS)?;
         play(&mut terminal, &out);
@@ -87,7 +81,15 @@ fn redraws_in_place_across_wrapped_rows() -> io::Result<()> {
             "drawing {text:?}"
         );
         assert_eq!(position, (row, column), "drawing {text:?}");
-    }
+        Ok(())
+    };
+    draws("", 0, 0, 2)?;
+    draws("abc", 3, 1, 0)?;
+    draws("abcdefg", 7, 1, 4)?;
+    draws("abcdefgh", 8, 2, 0)?;
+    draws("abcdefgh", 1, 0, 3)?;
+    draws("abcd", 4, 1, 1)?;
+    draws("a", 0, 0, 2)?;
 
     // Finishing leaves the line and moves to a fresh row.
     let mut out = vec![];
@@ -123,61 +125,68 @@ fn cell_after(before: &str, next: char, columns: usize) -> (usize, usize) {
         .unwrap()
 }
 
+/// A prompt of narrow chars.
+const NARROW_PROMPT: &str = "$ ";
+
+/// A prompt that starts with a wide char.
+const WIDE_PROMPT: &str = "界> ";
+
+/// A prompt with escape sequences that take no room, marked as readline
+/// marks them.
+const STYLED_PROMPT: &str = "\x01\x1b[1m\x02$\x1b[0m ";
+
 /// Draws lines of wide, narrow, and combining chars on narrow terminals,
 /// with the cursor at each char in turn, and checks against a terminal
 /// emulator that the line shows in full and the cursor is on the char
 /// it's at: where the terminal draws that char, which for a wide char
 /// that doesn't fit on what's left of a row is the start of the next.
-#[test]
-fn places_the_cursor_on_wide_and_combining_chars_across_rows() -> io::Result<()> {
-    for prompt in ["$ ", "界> ", "\x01\x1b[1m\x02$\x1b[0m "] {
-        for text in [
-            "abc界d",
-            "界界界界",
-            "a界b界c",
-            "e\u{301}界x",
-            "日本語のテキスト",
-        ] {
-            for columns in 3..=9 {
-                let mut renderer = VtRenderer::default();
-                let mut terminal = terminal(columns);
-                let shown_prompt = visible_text(prompt);
-                let case = format!("{prompt:?} {text:?} in {columns} columns");
-                // The rows lose the spaces at their ends, including the
-                // prompt's when what follows it wraps;
-                // the texts have none of their own.
-                let expected = format!("{shown_prompt}{text}").replace(' ', "");
-                let without_spaces = |rows: &[String]| rows.concat().replace(' ', "");
+#[rstest]
+#[case::wide_after_narrow("abc界d")]
+#[case::only_wide("界界界界")]
+#[case::wide_between_narrow("a界b界c")]
+#[case::combining_accent("e\u{301}界x")]
+#[case::wide_and_long("日本語のテキスト")]
+fn places_the_cursor_on_wide_and_combining_chars_across_rows(
+    #[case] text: &str,
+    #[values(NARROW_PROMPT, WIDE_PROMPT, STYLED_PROMPT)] prompt: &str,
+    #[values(3, 4, 5, 6, 7, 8, 9)] columns: usize,
+) -> io::Result<()> {
+    let mut renderer = VtRenderer::default();
+    let mut terminal = terminal(columns);
+    let shown_prompt = visible_text(prompt);
+    let case = format!("{prompt:?} {text:?} in {columns} columns");
+    // The rows lose the spaces at their ends, including the
+    // prompt's when what follows it wraps;
+    // the texts have none of their own.
+    let expected = format!("{shown_prompt}{text}").replace(' ', "");
+    let without_spaces = |rows: &[String]| rows.concat().replace(' ', "");
 
-                let boundaries = text.char_indices().map(|(i, _)| i).chain([text.len()]);
-                for cursor in boundaries {
-                    let mut out = vec![];
-                    renderer.draw(&mut out, prompt, text, cursor, columns)?;
-                    play(&mut terminal, &out);
+    let boundaries = text.char_indices().map(|(i, _)| i).chain([text.len()]);
+    for cursor in boundaries {
+        let mut out = vec![];
+        renderer.draw(&mut out, prompt, text, cursor, columns)?;
+        play(&mut terminal, &out);
 
-                    let (rows, position) = shown(&terminal);
-                    assert_eq!(without_spaces(&rows), expected, "{case}");
-                    let (head, tail) = text.split_at(cursor);
-                    let before = format!("{shown_prompt}{head}");
-                    let next = tail.chars().next().unwrap_or('X');
-                    assert_eq!(
-                        position,
-                        cell_after(&before, next, columns),
-                        "{case}, cursor at {cursor}"
-                    );
-                }
-
-                // Finishing leaves the line in place, and the cursor at the
-                // start of the row after it.
-                let mut out = vec![];
-                renderer.finish(&mut out, prompt, text, columns)?;
-                play(&mut terminal, &out);
-                let (rows, position) = shown(&terminal);
-                assert_eq!(without_spaces(&rows), expected, "{case}");
-                assert_eq!(position, (rows.len(), 0), "{case}");
-            }
-        }
+        let (rows, position) = shown(&terminal);
+        assert_eq!(without_spaces(&rows), expected, "{case}");
+        let (head, tail) = text.split_at(cursor);
+        let before = format!("{shown_prompt}{head}");
+        let next = tail.chars().next().unwrap_or('X');
+        assert_eq!(
+            position,
+            cell_after(&before, next, columns),
+            "{case}, cursor at {cursor}"
+        );
     }
+
+    // Finishing leaves the line in place, and the cursor at the
+    // start of the row after it.
+    let mut out = vec![];
+    renderer.finish(&mut out, prompt, text, columns)?;
+    play(&mut terminal, &out);
+    let (rows, position) = shown(&terminal);
+    assert_eq!(without_spaces(&rows), expected, "{case}");
+    assert_eq!(position, (rows.len(), 0), "{case}");
     Ok(())
 }
 
@@ -191,21 +200,7 @@ fn redraws_with_backspaces() -> io::Result<()> {
     let mut terminal = terminal(80);
 
     // Each step is the prompt, the text, and the cursor's position in it.
-    for (prompt, text, cursor) in [
-        ("$ ", "", 0),
-        ("$ ", "cmd abcdef", 10),
-        ("$ ", "cmd b", 5),
-        ("$ ", "cmd b 界", 5),
-        ("$ ", "cmd xyz 界", 7),
-        ("$ ", "cmd xyz 界", 0),
-        ("$ ", "cmd e 界", 5),
-        ("$ ", "cmd e\u{301} 界", 7),
-        ("$ ", "cmd x 界", 5),
-        ("$ ", "cmd 界", 4),
-        ("$ ", "cmd 界x", 8),
-        ("(reverse-i-search)`x': ", "cmd 界x", 7),
-        ("$ ", "cmd", 3),
-    ] {
+    let mut draws = |prompt: &str, text: &str, cursor: usize| -> io::Result<()> {
         let mut out = vec![];
         renderer.draw(&mut out, prompt, text, cursor)?;
         play(&mut terminal, &out);
@@ -222,7 +217,21 @@ fn redraws_with_backspaces() -> io::Result<()> {
             (0, column),
             "drawing {text:?} with cursor at {cursor}"
         );
-    }
+        Ok(())
+    };
+    draws("$ ", "", 0)?;
+    draws("$ ", "cmd abcdef", 10)?;
+    draws("$ ", "cmd b", 5)?;
+    draws("$ ", "cmd b 界", 5)?;
+    draws("$ ", "cmd xyz 界", 7)?;
+    draws("$ ", "cmd xyz 界", 0)?;
+    draws("$ ", "cmd e 界", 5)?;
+    draws("$ ", "cmd e\u{301} 界", 7)?;
+    draws("$ ", "cmd x 界", 5)?;
+    draws("$ ", "cmd 界", 4)?;
+    draws("$ ", "cmd 界x", 8)?;
+    draws("(reverse-i-search)`x': ", "cmd 界x", 7)?;
+    draws("$ ", "cmd", 3)?;
 
     Ok(())
 }
@@ -276,31 +285,27 @@ fn draw_all(
     Ok(shown(&terminal))
 }
 
-#[test]
-fn draws_in_either_style() -> io::Result<()> {
-    for style in [Style::Vt, Style::Basic] {
-        let mut renderer = Renderer::new(style);
-        let (rows, position) = draw_all(&mut renderer, &[("ab", 2), ("abc", 1)], "abcd")?;
-        assert_eq!(rows, ["$ abcd"], "{style:?}");
-        assert_eq!(position, (1, 0), "{style:?}");
-    }
+#[rstest]
+fn draws_in_either_style(#[values(Style::Vt, Style::Basic)] style: Style) -> io::Result<()> {
+    let mut renderer = Renderer::new(style);
+    let (rows, position) = draw_all(&mut renderer, &[("ab", 2), ("abc", 1)], "abcd")?;
+    assert_eq!(rows, ["$ abcd"], "{style:?}");
+    assert_eq!(position, (1, 0), "{style:?}");
     Ok(())
 }
 
-#[test]
-fn starts_afresh_after_a_reset() -> io::Result<()> {
-    for style in [Style::Vt, Style::Basic] {
-        let mut renderer = Renderer::new(style);
-        let mut out = vec![];
-        renderer.draw(&mut out, "$ ", "ab", 2, 80)?;
-        out.extend_from_slice(b"\n");
-        renderer.reset();
-        renderer.finish(&mut out, "$ ", "cd", 80)?;
+#[rstest]
+fn starts_afresh_after_a_reset(#[values(Style::Vt, Style::Basic)] style: Style) -> io::Result<()> {
+    let mut renderer = Renderer::new(style);
+    let mut out = vec![];
+    renderer.draw(&mut out, "$ ", "ab", 2, 80)?;
+    out.extend_from_slice(b"\n");
+    renderer.reset();
+    renderer.finish(&mut out, "$ ", "cd", 80)?;
 
-        let mut terminal = terminal(80);
-        play(&mut terminal, &out);
-        assert_eq!(shown(&terminal).0, ["$ ab", "$ cd"], "{style:?}");
-    }
+    let mut terminal = terminal(80);
+    play(&mut terminal, &out);
+    assert_eq!(shown(&terminal).0, ["$ ab", "$ cd"], "{style:?}");
     Ok(())
 }
 
@@ -321,29 +326,32 @@ fn finishes_with_backspaces_by_drawing_what_changed() -> io::Result<()> {
 }
 
 #[test]
-fn shows_control_characters_in_caret_notation() -> io::Result<()> {
+fn shows_control_characters_in_caret_notation() {
     assert_eq!(shown_text("plain", 2), (Cow::Borrowed("plain"), 2));
     assert_eq!(
         // ast-grep-ignore: no-escaped-newline -- a mix of control characters
         shown_text("a\nb\t\x1b[m\x7f\u{85}é", 2),
         (Cow::Owned("a^Jb^I^[[m^?\u{FFFD}é".to_owned()), 3)
     );
+}
 
-    // Both styles draw them so, with the cursor after them where it should
-    // be.
-    for style in [Style::Vt, Style::Basic] {
-        let mut renderer = Renderer::new(style);
-        let mut out = vec![];
-        // ast-grep-ignore: no-escaped-newline -- a newline shown as ^J
-        renderer.draw(&mut out, "$ ", "ab\ncd", 4, 80)?;
-        let mut terminal = terminal(80);
-        play(&mut terminal, &out);
-        assert_eq!(
-            shown(&terminal),
-            (vec!["$ ab^Jcd".to_owned()], (0, 7)),
-            "{style:?}"
-        );
-    }
+/// Both styles draw control characters in caret notation, with the cursor
+/// after them where it should be.
+#[rstest]
+fn draws_control_characters_in_caret_notation(
+    #[values(Style::Vt, Style::Basic)] style: Style,
+) -> io::Result<()> {
+    let mut renderer = Renderer::new(style);
+    let mut out = vec![];
+    // ast-grep-ignore: no-escaped-newline -- a newline shown as ^J
+    renderer.draw(&mut out, "$ ", "ab\ncd", 4, 80)?;
+    let mut terminal = terminal(80);
+    play(&mut terminal, &out);
+    assert_eq!(
+        shown(&terminal),
+        (vec!["$ ab^Jcd".to_owned()], (0, 7)),
+        "{style:?}"
+    );
     Ok(())
 }
 

@@ -1,3 +1,4 @@
+use rstest::rstest;
 use shrub_core::extensions::DefaultShellExtensions;
 
 use super::*;
@@ -57,23 +58,21 @@ fn hooks_enabled() -> InteractiveOptions {
 /// is fatal. Unit-tested because only an embedder assigning before us
 /// can reach this state. The failure variant is pinned too: a bare
 /// `is_err()` would also pass on a panic or an unrelated failure.
+#[rstest]
+#[case::bash_preexec_imported("bash_preexec_imported")]
+#[case::bp_imported("__bp_imported")]
+#[case::precmd_functions(PRECMD_FUNCTIONS)]
+#[case::preexec_functions(PREEXEC_FUNCTIONS)]
 #[tokio::test]
-async fn init_fails_if_any_state_is_readonly() -> Result<(), ShellError> {
-    for name in [
-        "bash_preexec_imported",
-        "__bp_imported",
-        PRECMD_FUNCTIONS,
-        PREEXEC_FUNCTIONS,
-    ] {
-        let mut shell = interactive_shell_with_readonly(name).await?;
-        let result = init(&mut shell, &hooks_enabled());
-        assert!(
-            matches!(&result, Err(ShellError::Shell(e))
-                    if matches!(e.failure(), shrub_core::Failure::ReadonlyVariable)),
-            "readonly '{name}' should have failed initialization as a readonly \
-                 violation; got: {result:?}"
-        );
-    }
+async fn init_fails_if_any_state_is_readonly(#[case] name: &str) -> Result<(), ShellError> {
+    let mut shell = interactive_shell_with_readonly(name).await?;
+    let result = init(&mut shell, &hooks_enabled());
+    assert!(
+        matches!(&result, Err(ShellError::Shell(e))
+                if matches!(e.failure(), shrub_core::Failure::ReadonlyVariable)),
+        "readonly '{name}' should have failed initialization as a readonly \
+             violation; got: {result:?}"
+    );
 
     Ok(())
 }

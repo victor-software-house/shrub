@@ -3,6 +3,7 @@ use std::io::ErrorKind;
 use std::time::Duration;
 
 use indoc::indoc;
+use rstest::rstest;
 use shrub_core::completion::{Spec, SpecName};
 use shrub_core::history::Event;
 
@@ -421,17 +422,17 @@ async fn keeps_what_was_killed_from_line_to_line() {
     assert_eq!(outcome, input("word\n"));
 }
 
-#[test]
-fn assumes_a_width_when_the_terminal_reports_none() {
+#[rstest]
+#[case::reported_width(Some(120), 120)]
+#[case::zero_width(Some(0), DEFAULT_COLUMNS)]
+#[case::no_width(None, DEFAULT_COLUMNS)]
+fn assumes_a_width_when_the_terminal_reports_none(
+    #[case] reported: Option<usize>,
+    #[case] assumed: usize,
+) {
     let mut terminal = FakeTerminal::new([]);
-    for (reported, assumed) in [
-        (Some(120), 120),
-        (Some(0), DEFAULT_COLUMNS),
-        (None, DEFAULT_COLUMNS),
-    ] {
-        terminal.columns = reported;
-        assert_eq!(columns(&terminal), assumed);
-    }
+    terminal.columns = reported;
+    assert_eq!(columns(&terminal), assumed);
 }
 
 #[tokio::test]

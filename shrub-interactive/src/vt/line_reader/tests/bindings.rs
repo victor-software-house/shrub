@@ -54,33 +54,41 @@ async fn runs_commands_bound_to_keys_with_the_line_set_aside() {
     assert_eq!(shown(&drawn), (vec![], (0, 0)));
 }
 
+// The line's erased while the command runs, then drawn again where it
+// was, below what the command wrote, if anything, and the rest
+// of the prompt.
+#[rstest]
+#[case::nothing_written("", &["info", "$ ab"])]
+#[case::output_written("out\n", &["info", "out", "$ ab"])]
 #[tokio::test]
-async fn redraws_the_line_in_place_after_a_bound_command() {
+async fn redraws_the_line_in_place_after_a_bound_command(
+    #[case] written: &str,
+    #[case] rows: &[&str],
+) {
     let shell = shell().await;
     let prompt = indoc! {"
         info
         $ "};
 
-    // The line's erased while the command runs, then drawn again where it
-    // was, below what the command wrote, if anything, and the rest
-    // of the prompt.
-    for (written, rows) in [
-        ("", vec!["info", "$ ab"]),
-        ("out\n", vec!["info", "out", "$ ab"]),
-    ] {
-        let mut reader = reader();
-        bind_command(&reader, vec![ctrl('x')], "cmd").await;
-        let (outcome, mut drawn) =
-            read_with(&mut reader, &shell, prompt, vec![bytes(b"ab\x18")]).await;
-        assert_eq!(outcome, Outcome::Bound("cmd".to_owned()));
+    let mut reader = reader();
+    bind_command(&reader, vec![ctrl('x')], "cmd").await;
+    let (outcome, mut drawn) = read_with(&mut reader, &shell, prompt, vec![bytes(b"ab\x18")]).await;
+    assert_eq!(outcome, Outcome::Bound("cmd".to_owned()));
 
-        drawn.push_str(written);
-        reader.next_line = reader.bound_line.take();
-        let (outcome, redrawn) = read_with(&mut reader, &shell, prompt, vec![bytes(b"\r")]).await;
-        drawn.push_str(&redrawn);
-        assert_eq!(outcome, input("ab\n"));
-        assert_eq!(shown(&drawn).0, rows);
-    }
+    drawn.push_str(written);
+    reader.next_line = reader.bound_line.take();
+    let (outcome, redrawn) = read_with(&mut reader, &shell, prompt, vec![bytes(b"\r")]).await;
+    drawn.push_str(&redrawn);
+    assert_eq!(outcome, input("ab\n"));
+    assert_eq!(shown(&drawn).0, rows);
+}
+
+#[tokio::test]
+async fn redraws_the_line_below_after_a_bound_command_without_cursor_addressing() {
+    let shell = shell().await;
+    let prompt = indoc! {"
+        info
+        $ "};
 
     // Without cursor addressing, the line's left as it was, and drawn
     // afresh below.

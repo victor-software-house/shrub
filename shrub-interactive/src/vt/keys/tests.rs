@@ -1,3 +1,5 @@
+use rstest::rstest;
+
 use super::*;
 
 #[expect(
@@ -173,21 +175,21 @@ fn ends_a_control_sequence_at_a_byte_that_cant_be_in_one() {
     assert_eq!(keys(b"\x1bO\x01"), [Some(alt('O')), Some(ctrl('a'))]);
 }
 
-#[test]
-fn waits_for_the_rest_of_an_escape_sequence_only_while_more_may_come() {
-    for (bytes, alone) in [
-        (&b"\x1b"[..], plain(Key::Escape)),
-        (b"\x1b[", Some(alt('['))),
-        (b"\x1b[1;", Some(alt('['))),
-        (b"\x1bO", Some(alt('O'))),
-    ] {
-        assert_eq!(decode(bytes, Continuation::MayFollow), None, "{bytes:?}");
-        assert_eq!(
-            decode(bytes, Continuation::NoneExpected).map(|(key, _)| key),
-            Some(alone),
-            "{bytes:?}"
-        );
-    }
+#[rstest]
+#[case::escape(b"\x1b", plain(Key::Escape))]
+#[case::control_sequence_introducer(b"\x1b[", Some(alt('[')))]
+#[case::control_sequence_parameters(b"\x1b[1;", Some(alt('[')))]
+#[case::single_shift_three(b"\x1bO", Some(alt('O')))]
+fn waits_for_the_rest_of_an_escape_sequence_only_while_more_may_come(
+    #[case] bytes: &[u8],
+    #[case] alone: Option<KeyStroke>,
+) {
+    assert_eq!(decode(bytes, Continuation::MayFollow), None, "{bytes:?}");
+    assert_eq!(
+        decode(bytes, Continuation::NoneExpected).map(|(key, _)| key),
+        Some(alone),
+        "{bytes:?}"
+    );
 }
 
 #[test]
@@ -239,43 +241,52 @@ fn doesnt_hold_back_a_key_after_a_stray_lead_byte() {
     );
 }
 
-#[test]
-fn encodes_keys_as_the_terminal_sends_them() {
-    for (stroke, bytes) in [
-        (ch('é'), "é".as_bytes()),
-        (Some(ctrl('a')), b"\x01"),
-        (Some(ctrl('?')), b"\x7f"),
-        (Some(alt('b')), b"\x1bb"),
-        (with_alt_control(Key::Character('a')), b"\x1b\x01"),
-        (plain(Key::Enter), b"\r"),
-        (plain(Key::Tab), b"\t"),
-        (plain(Key::Backspace), b"\x7f"),
-        (plain(Key::Escape), b"\x1b"),
-        (plain(Key::Up), b"\x1b[A"),
-        (with_control(Key::Left), b"\x1b[1;5D"),
-        (with_alt(Key::Right), b"\x1b[1;3C"),
-        (plain(Key::Home), b"\x1b[H"),
-        (plain(Key::End), b"\x1b[F"),
-        (plain(Key::Delete), b"\x1b[3~"),
-        (with_control(Key::Delete), b"\x1b[3;5~"),
-        (plain(Key::Insert), b"\x1b[2~"),
-        (plain(Key::PageUp), b"\x1b[5~"),
-        (plain(Key::PageDown), b"\x1b[6~"),
-        (plain(Key::BackTab), b"\x1b[Z"),
-        (plain(Key::F(1)), b"\x1bOP"),
-        (with_control(Key::F(4)), b"\x1b[1;5S"),
-        (plain(Key::F(5)), b"\x1b[15~"),
-        (plain(Key::F(12)), b"\x1b[24~"),
-        (plain(Key::F(13)), b""),
-    ] {
-        let stroke = stroke.unwrap();
-        assert_eq!(encode(&stroke), bytes, "{stroke:?}");
-    }
+#[rstest]
+#[case::multibyte_character(ch('é'), "é".as_bytes())]
+#[case::ctrl_a(Some(ctrl('a')), b"\x01")]
+#[case::ctrl_question_mark(Some(ctrl('?')), b"\x7f")]
+#[case::alt_b(Some(alt('b')), b"\x1bb")]
+#[case::alt_ctrl_a(with_alt_control(Key::Character('a')), b"\x1b\x01")]
+#[case::enter(plain(Key::Enter), b"\r")]
+#[case::tab(plain(Key::Tab), b"\t")]
+#[case::backspace(plain(Key::Backspace), b"\x7f")]
+#[case::escape(plain(Key::Escape), b"\x1b")]
+#[case::up(plain(Key::Up), b"\x1b[A")]
+#[case::ctrl_left(with_control(Key::Left), b"\x1b[1;5D")]
+#[case::alt_right(with_alt(Key::Right), b"\x1b[1;3C")]
+#[case::home(plain(Key::Home), b"\x1b[H")]
+#[case::end(plain(Key::End), b"\x1b[F")]
+#[case::delete(plain(Key::Delete), b"\x1b[3~")]
+#[case::ctrl_delete(with_control(Key::Delete), b"\x1b[3;5~")]
+#[case::insert(plain(Key::Insert), b"\x1b[2~")]
+#[case::page_up(plain(Key::PageUp), b"\x1b[5~")]
+#[case::page_down(plain(Key::PageDown), b"\x1b[6~")]
+#[case::back_tab(plain(Key::BackTab), b"\x1b[Z")]
+#[case::f1(plain(Key::F(1)), b"\x1bOP")]
+#[case::ctrl_f4(with_control(Key::F(4)), b"\x1b[1;5S")]
+#[case::f5(plain(Key::F(5)), b"\x1b[15~")]
+#[case::f12(plain(Key::F(12)), b"\x1b[24~")]
+#[case::f13_has_no_sequence(plain(Key::F(13)), b"")]
+fn encodes_keys_as_the_terminal_sends_them(
+    #[case] stroke: Option<KeyStroke>,
+    #[case] bytes: &[u8],
+) {
+    let stroke = stroke.unwrap();
+    assert_eq!(encode(&stroke), bytes, "{stroke:?}");
 }
 
-#[test]
-fn decodes_what_it_encodes() {
-    let named = [
+/// The modifiers held down with a key.
+#[derive(Clone, Copy)]
+enum Held {
+    Nothing,
+    Alt,
+    Control,
+    AltControl,
+}
+
+#[rstest]
+fn decodes_what_it_encodes_for_named_keys(
+    #[values(
         Key::Up,
         Key::Down,
         Key::Left,
@@ -290,37 +301,41 @@ fn decodes_what_it_encodes() {
         Key::F(4),
         Key::F(5),
         Key::F(10),
-        Key::F(12),
-    ];
-    let mut strokes = vec![];
-    for key in named {
-        for (alt, control) in [(false, false), (true, false), (false, true), (true, true)] {
-            strokes.push(KeyStroke {
-                alt,
-                control,
-                shift: false,
-                key: key.clone(),
-            });
-        }
-    }
-    strokes.extend([
-        ctrl('x'),
-        alt('x'),
-        KeyStroke {
-            alt: true,
-            ..ctrl('x')
-        },
-        KeyStroke {
-            alt: true,
-            ..Key::Enter.into()
-        },
-        KeyStroke {
-            alt: true,
-            ..Key::Backspace.into()
-        },
-    ]);
+        Key::F(12)
+    )]
+    key: Key,
+    #[values(Held::Nothing, Held::Alt, Held::Control, Held::AltControl)] held: Held,
+) {
+    let (alt, control) = match held {
+        Held::Nothing => (false, false),
+        Held::Alt => (true, false),
+        Held::Control => (false, true),
+        Held::AltControl => (true, true),
+    };
+    let stroke = KeyStroke {
+        alt,
+        control,
+        shift: false,
+        key,
+    };
+    assert_eq!(keys(&encode(&stroke)), [Some(stroke.clone())], "{stroke:?}");
+}
 
-    for stroke in strokes {
-        assert_eq!(keys(&encode(&stroke)), [Some(stroke.clone())], "{stroke:?}");
-    }
+#[rstest]
+#[case::ctrl_x(&ctrl('x'))]
+#[case::alt_x(&alt('x'))]
+#[case::alt_ctrl_x(&KeyStroke {
+    alt: true,
+    ..ctrl('x')
+})]
+#[case::alt_enter(&KeyStroke {
+    alt: true,
+    ..Key::Enter.into()
+})]
+#[case::alt_backspace(&KeyStroke {
+    alt: true,
+    ..Key::Backspace.into()
+})]
+fn decodes_what_it_encodes_for_other_keys(#[case] stroke: &KeyStroke) {
+    assert_eq!(keys(&encode(stroke)), [Some(stroke.clone())], "{stroke:?}");
 }

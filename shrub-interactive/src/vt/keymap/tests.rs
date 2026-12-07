@@ -1,4 +1,5 @@
 use interfaces::KeyBindings as _;
+use rstest::rstest;
 
 use super::*;
 
@@ -82,59 +83,56 @@ fn finds_bindings_of_keys_as_strokes_or_bytes() -> Result<(), io::Error> {
     Ok(())
 }
 
-#[test]
-fn binds_keys_that_send_the_same_bytes_as_others() -> Result<(), io::Error> {
+/// Returns the default bindings with \C-i, \C-m, \C-?, and \C-h each
+/// bound to a command named after the key a terminal sends for it.
+fn bindings_of_keys_that_send_the_same_bytes_as_others() -> Result<VtKeyBindings, io::Error> {
+    let mut bindings = VtKeyBindings::default();
+    bindings.bind(KeySequence::Strokes(vec![ctrl('i')]), command("tab"))?;
+    bindings.bind(KeySequence::Strokes(vec![ctrl('m')]), command("enter"))?;
+    bindings.bind(KeySequence::Strokes(vec![ctrl('?')]), command("rubout"))?;
+    bindings.bind(KeySequence::Strokes(vec![ctrl('h')]), command("ctrl-h"))?;
+    Ok(bindings)
+}
+
+#[rstest]
+#[case::tab(b"\t", "tab")]
+#[case::enter(b"\r", "enter")]
+#[case::rubout(b"\x7f", "rubout")]
+#[case::ctrl_h(b"\x08", "ctrl-h")]
+fn binds_keys_that_send_the_same_bytes_as_others(
+    #[case] bytes: &[u8],
+    #[case] name: &str,
+) -> Result<(), io::Error> {
     // `bind` records \C-i, \C-m, and \C-? as Ctrl strokes, but terminals
     // send them as Tab, Enter, and Backspace; and \C-h is 0x08.
-    let mut bindings = VtKeyBindings::default();
-    for (c, name) in [
-        ('i', "tab"),
-        ('m', "enter"),
-        ('?', "rubout"),
-        ('h', "ctrl-h"),
-    ] {
-        bindings.bind(KeySequence::Strokes(vec![ctrl(c)]), command(name))?;
-    }
-    for (bytes, name) in [
-        (&b"\t"[..], "tab"),
-        (b"\r", "enter"),
-        (b"\x7f", "rubout"),
-        (b"\x08", "ctrl-h"),
-    ] {
-        assert_eq!(
-            bindings.lookup(&typed(bytes)),
-            bound_command(name),
-            "{name}"
-        );
-    }
+    let bindings = bindings_of_keys_that_send_the_same_bytes_as_others()?;
+    assert_eq!(
+        bindings.lookup(&typed(bytes)),
+        bound_command(name),
+        "{name}"
+    );
     Ok(())
 }
 
-#[test]
-fn binds_keys_beyond_the_editing_keys() -> Result<(), io::Error> {
+#[rstest]
+#[case::ctrl_close_bracket(&ctrl(']'), b"\x1d")]
+#[case::ctrl_underscore(&ctrl('_'), b"\x1f")]
+#[case::ctrl_at(&ctrl('@'), b"\x00")]
+#[case::back_tab(&KeyStroke::from(Key::BackTab), b"\x1b[Z")]
+#[case::page_up(&KeyStroke::from(Key::PageUp), b"\x1b[5~")]
+#[case::insert(&KeyStroke::from(Key::Insert), b"\x1b[2~")]
+#[case::f5(&KeyStroke::from(Key::F(5)), b"\x1b[15~")]
+fn binds_keys_beyond_the_editing_keys(
+    #[case] stroke: &KeyStroke,
+    #[case] bytes: &[u8],
+) -> Result<(), io::Error> {
     let mut bindings = VtKeyBindings::default();
-    let keys = [
-        (ctrl(']'), &b"\x1d"[..]),
-        (ctrl('_'), b"\x1f"),
-        (ctrl('@'), b"\x00"),
-        (Key::BackTab.into(), b"\x1b[Z"),
-        (Key::PageUp.into(), b"\x1b[5~"),
-        (Key::Insert.into(), b"\x1b[2~"),
-        (Key::F(5).into(), b"\x1b[15~"),
-    ];
-    for (index, (stroke, _)) in keys.iter().enumerate() {
-        bindings.bind(
-            KeySequence::Strokes(vec![stroke.clone()]),
-            command(&index.to_string()),
-        )?;
-    }
-    for (index, (stroke, bytes)) in keys.iter().enumerate() {
-        assert_eq!(
-            bindings.lookup(&typed(bytes)),
-            bound_command(&index.to_string()),
-            "{stroke:?}"
-        );
-    }
+    bindings.bind(KeySequence::Strokes(vec![stroke.clone()]), command("cmd"))?;
+    assert_eq!(
+        bindings.lookup(&typed(bytes)),
+        bound_command("cmd"),
+        "{stroke:?}"
+    );
     Ok(())
 }
 
