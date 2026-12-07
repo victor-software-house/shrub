@@ -7,12 +7,12 @@ ParseResult(
   result: Program(
     complete_commands: [
       CompoundList([
-        CompoundListItem(AndOrList(
+        CompoundTerm(AndOrList(
           first: Pipeline(
             seq: [
               Compound(IfClause(IfClauseCommand(
                 condition: CompoundList([
-                  CompoundListItem(AndOrList(
+                  CompoundTerm(AndOrList(
                     first: Pipeline(
                       seq: [
                         Simple(SimpleCommand(
@@ -26,11 +26,11 @@ ParseResult(
                   ), Sequence),
                 ]),
                 then: CompoundList([
-                  CompoundListItem(AndOrList(
+                  CompoundTerm(AndOrList(
                     first: Pipeline(
                       seq: [
                         Compound(WhileClause(WhileOrUntilClauseCommand(CompoundList([
-                          CompoundListItem(AndOrList(
+                          CompoundTerm(AndOrList(
                             first: Pipeline(
                               seq: [
                                 Simple(SimpleCommand(
@@ -50,7 +50,7 @@ ParseResult(
                           ), Sequence),
                         ]), DoGroupCommand(
                           list: CompoundList([
-                            CompoundListItem(AndOrList(
+                            CompoundTerm(AndOrList(
                               first: Pipeline(
                                 seq: [
                                   Simple(SimpleCommand(

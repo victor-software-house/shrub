@@ -7,7 +7,7 @@ ParseResult(
   result: Program(
     complete_commands: [
       CompoundList([
-        CompoundListItem(AndOrList(
+        CompoundTerm(AndOrList(
           first: Pipeline(
             seq: [
               Compound(CaseClause(CaseClauseCommand(
@@ -28,7 +28,7 @@ ParseResult(
                       ),
                     ],
                     cmd: Some(CompoundList([
-                      CompoundListItem(AndOrList(
+                      CompoundTerm(AndOrList(
                         first: Pipeline(
                           seq: [
                             Simple(SimpleCommand(
@@ -58,7 +58,7 @@ ParseResult(
                       ),
                     ],
                     cmd: Some(CompoundList([
-                      CompoundListItem(AndOrList(
+                      CompoundTerm(AndOrList(
                         first: Pipeline(
                           seq: [
                             Simple(SimpleCommand(
@@ -88,7 +88,7 @@ ParseResult(
                       ),
                     ],
                     cmd: Some(CompoundList([
-                      CompoundListItem(AndOrList(
+                      CompoundTerm(AndOrList(
                         first: Pipeline(
                           seq: [
                             Simple(SimpleCommand(

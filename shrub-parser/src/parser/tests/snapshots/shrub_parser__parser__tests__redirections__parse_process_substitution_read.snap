@@ -7,7 +7,7 @@ ParseResult(
   result: Program(
     complete_commands: [
       CompoundList([
-        CompoundListItem(AndOrList(
+        CompoundTerm(AndOrList(
           first: Pipeline(
             seq: [
               Simple(SimpleCommand(
@@ -18,7 +18,7 @@ ParseResult(
                 suffix: Some(CommandSuffix([
                   ProcessSubstitution(Read, SubshellCommand(
                     list: CompoundList([
-                      CompoundListItem(AndOrList(
+                      CompoundTerm(AndOrList(
                         first: Pipeline(
                           seq: [
                             Simple(SimpleCommand(
@@ -41,7 +41,7 @@ ParseResult(
                   )),
                   ProcessSubstitution(Read, SubshellCommand(
                     list: CompoundList([
-                      CompoundListItem(AndOrList(
+                      CompoundTerm(AndOrList(
                         first: Pipeline(
                           seq: [
                             Simple(SimpleCommand(
