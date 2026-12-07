@@ -1,0 +1,6 @@
+<testsuites><testsuite name="outer">
+                 <testcase classname="c" name="top"/>
+                 <testsuite name="inner">
+                   <testcase classname="c" name="nested"><failure/></testcase>
+                 </testsuite>
+               </testsuite></testsuites>

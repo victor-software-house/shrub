@@ -1,0 +1,4 @@
+<testsuite name="s">
+              <testcase classname="c" name="known gap"><failure/></testcase>
+              <testcase classname="c" name="works"/>
+            </testsuite>

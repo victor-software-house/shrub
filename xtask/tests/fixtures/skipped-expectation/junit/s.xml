@@ -1,0 +1,6 @@
+<testsuite name="s">
+                 <testcase classname="c" name="not run"><skipped/></testcase>
+                 <testcase classname="c" name="self declared">
+                   <skipped type="pytest.xfail"/>
+                 </testcase>
+               </testsuite>
