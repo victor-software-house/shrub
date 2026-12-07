@@ -6,6 +6,10 @@ use shrub_core::{ExecutionResult, builtins, error};
 
 /// Enable, disable, or display built-in commands.
 #[derive(Parser)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's enable"
+)]
 pub(crate) struct EnableCommand {
     /// Print a list of built-in commands.
     #[arg(short = 'a')]

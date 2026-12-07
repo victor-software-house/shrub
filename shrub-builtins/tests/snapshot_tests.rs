@@ -7,7 +7,7 @@
 
 #![cfg(unix)]
 #![cfg(test)]
-#![allow(clippy::panic_in_result_fn, clippy::expect_used)]
+#![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -447,6 +447,10 @@ async fn a_snapshot_is_taken_and_restored_only_between_commands() -> Result<()> 
 
 /// A variable as the property test draws it.
 #[derive(Clone, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per attribute flag of bash's declare"
+)]
 struct Drawn {
     value: SavedValue,
     exported: bool,

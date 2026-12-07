@@ -38,7 +38,10 @@ impl builtins::Command for ExecCommand {
             // execute -- but we need to ensure that any
             // redirections setup for this builtin get applied to the calling
             // shell instance.
-            #[expect(clippy::needless_collect)]
+            #[expect(
+                clippy::needless_collect,
+                reason = "the descriptors are read before context.shell is borrowed mutably"
+            )]
             let fds: Vec<_> = context.iter_fds().collect();
 
             context.shell.replace_open_files(fds.into_iter())?;
@@ -108,7 +111,9 @@ impl builtins::Command for ExecCommand {
 
         let exec_error = match shrub_process::exec(spawn) {
             shrub_process::Error::Spawn(error) => error,
-            other => return Err(commands::process_error(self.args[0].clone(), other)),
+            other @ (shrub_process::Error::Unsupported(_) | shrub_process::Error::FdMapping) => {
+                return Err(commands::process_error(self.args[0].clone(), other));
+            }
         };
 
         if exec_error.kind() != io::ErrorKind::NotFound {

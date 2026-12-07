@@ -9,7 +9,10 @@ use shrub_core::{
 /// Query or manipulate the shell's command history.
 // TODO(history): Evaluate which of the options conflict with each other.
 #[derive(Parser)]
-#[expect(clippy::option_option)]
+#[expect(
+    clippy::option_option,
+    reason = "None is a flag not given and Some(None) a flag given without a file"
+)]
 pub(crate) struct HistoryCommand {
     /// Clears all history.
     #[arg(short = 'c')]
@@ -72,18 +75,14 @@ impl builtins::Command for HistoryCommand {
         let stdout = context.stdout();
         let stderr = context.stderr();
 
-        if let Some(history) = context.shell.history_mut() {
-            self.execute_with_history(history, &config, stdout, stderr)
-        } else {
-            Err(shrub_core::ErrorKind::HistoryNotEnabled.into())
-        }
+        context.shell.history_mut().map_or_else(
+            || Err(shrub_core::ErrorKind::HistoryNotEnabled.into()),
+            |history| self.execute_with_history(history, &config, stdout, stderr),
+        )
     }
 }
 
 impl HistoryCommand {
-    #[expect(clippy::cast_possible_wrap)]
-    #[expect(clippy::cast_possible_truncation)]
-    #[expect(clippy::cast_sign_loss)]
     fn execute_with_history(
         &self,
         history: &mut history::History,
@@ -103,20 +102,21 @@ impl HistoryCommand {
 
             if offset > 0 {
                 // Convert to 0-based index.
-                let index = (offset - 1) as usize;
-                if !history.remove_nth_item(index) {
+                if !usize::try_from(offset - 1).is_ok_and(|index| history.remove_nth_item(index)) {
                     writeln!(stderr, "index past end of history")?;
                     return Ok(ExecutionExitCode::InvalidUsage.into());
                 }
             } else {
-                let count = history.count() as i64;
-                let index = count + offset;
-                if index < 0 {
+                // A negative offset counts back from the end.
+                let Some(index) = usize::try_from(offset.unsigned_abs())
+                    .ok()
+                    .and_then(|back| history.count().checked_sub(back))
+                else {
                     writeln!(stderr, "index before beginning of history")?;
                     return Ok(ExecutionExitCode::InvalidUsage.into());
-                }
+                };
 
-                let _ = history.remove_nth_item(index as usize);
+                let _ = history.remove_nth_item(index);
             }
 
             return Ok(ExecutionResult::success());

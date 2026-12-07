@@ -88,11 +88,7 @@ impl builtins::Command for MapFileCommand {
 
         if let Some(origin) = self.origin {
             // -O: preserve existing array, assign at offset.
-            for (elem_idx, (_key, value)) in results.0.into_iter().enumerate() {
-                // If the user is getting to wraparounds in *bash*, they got
-                // bigger problems.
-                #[expect(clippy::cast_possible_wrap)]
-                let elem_idx = elem_idx as i64;
+            for (elem_idx, (_key, value)) in (0_i64..).zip(results.0) {
                 context.shell.env_mut().update_or_add_array_element(
                     &self.array_var_name,
                     (elem_idx + origin).to_string(),

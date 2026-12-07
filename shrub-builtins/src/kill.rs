@@ -168,15 +168,19 @@ fn print_signals(
             Num(i32),
         }
 
-        let signal = if let Ok(n) = s.parse::<i32>() {
-            // bash compatibility. `SIGHUP` -> `HUP`
-            TrapSignal::try_from(n)
-                .map(|s| PrintSignal::Name(s.as_str().strip_prefix("SIG").unwrap_or(s.as_str())))
-        } else {
-            TrapSignal::try_from(s.as_str()).map(|sig| {
-                i32::try_from(sig).map_or(PrintSignal::Name(sig.as_str()), PrintSignal::Num)
-            })
-        };
+        let signal = s.parse::<i32>().map_or_else(
+            |_| {
+                TrapSignal::try_from(s.as_str()).map(|sig| {
+                    i32::try_from(sig).map_or(PrintSignal::Name(sig.as_str()), PrintSignal::Num)
+                })
+            },
+            |n| {
+                // bash compatibility. `SIGHUP` -> `HUP`
+                TrapSignal::try_from(n).map(|s| {
+                    PrintSignal::Name(s.as_str().strip_prefix("SIG").unwrap_or(s.as_str()))
+                })
+            },
+        );
 
         match signal {
             Ok(PrintSignal::Num(n)) => {

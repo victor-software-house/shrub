@@ -22,7 +22,7 @@ impl Unit {
         match self {
             Self::Block | Self::HalfKBytes => 512,
             Self::KBytes => 1024,
-            _ => 1,
+            Self::Bytes | Self::Micros | Self::Number | Self::Seconds => 1,
         }
     }
 }
@@ -37,6 +37,10 @@ impl Virtual {
     fn get(self) -> io::Result<(u64, u64)> {
         match self {
             Self::Pipe => {
+                #[expect(
+                    clippy::as_conversions,
+                    reason = "reads a fieldless enum's discriminant, which has no named conversion"
+                )]
                 let lim = PathconfVar::PIPE_BUF as u64 * 512;
                 Ok((lim, lim))
             }

@@ -6,6 +6,10 @@ use shrub_core::{ExecutionResult, builtins, error, history};
 
 /// Process command history list.
 #[derive(Parser)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's fc"
+)]
 pub(crate) struct FcCommand {
     /// List commands instead of editing them.
     #[arg(short = 'l')]
@@ -226,8 +230,6 @@ impl FcCommand {
 
         let effective_count = effective_history_count(history);
 
-        #[expect(clippy::cast_sign_loss)]
-        #[expect(clippy::cast_possible_truncation)]
         let result = match num.cmp(&0) {
             Ordering::Equal => {
                 // 0 means -1 for listing (relative to effective count)
@@ -235,17 +237,15 @@ impl FcCommand {
             }
             Ordering::Greater => {
                 // Positive: 1-based index
-                let idx = (num - 1) as usize;
-                if idx < effective_count {
-                    idx
-                } else {
-                    // Out of range - use 0 (first item)
-                    0
-                }
+                // Out of range - use 0 (first item)
+                usize::try_from(num - 1)
+                    .ok()
+                    .filter(|idx| *idx < effective_count)
+                    .unwrap_or(0)
             }
             Ordering::Less => {
                 // Negative: offset from end (relative to effective count)
-                let offset = (-num) as usize;
+                let offset = usize::try_from(num.unsigned_abs()).unwrap_or(usize::MAX);
                 effective_count.saturating_sub(offset)
             }
         };

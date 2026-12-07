@@ -53,7 +53,6 @@ impl builtins::Command for UnsetCommand {
 
         let unspecified = self.name_interpretation.unspecified();
 
-        #[expect(clippy::needless_continue)]
         for name in &self.names {
             if unspecified || self.name_interpretation.shell_variables {
                 // Try to parse the name as a parameter. If we can't, don't
@@ -62,18 +61,18 @@ impl builtins::Command for UnsetCommand {
                 if let Ok(parameter) = word::parse_parameter(name, &context.shell.parser_options())
                 {
                     let result = match parameter {
-                        Parameter::Positional(_) => continue,
-                        Parameter::Special(_) => continue,
+                        Parameter::Positional(_)
+                        | Parameter::Special(_)
+                        | Parameter::NamedWithAllIndices {
+                            name: _,
+                            concatenate: _,
+                        } => continue,
                         Parameter::Named(name) => {
                             context.shell.env_mut().unset(name.as_str())?.is_some()
                         }
                         Parameter::NamedWithIndex { name, index } => {
                             unset_array_index(context.shell, name.as_str(), index.as_str())?
                         }
-                        Parameter::NamedWithAllIndices {
-                            name: _,
-                            concatenate: _,
-                        } => continue,
                     };
 
                     if result {
@@ -83,10 +82,8 @@ impl builtins::Command for UnsetCommand {
             }
 
             // TODO(unset): Deal with readonly functions
-            if (unspecified || self.name_interpretation.shell_functions)
-                && context.shell.undefine_func(name)
-            {
-                continue;
+            if unspecified || self.name_interpretation.shell_functions {
+                context.shell.undefine_func(name);
             }
         }
 

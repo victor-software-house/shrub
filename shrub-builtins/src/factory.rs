@@ -12,7 +12,7 @@ use shrub_core::builtins;
 use super::*;
 
 /// Identifies well-known sets of builtins.
-#[derive(Clone, Copy, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BuiltinSet {
     /// Identifies builtins appropriate for POSIX `sh` compatibility.
     ShMode,
@@ -26,7 +26,7 @@ pub enum BuiltinSet {
 /// # Arguments
 ///
 /// * `set` - The set of built-ins to return.
-#[expect(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one registration per builtin")]
 #[must_use]
 pub fn default_builtins<SE: shrub_core::ShellExtensions>(
     set: BuiltinSet,

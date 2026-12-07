@@ -5,6 +5,10 @@ use clap::Parser;
 use shrub_core::{ExecutionResult, builtins};
 
 #[derive(Parser)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's hash"
+)]
 pub(crate) struct HashCommand {
     /// Remove entries associated with the given names.
     #[arg(short = 'd')]

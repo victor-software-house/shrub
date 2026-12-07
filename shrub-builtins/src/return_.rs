@@ -17,7 +17,11 @@ impl builtins::Command for ReturnCommand {
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
     ) -> Result<ExecutionResult, Self::Error> {
-        #[expect(clippy::cast_sign_loss)]
+        #[expect(
+            clippy::as_conversions,
+            clippy::cast_sign_loss,
+            reason = "an exit status is the code modulo 256"
+        )]
         let code_8bit = if let Some(code_32bit) = &self.code {
             (code_32bit & 0xff) as u8
         } else {
