@@ -2,7 +2,6 @@
 
 use std::io;
 use std::io::IsTerminal;
-use std::os::fd::AsFd;
 use std::path::PathBuf;
 
 use nix::sys::termios;

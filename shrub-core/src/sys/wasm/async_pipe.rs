@@ -2,6 +2,8 @@
 
 use std::io::{self, Read};
 
+use tokio::task;
+
 use super::pipes::PipeReader;
 
 pub(crate) struct AsyncPipeReader {
@@ -9,12 +11,11 @@ pub(crate) struct AsyncPipeReader {
 }
 
 impl AsyncPipeReader {
-    #[allow(
+    #[expect(
         clippy::unnecessary_wraps,
-        clippy::missing_const_for_fn,
         reason = "matches the signature on other platforms"
     )]
-    pub(crate) fn new(reader: PipeReader) -> io::Result<Self> {
+    pub(crate) const fn new(reader: PipeReader) -> io::Result<Self> {
         Ok(Self { inner: reader })
     }
 
@@ -26,7 +27,7 @@ impl AsyncPipeReader {
             match self.inner.read_to_end(&mut bytes) {
                 Ok(_) => break,
                 Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
-                    tokio::task::yield_now().await;
+                    task::yield_now().await;
                 }
                 Err(err) => return Err(err),
             }

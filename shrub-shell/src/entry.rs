@@ -24,12 +24,10 @@ use shrub_builtins::ShellBuilderExt as _;
 use shrub_core::builtins::try_parse_known;
 use shrub_core::extensions::ShellExtensionsImpl;
 use shrub_core::openfiles::OpenFile;
-#[cfg(feature = "experimental-parser")]
 use shrub_core::parser::ParserImpl;
 use shrub_core::sys::fd;
 #[cfg(feature = "experimental-builtins")]
 use shrub_experimental_builtins::ShellBuilderExt as _;
-#[cfg(any(unix, windows))]
 use tokio::runtime::Builder;
 use tokio::sync::Mutex;
 
@@ -145,7 +143,7 @@ pub fn run() {
     #[cfg(any(unix, windows))]
     let mut builder = Builder::new_multi_thread();
     #[cfg(not(any(unix, windows)))]
-    let mut builder = tokio::runtime::Builder::new_current_thread();
+    let mut builder = Builder::new_current_thread();
 
     let Ok(runtime) = builder.enable_all().build() else {
         tracing::error!("error: failed to create Tokio runtime");
@@ -515,7 +513,7 @@ async fn instantiate_shell_from_args(
     let parser_impl = if args.experimental_parser { ParserImpl::Winnow } else { ParserImpl::Peg };
 
     #[cfg(not(feature = "experimental-parser"))]
-    let parser_impl = shrub_core::parser::ParserImpl::Peg;
+    let parser_impl = ParserImpl::Peg;
 
     // Set up the shell builder with the requested options.
     // NOTE: We skip loading profile and rc files here; that will be handled
@@ -650,6 +648,13 @@ pub(crate) fn get_event_config() -> Arc<Mutex<Option<events::TraceEventConfig>>>
     TRACE_EVENT_CONFIG.clone()
 }
 
+#[cfg_attr(
+    not(any(unix, windows)),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "only unix and windows have a terminal to reset"
+    )
+)]
 fn try_reset_terminal_to_defaults() -> Result<(), io::Error> {
     #[cfg(any(unix, windows))]
     {

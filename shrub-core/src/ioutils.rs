@@ -6,8 +6,8 @@ use std::io::{Read, Write};
 use std::os::fd::{BorrowedFd, OwnedFd};
 
 #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
-use crate::error::ErrorKind;
-use crate::{error, openfiles};
+use crate::error::{self, ErrorKind};
+use crate::openfiles;
 
 /// Error type for `FailingReaderWriter`.
 #[derive(Clone, Debug, thiserror::Error)]

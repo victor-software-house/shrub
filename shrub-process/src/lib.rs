@@ -62,7 +62,6 @@ pub use tokio::process::Child;
 #[derive(Debug)]
 pub struct Spawn {
     program: OsString,
-    #[cfg_attr(not(unix), expect(dead_code, reason = "only Unix sets argv[0]"))]
     arg0: Option<OsString>,
     args: Vec<OsString>,
     env: Option<BTreeMap<OsString, OsString>>,
@@ -76,7 +75,6 @@ pub struct Spawn {
     terminal: Terminal,
     options: SpawnOptions,
     kill_on_drop: bool,
-    #[cfg_attr(not(unix), expect(dead_code, reason = "only Unix has the fallback"))]
     sh_fallback: bool,
 }
 

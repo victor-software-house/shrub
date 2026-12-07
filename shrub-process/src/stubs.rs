@@ -3,7 +3,13 @@
 //! was meant to have.
 
 use std::ffi::CStr;
+use std::io;
 use std::process::Command;
+#[cfg(not(windows))]
+use std::process::{self, ExitStatus, Output};
+
+#[cfg(windows)]
+use tokio::process::{self, Child};
 
 use crate::{Error, Spawn};
 
@@ -29,18 +35,15 @@ pub(crate) fn command(request: &mut Spawn) -> Result<Command, Error> {
 
 /// Spawns `command` on tokio's process driver.
 #[cfg(windows)]
-pub(crate) fn spawn(
-    command: Command,
-    kill_on_drop: bool,
-) -> std::io::Result<tokio::process::Child> {
-    let mut command = tokio::process::Command::from(command);
+pub(crate) fn spawn(command: Command, kill_on_drop: bool) -> io::Result<Child> {
+    let mut command = process::Command::from(command);
     command.kill_on_drop(kill_on_drop);
     command.spawn()
 }
 
 /// Spawns `command`; there is no kill on drop here.
 #[cfg(not(windows))]
-pub(crate) fn spawn(mut command: Command, _kill_on_drop: bool) -> std::io::Result<Child> {
+pub(crate) fn spawn(mut command: Command, _kill_on_drop: bool) -> io::Result<Child> {
     Ok(Child {
         inner: command.spawn()?,
     })
@@ -61,12 +64,13 @@ pub(crate) const fn is_missing(_path: &CStr) -> bool {
 #[cfg(not(windows))]
 #[derive(Debug)]
 pub struct Child {
-    inner: std::process::Child,
+    inner: process::Child,
 }
 
 #[cfg(not(windows))]
 impl Child {
     /// The child's process id, which this platform does not report.
+    #[must_use]
     pub const fn id(&self) -> Option<u32> {
         None
     }
@@ -76,7 +80,12 @@ impl Child {
     /// # Errors
     ///
     /// The I/O error from waiting on the child.
-    pub async fn wait(&mut self) -> std::io::Result<std::process::ExitStatus> {
+    #[expect(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "matches the signature of tokio's Child"
+    )]
+    pub async fn wait(&mut self) -> io::Result<ExitStatus> {
         self.inner.wait()
     }
 
@@ -85,7 +94,12 @@ impl Child {
     /// # Errors
     ///
     /// The I/O error from waiting on the child or collecting its output.
-    pub async fn wait_with_output(self) -> std::io::Result<std::process::Output> {
+    #[expect(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "matches the signature of tokio's Child"
+    )]
+    pub async fn wait_with_output(self) -> io::Result<Output> {
         self.inner.wait_with_output()
     }
 }

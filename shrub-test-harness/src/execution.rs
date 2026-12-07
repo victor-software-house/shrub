@@ -240,7 +240,7 @@ impl TestCase {
     // `self`.
     #[cfg(not(pty))]
     #[expect(clippy::unused_self, reason = "signature must match the cfg(pty) arm")]
-    fn run_command_with_pty(&self, _cmd: std::process::Command) -> Result<RunResult> {
+    fn run_command_with_pty(&self, _cmd: Command) -> Result<RunResult> {
         Err(anyhow::anyhow!("pty test not supported on this platform"))
     }
 

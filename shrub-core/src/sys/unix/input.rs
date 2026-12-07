@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use terminfo::capability as cap;
 
-use crate::{error, interfaces};
+use crate::interfaces;
 
 macro_rules! key {
     ($terminfo:expr, $our_key:expr, $terminfo_key:ty) => {{

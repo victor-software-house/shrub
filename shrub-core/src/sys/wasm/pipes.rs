@@ -10,7 +10,8 @@
 //! [`super::async_pipe`]) instead wait for writers to finish.
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::io::{self, Read, Write};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::openfiles::{OpenFile, Stream};
 
@@ -25,12 +26,10 @@ struct PipeState {
 struct Pipe(Mutex<PipeState>);
 
 impl Pipe {
-    fn lock(&self) -> std::sync::MutexGuard<'_, PipeState> {
+    fn lock(&self) -> MutexGuard<'_, PipeState> {
         // The state is never left inconsistent, so a poisoned lock is still
         // usable.
-        self.0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -38,12 +37,12 @@ impl Pipe {
 #[derive(Clone)]
 pub(crate) struct PipeReader(Arc<Pipe>);
 
-impl std::io::Read for PipeReader {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+impl Read for PipeReader {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let mut state = self.0.lock();
         if state.buffer.is_empty() && state.writers > 0 && !buf.is_empty() {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::WouldBlock,
+            return Err(io::Error::new(
+                io::ErrorKind::WouldBlock,
                 "the pipe is empty, and nothing can write to it until this command finishes",
             ));
         }
@@ -56,12 +55,12 @@ impl std::io::Read for PipeReader {
     }
 }
 
-impl std::io::Write for PipeReader {
-    fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
-        Err(std::io::Error::other("cannot write to read end of pipe"))
+impl Write for PipeReader {
+    fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+        Err(io::Error::other("cannot write to read end of pipe"))
     }
 
-    fn flush(&mut self) -> std::io::Result<()> {
+    fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
@@ -90,7 +89,7 @@ impl PipeWriter {
 
 impl Clone for PipeWriter {
     fn clone(&self) -> Self {
-        Self::new(self.0.clone())
+        Self::new(Arc::clone(&self.0))
     }
 }
 
@@ -100,19 +99,19 @@ impl Drop for PipeWriter {
     }
 }
 
-impl std::io::Read for PipeWriter {
-    fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
-        Err(std::io::Error::other("cannot read from write end of pipe"))
+impl Read for PipeWriter {
+    fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
+        Err(io::Error::other("cannot read from write end of pipe"))
     }
 }
 
-impl std::io::Write for PipeWriter {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+impl Write for PipeWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.0.lock().buffer.extend(buf);
         Ok(buf.len())
     }
 
-    fn flush(&mut self) -> std::io::Result<()> {
+    fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
@@ -130,11 +129,11 @@ impl From<PipeWriter> for OpenFile {
 }
 
 /// Creates a new in-memory pipe, returning its read and write ends.
-#[allow(
+#[expect(
     clippy::unnecessary_wraps,
     reason = "matches the signature on other platforms"
 )]
-pub(crate) fn pipe() -> std::io::Result<(PipeReader, PipeWriter)> {
+pub(crate) fn pipe() -> io::Result<(PipeReader, PipeWriter)> {
     let pipe = Arc::new(Pipe::default());
-    Ok((PipeReader(pipe.clone()), PipeWriter::new(pipe)))
+    Ok((PipeReader(Arc::clone(&pipe)), PipeWriter::new(pipe)))
 }

@@ -3,14 +3,20 @@
 //! Uses `spawn_blocking` internally for the I/O operation only,
 //! not for the entire subshell execution.
 
-use std::io::{self, Read};
+use std::io::{self, PipeReader, Read};
+
+use tokio::task;
 
 pub(crate) struct AsyncPipeReader {
-    inner: Option<std::io::PipeReader>,
+    inner: Option<PipeReader>,
 }
 
 impl AsyncPipeReader {
-    pub(crate) fn new(fd: std::io::PipeReader) -> io::Result<Self> {
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "matches the signature of the unix implementation"
+    )]
+    pub(crate) const fn new(fd: PipeReader) -> io::Result<Self> {
         Ok(Self { inner: Some(fd) })
     }
 
@@ -19,7 +25,7 @@ impl AsyncPipeReader {
             return Ok(String::new());
         };
 
-        tokio::task::spawn_blocking(move || {
+        task::spawn_blocking(move || {
             let mut s = String::new();
             { reader }.read_to_string(&mut s)?;
             Ok(s)
