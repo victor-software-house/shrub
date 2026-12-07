@@ -16,17 +16,17 @@ ParseResult(
                     name: VariableName("arr"),
                     value: Array([
                       (None, Word(
-                        value: "\"hello world\"",
+                        text: "\"hello world\"",
                         loc: "[location]",
                       )),
                       (None, Word(
-                        value: "\"foo bar\"",
+                        text: "\"foo bar\"",
                         loc: "[location]",
                       )),
                     ]),
                     loc: "[location]",
                   ), Word(
-                    value: "arr=(\"hello world\" \"foo bar\")",
+                    text: "arr=(\"hello world\" \"foo bar\")",
                     loc: "[location]",
                   )),
                 ])),

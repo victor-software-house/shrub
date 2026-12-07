@@ -15,12 +15,12 @@ ParseResult(
                   AssignmentWord(Assignment(
                     name: VariableName("x"),
                     value: Scalar(Word(
-                      value: "$(pwd)",
+                      text: "$(pwd)",
                       loc: "[location]",
                     )),
                     loc: "[location]",
                   ), Word(
-                    value: "x=$(pwd)",
+                    text: "x=$(pwd)",
                     loc: "[location]",
                   )),
                 ])),

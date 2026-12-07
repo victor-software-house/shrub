@@ -17,7 +17,7 @@ ParseResult(
                       seq: [
                         Simple(SimpleCommand(
                           word_or_name: Some(Word(
-                            value: ":",
+                            text: ":",
                             loc: "[location]",
                           )),
                         )),
@@ -33,7 +33,7 @@ ParseResult(
                                   seq: [
                                     Compound(Arithmetic(ArithmeticCommand(
                                       expr: UnexpandedArithmeticExpr(
-                                        value: "0",
+                                        text: "0",
                                       ),
                                       loc: "[location]",
                                     )), None),
@@ -44,7 +44,7 @@ ParseResult(
                                     seq: [
                                       Simple(SimpleCommand(
                                         word_or_name: Some(Word(
-                                          value: ":",
+                                          text: ":",
                                           loc: "[location]",
                                         )),
                                       )),

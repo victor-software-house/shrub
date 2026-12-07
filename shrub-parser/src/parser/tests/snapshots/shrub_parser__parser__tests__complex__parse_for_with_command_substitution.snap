@@ -14,7 +14,7 @@ ParseResult(
                 variable_name: "f",
                 words: Some([
                   Word(
-                    value: "$(ls *.txt)",
+                    text: "$(ls *.txt)",
                     loc: "[location]",
                   ),
                 ]),
@@ -25,12 +25,12 @@ ParseResult(
                         seq: [
                           Simple(SimpleCommand(
                             word_or_name: Some(Word(
-                              value: "cat",
+                              text: "cat",
                               loc: "[location]",
                             )),
                             suffix: Some(CommandSuffix([
                               Word(Word(
-                                value: "\"$f\"",
+                                text: "\"$f\"",
                                 loc: "[location]",
                               )),
                             ])),

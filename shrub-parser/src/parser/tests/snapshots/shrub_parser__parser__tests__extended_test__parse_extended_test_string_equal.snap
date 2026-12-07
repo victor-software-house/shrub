@@ -12,10 +12,10 @@ ParseResult(
             seq: [
               Compound(ExtendedTest(ExtendedTestExprCommand(
                 expr: BinaryTest(StringExactlyMatchesPattern, Word(
-                  value: "\"$a\"",
+                  text: "\"$a\"",
                   loc: "[location]",
                 ), Word(
-                  value: "\"$b\"",
+                  text: "\"$b\"",
                   loc: "[location]",
                 )),
                 loc: "[location]",

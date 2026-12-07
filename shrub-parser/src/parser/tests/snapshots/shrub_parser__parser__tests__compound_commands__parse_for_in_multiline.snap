@@ -14,15 +14,15 @@ ParseResult(
                 variable_name: "x",
                 words: Some([
                   Word(
-                    value: "a",
+                    text: "a",
                     loc: "[location]",
                   ),
                   Word(
-                    value: "b",
+                    text: "b",
                     loc: "[location]",
                   ),
                   Word(
-                    value: "c",
+                    text: "c",
                     loc: "[location]",
                   ),
                 ]),
@@ -33,12 +33,12 @@ ParseResult(
                         seq: [
                           Simple(SimpleCommand(
                             word_or_name: Some(Word(
-                              value: "echo",
+                              text: "echo",
                               loc: "[location]",
                             )),
                             suffix: Some(CommandSuffix([
                               Word(Word(
-                                value: "$x",
+                                text: "$x",
                                 loc: "[location]",
                               )),
                             ])),

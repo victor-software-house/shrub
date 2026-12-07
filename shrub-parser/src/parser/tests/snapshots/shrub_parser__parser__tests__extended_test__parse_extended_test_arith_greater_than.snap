@@ -12,10 +12,10 @@ ParseResult(
             seq: [
               Compound(ExtendedTest(ExtendedTestExprCommand(
                 expr: BinaryTest(ArithmeticGreaterThan, Word(
-                  value: "5",
+                  text: "5",
                   loc: "[location]",
                 ), Word(
-                  value: "3",
+                  text: "3",
                   loc: "[location]",
                 )),
                 loc: "[location]",

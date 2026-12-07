@@ -15,12 +15,12 @@ ParseResult(
                   AssignmentWord(Assignment(
                     name: VariableName("x"),
                     value: Scalar(Word(
-                      value: "\'hello world\'",
+                      text: "\'hello world\'",
                       loc: "[location]",
                     )),
                     loc: "[location]",
                   ), Word(
-                    value: "x=\'hello world\'",
+                    text: "x=\'hello world\'",
                     loc: "[location]",
                   )),
                 ])),

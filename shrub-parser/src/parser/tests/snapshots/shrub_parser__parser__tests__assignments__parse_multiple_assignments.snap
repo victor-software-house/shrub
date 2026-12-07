@@ -15,34 +15,34 @@ ParseResult(
                   AssignmentWord(Assignment(
                     name: VariableName("x"),
                     value: Scalar(Word(
-                      value: "1",
+                      text: "1",
                       loc: "[location]",
                     )),
                     loc: "[location]",
                   ), Word(
-                    value: "x=1",
+                    text: "x=1",
                     loc: "[location]",
                   )),
                   AssignmentWord(Assignment(
                     name: VariableName("y"),
                     value: Scalar(Word(
-                      value: "2",
+                      text: "2",
                       loc: "[location]",
                     )),
                     loc: "[location]",
                   ), Word(
-                    value: "y=2",
+                    text: "y=2",
                     loc: "[location]",
                   )),
                   AssignmentWord(Assignment(
                     name: VariableName("z"),
                     value: Scalar(Word(
-                      value: "3",
+                      text: "3",
                       loc: "[location]",
                     )),
                     loc: "[location]",
                   ), Word(
-                    value: "z=3",
+                    text: "z=3",
                     loc: "[location]",
                   )),
                 ])),

@@ -7,7 +7,7 @@ ParseTestResults(
   result: [
     WordPieceWithSource(
       piece: ArithmeticExpression(UnexpandedArithmeticExpr(
-        value: "0",
+        text: "0",
       )),
       start_index: 0,
       end_index: 6,

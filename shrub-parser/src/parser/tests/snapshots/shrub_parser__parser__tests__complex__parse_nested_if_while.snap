@@ -17,7 +17,7 @@ ParseResult(
                       seq: [
                         Simple(SimpleCommand(
                           word_or_name: Some(Word(
-                            value: "true",
+                            text: "true",
                             loc: "[location]",
                           )),
                         )),
@@ -35,12 +35,12 @@ ParseResult(
                               seq: [
                                 Simple(SimpleCommand(
                                   word_or_name: Some(Word(
-                                    value: "read",
+                                    text: "read",
                                     loc: "[location]",
                                   )),
                                   suffix: Some(CommandSuffix([
                                     Word(Word(
-                                      value: "line",
+                                      text: "line",
                                       loc: "[location]",
                                     )),
                                   ])),
@@ -55,12 +55,12 @@ ParseResult(
                                 seq: [
                                   Simple(SimpleCommand(
                                     word_or_name: Some(Word(
-                                      value: "echo",
+                                      text: "echo",
                                       loc: "[location]",
                                     )),
                                     suffix: Some(CommandSuffix([
                                       Word(Word(
-                                        value: "\"$line\"",
+                                        text: "\"$line\"",
                                         loc: "[location]",
                                       )),
                                     ])),
@@ -83,7 +83,7 @@ ParseResult(
                           ),
                         ))), Some(RedirectList([
                           File(None, Read, Filename(Word(
-                            value: "file.txt",
+                            text: "file.txt",
                             loc: "[location]",
                           ))),
                         ]))),

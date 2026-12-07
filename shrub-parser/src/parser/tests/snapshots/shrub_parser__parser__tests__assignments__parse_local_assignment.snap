@@ -12,19 +12,19 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "local",
+                  text: "local",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   AssignmentWord(Assignment(
                     name: VariableName("x"),
                     value: Scalar(Word(
-                      value: "5",
+                      text: "5",
                       loc: "[location]",
                     )),
                     loc: "[location]",
                   ), Word(
-                    value: "x=5",
+                    text: "x=5",
                     loc: "[location]",
                   )),
                 ])),

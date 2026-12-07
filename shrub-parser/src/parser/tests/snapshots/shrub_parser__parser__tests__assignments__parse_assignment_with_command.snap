@@ -15,26 +15,26 @@ ParseResult(
                   AssignmentWord(Assignment(
                     name: VariableName("VAR"),
                     value: Scalar(Word(
-                      value: "value",
+                      text: "value",
                       loc: "[location]",
                     )),
                     loc: "[location]",
                   ), Word(
-                    value: "VAR=value",
+                    text: "VAR=value",
                     loc: "[location]",
                   )),
                 ])),
                 word_or_name: Some(Word(
-                  value: "command",
+                  text: "command",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "arg1",
+                    text: "arg1",
                     loc: "[location]",
                   )),
                   Word(Word(
-                    value: "arg2",
+                    text: "arg2",
                     loc: "[location]",
                   )),
                 ])),

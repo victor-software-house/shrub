@@ -12,12 +12,12 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "command",
+                  text: "command",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   IoRedirect(File(Some(1), DuplicateOutput, Duplicate(Word(
-                    value: "2",
+                    text: "2",
                     loc: "[location]",
                   )))),
                 ])),

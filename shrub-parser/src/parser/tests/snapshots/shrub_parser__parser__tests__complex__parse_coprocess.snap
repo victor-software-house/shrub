@@ -13,7 +13,7 @@ ParseResult(
               Compound(Coprocess(CoprocessCommand(
                 body: Simple(SimpleCommand(
                   word_or_name: Some(Word(
-                    value: "cat",
+                    text: "cat",
                     loc: "[location]",
                   )),
                 )),

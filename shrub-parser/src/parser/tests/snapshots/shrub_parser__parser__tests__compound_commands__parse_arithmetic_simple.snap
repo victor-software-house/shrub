@@ -12,7 +12,7 @@ ParseResult(
             seq: [
               Compound(Arithmetic(ArithmeticCommand(
                 expr: UnexpandedArithmeticExpr(
-                  value: "1 + 2",
+                  text: "1 + 2",
                 ),
                 loc: "[location]",
               )), None),

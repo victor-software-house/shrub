@@ -12,12 +12,12 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "cat",
+                  text: "cat",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   IoRedirect(HereString(None, Word(
-                    value: "\'hello world\'",
+                    text: "\'hello world\'",
                     loc: "[location]",
                   ))),
                 ])),

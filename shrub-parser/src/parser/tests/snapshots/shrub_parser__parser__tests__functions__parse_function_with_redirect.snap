@@ -12,7 +12,7 @@ ParseResult(
             seq: [
               Function(FunctionDefinition(
                 fname: Word(
-                  value: "foo",
+                  text: "foo",
                   loc: "[location]",
                 ),
                 body: FunctionBody(BraceGroup(BraceGroupCommand(
@@ -22,12 +22,12 @@ ParseResult(
                         seq: [
                           Simple(SimpleCommand(
                             word_or_name: Some(Word(
-                              value: "echo",
+                              text: "echo",
                               loc: "[location]",
                             )),
                             suffix: Some(CommandSuffix([
                               Word(Word(
-                                value: "1",
+                                text: "1",
                                 loc: "[location]",
                               )),
                             ])),
@@ -39,14 +39,14 @@ ParseResult(
                   loc: "[location]",
                 )), Some(RedirectList([
                   File(Some(2), DuplicateOutput, Duplicate(Word(
-                    value: "1",
+                    text: "1",
                     loc: "[location]",
                   ))),
                 ]))),
               )),
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "cat",
+                  text: "cat",
                   loc: "[location]",
                 )),
               )),

@@ -12,7 +12,7 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "diff",
+                  text: "diff",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
@@ -23,12 +23,12 @@ ParseResult(
                           seq: [
                             Simple(SimpleCommand(
                               word_or_name: Some(Word(
-                                value: "sort",
+                                text: "sort",
                                 loc: "[location]",
                               )),
                               suffix: Some(CommandSuffix([
                                 Word(Word(
-                                  value: "file1",
+                                  text: "file1",
                                   loc: "[location]",
                                 )),
                               ])),
@@ -46,12 +46,12 @@ ParseResult(
                           seq: [
                             Simple(SimpleCommand(
                               word_or_name: Some(Word(
-                                value: "sort",
+                                text: "sort",
                                 loc: "[location]",
                               )),
                               suffix: Some(CommandSuffix([
                                 Word(Word(
-                                  value: "file2",
+                                  text: "file2",
                                   loc: "[location]",
                                 )),
                               ])),

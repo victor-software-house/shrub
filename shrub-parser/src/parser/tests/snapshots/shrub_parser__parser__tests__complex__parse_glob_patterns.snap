@@ -12,20 +12,20 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "ls",
+                  text: "ls",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "*.txt",
+                    text: "*.txt",
                     loc: "[location]",
                   )),
                   Word(Word(
-                    value: "**/foo.*",
+                    text: "**/foo.*",
                     loc: "[location]",
                   )),
                   Word(Word(
-                    value: "file?.txt",
+                    text: "file?.txt",
                     loc: "[location]",
                   )),
                 ])),

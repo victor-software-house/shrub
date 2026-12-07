@@ -12,7 +12,7 @@ ParseResult(
             seq: [
               Compound(ExtendedTest(ExtendedTestExprCommand(
                 expr: Not(UnaryTest(FileExistsAndIsRegularFile, Word(
-                  value: "file",
+                  text: "file",
                   loc: "[location]",
                 ))),
                 loc: "[location]",

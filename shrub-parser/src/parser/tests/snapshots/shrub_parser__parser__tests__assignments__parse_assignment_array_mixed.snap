@@ -16,24 +16,24 @@ ParseResult(
                     name: VariableName("arr"),
                     value: Array([
                       (None, Word(
-                        value: "a",
+                        text: "a",
                         loc: "[location]",
                       )),
                       (Some(Word(
-                        value: "5",
+                        text: "5",
                         loc: "[location]",
                       )), Word(
-                        value: "b",
+                        text: "b",
                         loc: "[location]",
                       )),
                       (None, Word(
-                        value: "c",
+                        text: "c",
                         loc: "[location]",
                       )),
                     ]),
                     loc: "[location]",
                   ), Word(
-                    value: "arr=(a [5]=b c)",
+                    text: "arr=(a [5]=b c)",
                     loc: "[location]",
                   )),
                 ])),
