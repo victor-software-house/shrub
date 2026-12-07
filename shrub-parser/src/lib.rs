@@ -77,15 +77,11 @@
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-pub mod arithmetic;
 pub mod ast;
-pub mod pattern;
-pub mod prompt;
-pub mod readline_binding;
-pub mod test_command;
 pub mod word;
 
 mod error;
+mod languages;
 mod parser;
 mod source;
 mod tokenizer;
@@ -98,6 +94,7 @@ pub use error::miette::PrettyError;
 pub use error::{
     BindingParseError, ParseError, ParseErrorLocation, TestCommandParseError, WordParseError,
 };
+pub use languages::{arithmetic, pattern, prompt, readline_binding, test_command};
 pub use parser::{Parser, ParserBuilder, ParserOptions, SourceName, parse_tokens};
 pub use source::{SourcePosition, SourcePositionOffset, SourceSpan};
 pub use tokenizer::{
