@@ -1391,13 +1391,11 @@ fn try_get_variable_completions(
         .env()
         .iter()
         .filter(|(key, _)| key.starts_with(var_prefix))
-        .map(|(key, _)| {
-            if use_braces {
-                format!("${{{key}}}")
-            } else {
-                format!("${key}")
-            }
-        })
+        .map(
+            |(key, _)| {
+                if use_braces { format!("${{{key}}}") } else { format!("${key}") }
+            },
+        )
         .collect();
     candidates.sort();
 

@@ -193,11 +193,7 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
         return Ok(GetOptsResult {
             variable_value: String::from("?"),
             optarg: None,
-            optind: if arg == "--" {
-                next_index + 1
-            } else {
-                next_index
-            },
+            optind: if arg == "--" { next_index + 1 } else { next_index },
             exit_code: ExecutionResult::general_error(),
         });
     }

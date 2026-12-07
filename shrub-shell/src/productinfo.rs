@@ -7,11 +7,8 @@ const PRODUCT_HOMEPAGE: &str = env!("CARGO_PKG_HOMEPAGE");
 const PRODUCT_REPO: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// The URI to display as the product's homepage.
-pub(crate) const PRODUCT_DISPLAY_URI: &str = if PRODUCT_HOMEPAGE.is_empty() {
-    PRODUCT_REPO
-} else {
-    PRODUCT_HOMEPAGE
-};
+pub(crate) const PRODUCT_DISPLAY_URI: &str =
+    if PRODUCT_HOMEPAGE.is_empty() { PRODUCT_REPO } else { PRODUCT_HOMEPAGE };
 
 /// Marks builds that aren't from a release (e.g. "+canary" for builds of
 /// `main`). Set through the `SHRUB_VERSION_SUFFIX` environment variable at

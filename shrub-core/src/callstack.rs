@@ -606,11 +606,7 @@ impl CallStack {
     /// Iterates through the script calls on the stack.
     pub fn iter_script_calls(&self) -> impl Iterator<Item = &ScriptCall> {
         self.iter().filter_map(|frame| {
-            if let FrameType::Script(call) = &frame.frame_type {
-                Some(call)
-            } else {
-                None
-            }
+            if let FrameType::Script(call) = &frame.frame_type { Some(call) } else { None }
         })
     }
 

@@ -568,11 +568,7 @@ fn apply_test_binary_arithmetic_predicate(
     let left: Result<i64, _> = left.trim().parse();
     let right: Result<i64, _> = right.trim().parse();
 
-    if let (Ok(left), Ok(right)) = (left, right) {
-        op(left, right)
-    } else {
-        false
-    }
+    if let (Ok(left), Ok(right)) = (left, right) { op(left, right) } else { false }
 }
 
 fn left_file_is_older_or_does_not_exist_when_right_does(

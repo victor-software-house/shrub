@@ -149,11 +149,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
                 }
             }
         } else {
-            let env_var_name = if self.options.sh_mode {
-                "ENV"
-            } else {
-                "BASH_ENV"
-            };
+            let env_var_name = if self.options.sh_mode { "ENV" } else { "BASH_ENV" };
 
             if self.env.is_set(env_var_name) {
                 //

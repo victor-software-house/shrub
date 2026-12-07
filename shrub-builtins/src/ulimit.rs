@@ -313,11 +313,7 @@ impl ResourceDescription {
         format!(
             "{} {}",
             self.help,
-            if self.resource.is_supported() {
-                "(supported)"
-            } else {
-                "(unsupported)"
-            }
+            if self.resource.is_supported() { "(supported)" } else { "(unsupported)" }
         )
     }
 }

@@ -452,11 +452,7 @@ fn report_e2e_results(reports: &[AdapterReport], elapsed: Duration, color: bool)
     let failed: Vec<&AdapterReport> = reports.iter().filter(|report| report.failed).collect();
     let style = e2e_style(
         color,
-        if failed.is_empty() {
-            AnsiColor::Green
-        } else {
-            AnsiColor::Red
-        },
+        if failed.is_empty() { AnsiColor::Green } else { AnsiColor::Red },
     );
     eprintln!(
         "     {style}Summary{style:#} [{:>8}] {} adapter(s): {} passed, {} failed",
@@ -794,11 +790,7 @@ impl JunitSummary {
                         junit_parser::TestStatus::Success
                         | junit_parser::TestStatus::Skipped(_) => unreachable!(),
                     };
-                    let message = if message.trim().is_empty() {
-                        text
-                    } else {
-                        message
-                    };
+                    let message = if message.trim().is_empty() { text } else { message };
                     self.failure_messages
                         .insert(qualified.clone(), message.clone());
                     self.failures.push(qualified);

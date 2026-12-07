@@ -512,11 +512,7 @@ async fn instantiate_shell_from_args(
 
     // Select parser implementation to use.
     #[cfg(feature = "experimental-parser")]
-    let parser_impl = if args.experimental_parser {
-        ParserImpl::Winnow
-    } else {
-        ParserImpl::Peg
-    };
+    let parser_impl = if args.experimental_parser { ParserImpl::Winnow } else { ParserImpl::Peg };
 
     #[cfg(not(feature = "experimental-parser"))]
     let parser_impl = shrub_core::parser::ParserImpl::Peg;

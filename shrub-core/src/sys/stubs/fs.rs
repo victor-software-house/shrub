@@ -141,11 +141,7 @@ pub const fn normalize_path_separators(s: &str) -> std::borrow::Cow<'_, str> {
 /// executable).
 pub fn resolve_executable(path: std::path::PathBuf) -> Option<std::path::PathBuf> {
     use crate::sys::fs::PathExt;
-    if path.as_path().executable() {
-        Some(path)
-    } else {
-        None
-    }
+    if path.as_path().executable() { Some(path) } else { None }
 }
 
 /// Resolves a path to a potential executable.

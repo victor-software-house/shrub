@@ -751,11 +751,8 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
     /// unaffected. Without this, e.g. `x=${arr[*]}` under `IFS=:` would yield
     /// `a b c` instead of bash's `a:b:c`.
     fn fields_to_string(&self, expansion: Expansion) -> String {
-        let joiner = if expansion.concatenate {
-            self.shell.ifs_joiner()
-        } else {
-            String::from(' ')
-        };
+        let joiner =
+            if expansion.concatenate { self.shell.ifs_joiner() } else { String::from(' ') };
         expansion
             .fields
             .into_iter()

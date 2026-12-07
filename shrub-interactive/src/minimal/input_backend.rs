@@ -49,11 +49,8 @@ impl MinimalInputBackend {
 
         loop {
             if let Some(prompt) = prompt {
-                let to_display = if result.is_empty() {
-                    &prompt.prompt
-                } else {
-                    &prompt.continuation_prompt
-                };
+                let to_display =
+                    if result.is_empty() { &prompt.prompt } else { &prompt.continuation_prompt };
 
                 write!(writer, "{to_display}")?;
                 writer.flush()?;

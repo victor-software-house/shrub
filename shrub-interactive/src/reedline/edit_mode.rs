@@ -169,11 +169,8 @@ impl UpdatableBindings {
     /// definition itself.
     fn try_unbind_impl(&mut self, seq: &KeySequence, remove_from_macros: bool) -> bool {
         // Optionally remove from macros.
-        let removed_macro = if remove_from_macros {
-            self.macros.remove(seq).is_some()
-        } else {
-            false
-        };
+        let removed_macro =
+            if remove_from_macros { self.macros.remove(seq).is_some() } else { false };
 
         match seq {
             KeySequence::Strokes(_) => {

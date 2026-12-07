@@ -32,11 +32,7 @@ impl builtins::Command for LsCommand {
     ) -> Result<ExecutionResult, Self::Error> {
         let (options, paths) = split_args(&self.args, WITH_VALUE);
         let directory_lister = context.shell.options().directory_lister.clone();
-        let operands: Vec<&str> = if paths.is_empty() {
-            vec!["."]
-        } else {
-            paths.clone()
-        };
+        let operands: Vec<&str> = if paths.is_empty() { vec!["."] } else { paths.clone() };
         let listed: Vec<Option<Vec<ListedEntry>>> = operands
             .iter()
             .map(|operand| {

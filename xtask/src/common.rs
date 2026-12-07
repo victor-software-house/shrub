@@ -75,11 +75,7 @@ pub(crate) fn find_shrub_binary(
             "Shrub binary not found at: {} (profile: {:?}). Did you run `cargo build{}`?",
             binary_path.display(),
             profile,
-            if profile == BuildProfile::Release {
-                " --release"
-            } else {
-                ""
-            }
+            if profile == BuildProfile::Release { " --release" } else { "" }
         )
     })?;
 

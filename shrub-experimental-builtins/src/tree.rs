@@ -44,11 +44,8 @@ impl builtins::Command for TreeCommand {
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
     ) -> Result<ExecutionResult, Self::Error> {
-        let operands = if self.paths.is_empty() {
-            vec![".".to_owned()]
-        } else {
-            self.paths.clone()
-        };
+        let operands =
+            if self.paths.is_empty() { vec![".".to_owned()] } else { self.paths.clone() };
         let roots: Vec<(String, PathBuf)> = operands
             .into_iter()
             .map(|operand| {
@@ -110,11 +107,7 @@ impl Walk {
             out,
             "{} {}, {} {}",
             counts.dirs,
-            if counts.dirs == 1 {
-                "directory"
-            } else {
-                "directories"
-            },
+            if counts.dirs == 1 { "directory" } else { "directories" },
             counts.files,
             if counts.files == 1 { "file" } else { "files" },
         )?;
@@ -137,11 +130,8 @@ impl Walk {
     ) -> io::Result<()> {
         let last = entries.len().saturating_sub(1);
         for (index, entry) in entries.iter().enumerate() {
-            let (branch, indent) = if index == last {
-                ("└── ", "    ")
-            } else {
-                ("├── ", "│   ")
-            };
+            let (branch, indent) =
+                if index == last { ("└── ", "    ") } else { ("├── ", "│   ") };
             writeln!(out, "{prefix}{branch}{}", entry.line)?;
             if !entry.is_dir {
                 counts.files += 1;

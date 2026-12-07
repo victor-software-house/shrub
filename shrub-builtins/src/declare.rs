@@ -217,11 +217,8 @@ impl DeclareCommand {
             }
 
             let resolved_value = variable.resolve_value(context.shell);
-            let separator_str = if matches!(resolved_value, ShellValue::Unset(_)) {
-                ""
-            } else {
-                "="
-            };
+            let separator_str =
+                if matches!(resolved_value, ShellValue::Unset(_)) { "" } else { "=" };
 
             writeln!(
                 context.stdout(),
@@ -604,11 +601,8 @@ impl DeclareCommand {
                     cs.push('-');
                 }
 
-                let separator_str = if matches!(variable.value(), ShellValue::Unset(_)) {
-                    ""
-                } else {
-                    "="
-                };
+                let separator_str =
+                    if matches!(variable.value(), ShellValue::Unset(_)) { "" } else { "=" };
 
                 writeln!(
                     context.stdout(),
