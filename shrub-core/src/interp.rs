@@ -2097,17 +2097,7 @@ fn setup_open_file_with_contents(contents: &str) -> Result<OpenFile, error::Erro
 
     let bytes = contents.as_bytes();
 
-    // ast-grep-ignore: platform-cfg-outside-sys
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    {
-        use std::os::fd::AsFd as _;
-
-        use nix::fcntl::{self, FcntlArg};
-
-        let len = i32::try_from(bytes.len())
-            .map_err(|_err| error::Error::from(error::Failure::InputTooLarge))?;
-        fcntl::fcntl(reader.as_fd(), FcntlArg::F_SETPIPE_SZ(len))?;
-    }
+    sys::pipes::request_buffer_size(&reader, bytes.len())?;
 
     writer.write_all(bytes)?;
     drop(writer);
