@@ -6,14 +6,14 @@ pub(crate) struct TrueCommand {}
 impl builtins::SimpleCommand for TrueCommand {
     fn get_content(
         _name: &str,
-        content_type: builtins::ContentType,
+        content_type: builtins::HelpFormat,
         _options: &builtins::ContentOptions,
     ) -> Result<String, shrub_core::Error> {
         match content_type {
-            builtins::ContentType::DetailedHelp => Ok("Returns a successful exit status.".into()),
-            builtins::ContentType::ShortUsage => Ok("true".into()),
-            builtins::ContentType::ShortDescription => Ok("true - success".into()),
-            builtins::ContentType::ManPage => error::unimp("man page not yet implemented"),
+            builtins::HelpFormat::DetailedHelp => Ok("Returns a successful exit status.".into()),
+            builtins::HelpFormat::ShortUsage => Ok("true".into()),
+            builtins::HelpFormat::ShortDescription => Ok("true - success".into()),
+            builtins::HelpFormat::ManPage => error::unimp("man page not yet implemented"),
         }
     }
 

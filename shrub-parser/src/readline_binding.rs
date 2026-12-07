@@ -35,12 +35,12 @@ pub enum ReadlineTarget {
 /// Represents a key sequence.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(test, derive(serde::Serialize, serde::Deserialize))]
-pub struct KeySequence(pub Vec<KeySequenceItem>);
+pub struct KeySequence(pub Vec<KeyToken>);
 
 /// Represents an element of a key sequence.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(test, derive(serde::Serialize, serde::Deserialize))]
-pub enum KeySequenceItem {
+pub enum KeyToken {
     /// Control
     Control,
     /// Meta
@@ -131,7 +131,7 @@ pub fn key_sequence_to_strokes(
     for item in &seq.0 {
         if matches!(
             item,
-            KeySequenceItem::Control | KeySequenceItem::Meta | KeySequenceItem::Byte(b'\x1b')
+            KeyToken::Control | KeyToken::Meta | KeyToken::Byte(b'\x1b')
         ) && !current_stroke.key_code.is_empty()
         {
             strokes.push(current_stroke);
@@ -139,9 +139,9 @@ pub fn key_sequence_to_strokes(
         }
 
         match item {
-            KeySequenceItem::Control => current_stroke.control = true,
-            KeySequenceItem::Meta => current_stroke.meta = true,
-            KeySequenceItem::Byte(b) => {
+            KeyToken::Control => current_stroke.control = true,
+            KeyToken::Meta => current_stroke.meta = true,
+            KeyToken::Byte(b) => {
                 current_stroke.key_code.push(*b);
                 // If this is a control or meta stroke, the modifier only
                 // applies to this one byte, so we need to push
@@ -188,30 +188,30 @@ peg::parser! {
         pub rule key_sequence() -> KeySequence =
             items:key_sequence_item()* { KeySequence(items) }
 
-        rule key_sequence_item() -> KeySequenceItem =
-            "\\C-" { KeySequenceItem::Control } /
-            "\\M-" { KeySequenceItem::Meta } /
-            "\\e" { KeySequenceItem::Byte(b'\x1b') } /
-            "\\\\" { KeySequenceItem::Byte(b'\\') } /
-            "\\\"" { KeySequenceItem::Byte(b'"') } /
-            "\\'" { KeySequenceItem::Byte(b'\'') } /
-            "\\a" { KeySequenceItem::Byte(b'\x07') } /
-            "\\b" { KeySequenceItem::Byte(b'\x08') } /
-            "\\d" { KeySequenceItem::Byte(b'\x7f') } /
-            "\\f" { KeySequenceItem::Byte(b'\x0c') } /
-            "\\n" { KeySequenceItem::Byte(b'\n') } /
-            "\\r" { KeySequenceItem::Byte(b'\r') } /
-            "\\t" { KeySequenceItem::Byte(b'\t') } /
-            "\\v" { KeySequenceItem::Byte(b'\x0b') } /
-            "\\" n:octal_number() { KeySequenceItem::Byte(n) } /
-            "\\" n:hex_number() { KeySequenceItem::Byte(n) } /
+        rule key_sequence_item() -> KeyToken =
+            "\\C-" { KeyToken::Control } /
+            "\\M-" { KeyToken::Meta } /
+            "\\e" { KeyToken::Byte(b'\x1b') } /
+            "\\\\" { KeyToken::Byte(b'\\') } /
+            "\\\"" { KeyToken::Byte(b'"') } /
+            "\\'" { KeyToken::Byte(b'\'') } /
+            "\\a" { KeyToken::Byte(b'\x07') } /
+            "\\b" { KeyToken::Byte(b'\x08') } /
+            "\\d" { KeyToken::Byte(b'\x7f') } /
+            "\\f" { KeyToken::Byte(b'\x0c') } /
+            "\\n" { KeyToken::Byte(b'\n') } /
+            "\\r" { KeyToken::Byte(b'\r') } /
+            "\\t" { KeyToken::Byte(b'\t') } /
+            "\\v" { KeyToken::Byte(b'\x0b') } /
+            "\\" n:octal_number() { KeyToken::Byte(n) } /
+            "\\" n:hex_number() { KeyToken::Byte(n) } /
             [c if c != '"'] {
                 #[expect(
                     clippy::as_conversions,
                     reason = "a key sequence byte keeps the char's low eight bits"
                 )]
                 let byte = c as u8;
-                KeySequenceItem::Byte(byte)
+                KeyToken::Byte(byte)
             }
 
         rule octal_number() -> u8 =
@@ -233,10 +233,7 @@ mod tests {
     #[test]
     fn test_basic_shell_cmd_binding_parse() -> Result<()> {
         let binding = parse_key_sequence_shell_cmd_binding(r#""\C-k": xyz"#)?;
-        assert_eq!(
-            binding.seq.0,
-            [KeySequenceItem::Control, KeySequenceItem::Byte(b'k')]
-        );
+        assert_eq!(binding.seq.0, [KeyToken::Control, KeyToken::Byte(b'k')]);
         assert_eq!(binding.shell_cmd, "xyz");
 
         Ok(())
@@ -245,10 +242,7 @@ mod tests {
     #[test]
     fn test_basic_readline_func_binding_parse() -> Result<()> {
         let binding = parse_key_sequence_readline_binding(r#""\M-x": some-function"#)?;
-        assert_eq!(
-            binding.seq.0,
-            [KeySequenceItem::Meta, KeySequenceItem::Byte(b'x')]
-        );
+        assert_eq!(binding.seq.0, [KeyToken::Meta, KeyToken::Byte(b'x')]);
         assert_eq!(
             binding.target,
             ReadlineTarget::Function("some-function".to_string())
@@ -260,10 +254,7 @@ mod tests {
     #[test]
     fn test_basic_readline_cmd_binding_parse() -> Result<()> {
         let binding = parse_key_sequence_readline_binding(r#""\C-k": "xyz""#)?;
-        assert_eq!(
-            binding.seq.0,
-            [KeySequenceItem::Control, KeySequenceItem::Byte(b'k')]
-        );
+        assert_eq!(binding.seq.0, [KeyToken::Control, KeyToken::Byte(b'k')]);
         assert_eq!(binding.target, ReadlineTarget::Macro(String::from("xyz")));
 
         Ok(())

@@ -6,7 +6,7 @@ use itertools::Itertools;
 use shrub_core::env::{self, EnvironmentLookup, EnvironmentScope};
 use shrub_core::parser::ast;
 use shrub_core::variables::{
-    self, ArrayLiteral, AssignmentMode, ShellValue, ShellValueLiteral, ShellValueUnsetType,
+    self, ArrayLiteral, AssignmentMode, DeclaredShape, ShellValue, ShellValueLiteral,
     ShellVariable, ShellVariableUpdateTransform,
 };
 use shrub_core::{ErrorKind, ExecutionResult, builtins};
@@ -308,7 +308,7 @@ impl DeclareCommand {
         // Extract the variable name and the initial value being assigned (if
         // any).
         let (name, assigned_index, initial_value, name_is_array, append) =
-            Self::declaration_to_name_and_value(declaration)?;
+            Self::split_declaration(declaration)?;
         let mode = if append { AssignmentMode::Append } else { AssignmentMode::Replace };
         // An existing variable takes `name+=value`, or an explicit index, as an
         // append.
@@ -397,13 +397,13 @@ impl DeclareCommand {
             self.apply_attributes_after_update(var, verb)?;
         } else {
             let unset_type = if self.make_indexed_array.is_some() {
-                ShellValueUnsetType::IndexedArray
+                DeclaredShape::IndexedArray
             } else if self.make_associative_array.is_some() {
-                ShellValueUnsetType::AssociativeArray
+                DeclaredShape::AssociativeArray
             } else if name_is_array {
-                ShellValueUnsetType::IndexedArray
+                DeclaredShape::IndexedArray
             } else {
-                ShellValueUnsetType::Untyped
+                DeclaredShape::Untyped
             };
 
             let mut var = ShellVariable::new(ShellValue::Unset(unset_type));
@@ -436,7 +436,7 @@ impl DeclareCommand {
         clippy::type_complexity,
         reason = "the tuple is destructured at once by the one caller"
     )]
-    fn declaration_to_name_and_value(
+    fn split_declaration(
         declaration: &shrub_core::CommandArg,
     ) -> Result<
         (

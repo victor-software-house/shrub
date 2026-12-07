@@ -137,7 +137,7 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
         // Otherwise a switched-off one, which every call site below can
         // report events to unconditionally.
         let terminal_integration = if options.terminal_shell_integration && stdin_is_terminal {
-            let terminfo = term_detection::get_terminal_info(&HostEnvironment);
+            let terminfo = term_detection::detect_terminal_profile(&HostEnvironment);
             TerminalIntegration::init(terminfo)?
         } else {
             TerminalIntegration::disabled()

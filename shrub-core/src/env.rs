@@ -5,7 +5,7 @@ use std::collections::{HashMap, hash_map};
 use std::fmt;
 use std::fmt::{Display, Formatter};
 
-use crate::variables::{self, AssignmentMode, ShellValue, ShellValueUnsetType, ShellVariable};
+use crate::variables::{self, AssignmentMode, DeclaredShape, ShellValue, ShellVariable};
 use crate::{Shell, error, extensions};
 
 /// Represents the policy for looking up variables in a shell environment.
@@ -125,8 +125,8 @@ impl ShellEnvironment {
     /// # Errors
     ///
     /// * [`error::ErrorKind::MissingScope`] if there are no scopes to pop.
-    /// * [`error::ErrorKind::UnexpectedScopeType`] if the innermost scope is
-    ///   not of `expected_scope_type`; the scope is left in place.
+    /// * [`error::ErrorKind::UnexpectedScope`] if the innermost scope is not of
+    ///   `expected_scope_type`; the scope is left in place.
     pub fn pop_scope(&mut self, expected_scope_type: EnvironmentScope) -> Result<(), error::Error> {
         // TODO(env): Should we panic instead on failure? It's effectively a
         // broken invariant. Either way, don't pop a scope that isn't
@@ -136,7 +136,7 @@ impl ShellEnvironment {
                 self.scopes.pop();
                 Ok(())
             }
-            Some((actual_scope_type, _)) => Err(error::ErrorKind::UnexpectedScopeType {
+            Some((actual_scope_type, _)) => Err(error::ErrorKind::UnexpectedScope {
                 expected: expected_scope_type,
                 actual: *actual_scope_type,
             }
@@ -297,7 +297,7 @@ impl ShellEnvironment {
                 if matches!(scope_type, EnvironmentScope::Local) && local_count == 1 {
                     map.set(
                         name,
-                        ShellVariable::new(ShellValue::Unset(ShellValueUnsetType::Untyped)),
+                        ShellVariable::new(ShellValue::Unset(DeclaredShape::Untyped)),
                     );
                 } else if self.entry_count > 0 {
                     // Entry count should never be 0 here, but we're being
@@ -420,7 +420,7 @@ impl ShellEnvironment {
             }
             updater(var)
         } else {
-            let mut var = ShellVariable::new(ShellValue::Unset(ShellValueUnsetType::Untyped));
+            let mut var = ShellVariable::new(ShellValue::Unset(DeclaredShape::Untyped));
             var.assign(value, AssignmentMode::Replace)?;
             if auto_export {
                 var.export();
@@ -466,7 +466,7 @@ impl ShellEnvironment {
             var.assign_at_index(index, value, AssignmentMode::Replace)?;
             updater(var)
         } else {
-            let mut var = ShellVariable::new(ShellValue::Unset(ShellValueUnsetType::Untyped));
+            let mut var = ShellVariable::new(ShellValue::Unset(DeclaredShape::Untyped));
             var.assign(
                 variables::ShellValueLiteral::Array(variables::ArrayLiteral(vec![(
                     Some(index),

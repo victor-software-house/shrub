@@ -102,7 +102,7 @@ impl HistoryCommand {
 
             if offset > 0 {
                 // Convert to 0-based index.
-                if !usize::try_from(offset - 1).is_ok_and(|index| history.remove_nth_item(index)) {
+                if !usize::try_from(offset - 1).is_ok_and(|index| history.remove_nth_event(index)) {
                     writeln!(stderr, "index past end of history")?;
                     return Ok(ExecutionExitCode::InvalidUsage.into());
                 }
@@ -116,7 +116,7 @@ impl HistoryCommand {
                     return Ok(ExecutionExitCode::InvalidUsage.into());
                 };
 
-                let _ = history.remove_nth_item(index);
+                let _ = history.remove_nth_event(index);
             }
 
             return Ok(ExecutionResult::success());

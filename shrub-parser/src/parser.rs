@@ -309,7 +309,7 @@ pub fn parse_tokens(tokens: &[Token], options: &ParserOptions) -> Result<ast::Pr
 ///
 /// * `input` - The text to parse.
 /// * `options` - The options to use when parsing.
-pub(crate) fn parse_compound_assignment_value(
+pub(crate) fn parse_compound_assignment(
     input: &str,
     options: &ParserOptions,
 ) -> Option<Vec<String>> {

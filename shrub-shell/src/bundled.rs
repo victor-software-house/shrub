@@ -34,7 +34,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use shrub_core::ExecutionExitCode;
-use shrub_core::builtins::{BoxFuture, ContentOptions, ContentType, Registration};
+use shrub_core::builtins::{BoxFuture, ContentOptions, HelpFormat, Registration};
 use shrub_core::commands::{self, CommandArg, ExecutionContext};
 use shrub_core::extensions::ShellExtensions;
 
@@ -162,18 +162,18 @@ fn self_exe() -> Option<&'static PathBuf> {
 )]
 fn shim_content(
     name: &str,
-    content_type: ContentType,
+    content_type: HelpFormat,
     _options: &ContentOptions,
 ) -> Result<String, shrub_core::Error> {
     match content_type {
-        ContentType::ShortDescription => Ok(format!("{name} - bundled command")),
-        ContentType::DetailedHelp => Ok(format!(
+        HelpFormat::ShortDescription => Ok(format!("{name} - bundled command")),
+        HelpFormat::DetailedHelp => Ok(format!(
             "{name} - bundled command (executes via `shrub {DISPATCH_FLAG} {name}`)\n"
         )),
         // A bundled command never contributes its own short-usage or man page
         // through this path; detailed help comes from the bundled utility
         // itself (`shrub <DISPATCH_FLAG> <name> --help` or equivalent).
-        ContentType::ShortUsage | ContentType::ManPage => Ok(String::new()),
+        HelpFormat::ShortUsage | HelpFormat::ManPage => Ok(String::new()),
     }
 }
 

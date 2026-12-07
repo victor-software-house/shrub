@@ -275,14 +275,14 @@ impl ResourceDescription {
         }
     }
 
-    fn set(&self, limit: Limit, value: LimitValue) -> io::Result<()> {
+    fn set(&self, limit: Limit, value: LimitArgument) -> io::Result<()> {
         let (soft, hard) = self.resource.get()?;
         let value = match value {
-            LimitValue::Soft => soft,
-            LimitValue::Hard => hard,
-            LimitValue::Unlimited => rlimit::INFINITY,
-            LimitValue::Value(v) => v * self.unit.scale(),
-            LimitValue::Unset => return Ok(()),
+            LimitArgument::Soft => soft,
+            LimitArgument::Hard => hard,
+            LimitArgument::Unlimited => rlimit::INFINITY,
+            LimitArgument::Value(v) => v * self.unit.scale(),
+            LimitArgument::Unset => return Ok(()),
         };
 
         match limit {
@@ -336,7 +336,7 @@ impl IntoResettable<StyledStr> for ResourceDescription {
 }
 
 #[derive(Debug, Clone, Copy)]
-enum LimitValue {
+enum LimitArgument {
     Unset,
     Unlimited,
     Soft,
@@ -344,7 +344,7 @@ enum LimitValue {
     Value(u64),
 }
 
-impl FromStr for LimitValue {
+impl FromStr for LimitArgument {
     type Err = <u64 as FromStr>::Err;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let v = match s {
@@ -375,70 +375,70 @@ pub(crate) struct ULimitCommand {
     all: bool,
     /// the maximum socket buffer size
     #[arg(short = 'b', default_missing_value = "", num_args(0..=1), help = ResourceDescription::SBSIZE)]
-    sbsize: Option<LimitValue>,
+    sbsize: Option<LimitArgument>,
     /// the maximum size of core files created
     #[arg(short = 'c', default_missing_value = "", num_args(0..=1), help = ResourceDescription::CORE)]
-    core: Option<LimitValue>,
+    core: Option<LimitArgument>,
     /// the maximum size of a process's data segment
     #[arg(short = 'd', default_missing_value = "", num_args(0..=1), help = ResourceDescription::DATA)]
-    data: Option<LimitValue>,
+    data: Option<LimitArgument>,
     /// the maximum scheduling priority (`nice`)
     #[arg(short = 'e', default_missing_value = "", num_args(0..=1), help = ResourceDescription::NICE)]
-    nice: Option<LimitValue>,
+    nice: Option<LimitArgument>,
     /// the maximum size of files written by the shell and its children
     #[arg(short = 'f', default_missing_value = "", num_args(0..=1), help = ResourceDescription::FSIZE)]
-    file_size: Option<LimitValue>,
+    file_size: Option<LimitArgument>,
     /// the maximum number of pending signals
     #[arg(short = 'i', default_missing_value = "", num_args(0..=1), help = ResourceDescription::SIGPENDING)]
-    sigpending: Option<LimitValue>,
+    sigpending: Option<LimitArgument>,
     /// the maximum size a process may lock into memory
     #[arg(short = 'l', default_missing_value = "", num_args(0..=1), help = ResourceDescription::MEMLOCK)]
-    memlock: Option<LimitValue>,
+    memlock: Option<LimitArgument>,
     /// the maximum number of kqueues allocated for this process
     #[arg(short = 'k', default_missing_value = "", num_args(0..=1), help = ResourceDescription::KQUEUES)]
-    kqueues: Option<LimitValue>,
+    kqueues: Option<LimitArgument>,
     /// the maximum resident set size
     #[arg(short = 'm', default_missing_value = "", num_args(0..=1), help = ResourceDescription::RSS)]
-    rss: Option<LimitValue>,
+    rss: Option<LimitArgument>,
     /// the maximum number of open file descriptors
     #[arg(short = 'n', default_missing_value = "", num_args(0..=1), help = ResourceDescription::NOFILE)]
-    file_open: Option<LimitValue>,
+    file_open: Option<LimitArgument>,
     /// the pipe buffer size
     #[arg(short = 'p', default_missing_value = "", num_args(0..=1), help = ResourceDescription::PIPE)]
-    pipe: Option<LimitValue>,
+    pipe: Option<LimitArgument>,
     /// the maximum number of bytes in POSIX message queues
     #[arg(short = 'q', default_missing_value = "", num_args(0..=1), help = ResourceDescription::MSGQUEUE)]
-    msgqueue: Option<LimitValue>,
+    msgqueue: Option<LimitArgument>,
     /// the maximum real-time scheduling priority
     #[arg(short = 'r', default_missing_value = "", num_args(0..=1), help = ResourceDescription::RTPRIO)]
-    rtprio: Option<LimitValue>,
+    rtprio: Option<LimitArgument>,
     /// the maximum stack size
     #[arg(short = 's', default_missing_value = "", num_args(0..=1), help = ResourceDescription::STACK)]
-    stack: Option<LimitValue>,
+    stack: Option<LimitArgument>,
     /// the maximum amount of cpu time in seconds
     #[arg(short = 't', default_missing_value = "", num_args(0..=1), help = ResourceDescription::CPU)]
-    cpu: Option<LimitValue>,
+    cpu: Option<LimitArgument>,
     /// the size of virtual memory
     #[arg(short = 'u', default_missing_value = "", num_args(0..=1), help = ResourceDescription::NPROC)]
-    nproc: Option<LimitValue>,
+    nproc: Option<LimitArgument>,
     /// the size of virtual memory
     #[arg(short = 'v', default_missing_value = "", num_args(0..=1), help = ResourceDescription::VMEM)]
-    vmem: Option<LimitValue>,
+    vmem: Option<LimitArgument>,
     /// the maximum number of file locks
     #[arg(short = 'x', default_missing_value = "", num_args(0..=1), help = ResourceDescription::LOCKS)]
-    file_lock: Option<LimitValue>,
+    file_lock: Option<LimitArgument>,
     /// the maximum number of pseudoterminals
     #[arg(short = 'P', default_missing_value = "", num_args(0..=1), help = ResourceDescription::NPTS)]
-    npts: Option<LimitValue>,
+    npts: Option<LimitArgument>,
     /// real-time non-blocking time
     #[arg(short = 'R', default_missing_value = "", num_args(0..=1), help = ResourceDescription::RTTIME)]
-    rttime: Option<LimitValue>,
+    rttime: Option<LimitArgument>,
     /// the maximum number of threads
     #[arg(short = 'T', default_missing_value = "", num_args(0..=1), help = ResourceDescription::THREADS)]
-    threads: Option<LimitValue>,
+    threads: Option<LimitArgument>,
 
     /// argument for the implicit limit (`-f`)
-    limit: Option<LimitValue>,
+    limit: Option<LimitArgument>,
 }
 
 impl builtins::Command for ULimitCommand {
@@ -454,7 +454,7 @@ impl builtins::Command for ULimitCommand {
 
         let mut set_or_get = |val, descr| {
             match val {
-                Some(LimitValue::Unset) => resources_to_get.push(descr),
+                Some(LimitArgument::Unset) => resources_to_get.push(descr),
                 Some(v) => resources_to_set.push((descr, v)),
                 None => {}
             }

@@ -307,7 +307,7 @@ impl ShellVariable {
                 (ShellValue::Unset(_), ShellValueLiteral::Array(_))
                 | (
                     ShellValue::Unset(
-                        ShellValueUnsetType::IndexedArray | ShellValueUnsetType::AssociativeArray,
+                        DeclaredShape::IndexedArray | DeclaredShape::AssociativeArray,
                     ),
                     _,
                 ) => {
@@ -391,7 +391,7 @@ impl ShellVariable {
                     ShellValue::IndexedArray(_)
                     | ShellValue::AssociativeArray(_)
                     | ShellValue::Unset(
-                        ShellValueUnsetType::AssociativeArray | ShellValueUnsetType::IndexedArray,
+                        DeclaredShape::AssociativeArray | DeclaredShape::IndexedArray,
                     ),
                     ShellValueLiteral::Scalar(s),
                 ) => self.assign_at_index(String::from("0"), s, AssignmentMode::Replace),
@@ -402,9 +402,7 @@ impl ShellVariable {
                 // string-holding variable.
                 (
                     ShellValue::IndexedArray(_)
-                    | ShellValue::Unset(
-                        ShellValueUnsetType::IndexedArray | ShellValueUnsetType::Untyped,
-                    )
+                    | ShellValue::Unset(DeclaredShape::IndexedArray | DeclaredShape::Untyped)
                     | ShellValue::String(_)
                     | ShellValue::Dynamic {
                         getter: _,
@@ -420,7 +418,7 @@ impl ShellVariable {
                 // then preserve the array type.
                 (
                     ShellValue::AssociativeArray(_)
-                    | ShellValue::Unset(ShellValueUnsetType::AssociativeArray),
+                    | ShellValue::Unset(DeclaredShape::AssociativeArray),
                     ShellValueLiteral::Array(literal_values),
                 ) => {
                     self.value = ShellValue::associative_array_from_literals(literal_values)?;
@@ -602,10 +600,8 @@ impl ShellVariable {
     pub fn unset_index(&mut self, index: &str) -> Result<bool, error::Error> {
         match &mut self.value {
             ShellValue::Unset(ty) => match ty {
-                ShellValueUnsetType::Untyped => Err(error::ErrorKind::NotArray.into()),
-                ShellValueUnsetType::AssociativeArray | ShellValueUnsetType::IndexedArray => {
-                    Ok(false)
-                }
+                DeclaredShape::Untyped => Err(error::ErrorKind::NotArray.into()),
+                DeclaredShape::AssociativeArray | DeclaredShape::IndexedArray => Ok(false),
             },
             ShellValue::String(_) => Err(error::ErrorKind::NotArray.into()),
             ShellValue::AssociativeArray(values) => Ok(values.remove(index).is_some()),
@@ -696,7 +692,7 @@ type DynamicValueSetter = fn(&dyn ShellState) -> ();
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ShellValue {
     /// A value that has been typed but not yet set.
-    Unset(ShellValueUnsetType),
+    Unset(DeclaredShape),
     /// A string.
     String(String),
     /// An associative array.
@@ -735,7 +731,7 @@ fn default_dynamic_value_setter() -> DynamicValueSetter {
 /// The type of an unset shell value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum ShellValueUnsetType {
+pub enum DeclaredShape {
     /// The value is untyped.
     Untyped,
     /// The value is an associative array.
@@ -827,7 +823,7 @@ impl ShellValue {
     pub const fn is_indexed_array(&self) -> bool {
         matches!(
             self,
-            Self::IndexedArray(_) | Self::Unset(ShellValueUnsetType::IndexedArray)
+            Self::IndexedArray(_) | Self::Unset(DeclaredShape::IndexedArray)
         )
     }
 
@@ -837,7 +833,7 @@ impl ShellValue {
     pub const fn is_associative_array(&self) -> bool {
         matches!(
             self,
-            Self::AssociativeArray(_) | Self::Unset(ShellValueUnsetType::AssociativeArray)
+            Self::AssociativeArray(_) | Self::Unset(DeclaredShape::AssociativeArray)
         )
     }
 

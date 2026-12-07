@@ -103,7 +103,7 @@ pub enum TildeExpr {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub enum ParameterTestType {
+pub enum ParameterTest {
     /// Check for unset or null.
     UnsetOrNull,
     /// Check for unset.
@@ -226,7 +226,7 @@ pub enum ParameterExpr {
         /// for the expansion.
         indirect: bool,
         /// The type of test to perform.
-        test_type: ParameterTestType,
+        test_type: ParameterTest,
         /// Default value to conditionally use.
         default_value: Option<String>,
     },
@@ -239,7 +239,7 @@ pub enum ParameterExpr {
         /// for the expansion.
         indirect: bool,
         /// The type of test to perform.
-        test_type: ParameterTestType,
+        test_type: ParameterTest,
         /// Default value to conditionally assign.
         default_value: Option<String>,
     },
@@ -252,7 +252,7 @@ pub enum ParameterExpr {
         /// for the expansion.
         indirect: bool,
         /// The type of test to perform.
-        test_type: ParameterTestType,
+        test_type: ParameterTest,
         /// Error message to conditionally yield.
         error_message: Option<String>,
     },
@@ -265,7 +265,7 @@ pub enum ParameterExpr {
         /// for the expansion.
         indirect: bool,
         /// The type of test to perform.
-        test_type: ParameterTestType,
+        test_type: ParameterTest,
         /// Alternative value to conditionally use.
         alternative_value: Option<String>,
     },
@@ -410,7 +410,7 @@ pub enum ParameterExpr {
         /// Replacement string.
         replacement: Option<String>,
         /// Kind of match to perform.
-        match_kind: SubstringMatchKind,
+        match_kind: MatchScope,
     },
     /// Select variable names from the environment with a given prefix.
     VariableNames {
@@ -434,7 +434,7 @@ pub enum ParameterExpr {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub enum SubstringMatchKind {
+pub enum MatchScope {
     /// Match the prefix of the string.
     Prefix,
     /// Match the suffix of the string.
@@ -627,7 +627,7 @@ pub fn parse_brace_expansions(
 /// Parses a scalar assignment from a given word.
 ///
 /// A parenthesized value is treated as scalar text; see
-/// [`parse_compound_assignment_value`] for reinterpreting such a value as a
+/// [`parse_compound_assignment`] for reinterpreting such a value as a
 /// compound one.
 ///
 /// # Arguments
@@ -661,11 +661,11 @@ pub fn parse_scalar_assignment(
 ///   parentheses.
 /// * `options` - The parser options to use.
 #[must_use]
-pub fn parse_compound_assignment_value(
+pub fn parse_compound_assignment(
     value: &str,
     options: &ParserOptions,
 ) -> Option<Vec<(Option<ast::Word>, ast::Word)>> {
-    let elements = parser::parse_compound_assignment_value(value, options)?;
+    let elements = parser::parse_compound_assignment(value, options)?;
     parse_array_elements(elements.iter(), options).ok()
 }
 
@@ -1111,12 +1111,12 @@ peg::parser! {
                 ParameterExpr::Parameter { parameter, indirect }
             }
 
-        rule parameter_test_type() -> ParameterTestType =
+        rule parameter_test_type() -> ParameterTest =
             colon:":"? {
                 if colon.is_some() {
-                    ParameterTestType::UnsetOrNull
+                    ParameterTest::UnsetOrNull
                 } else {
-                    ParameterTestType::Unset
+                    ParameterTest::Unset
                 }
             }
 
@@ -1140,16 +1140,16 @@ peg::parser! {
                 ParameterExpr::VariableNames { prefix: prefix.to_owned(), concatenate: false }
             } /
             indirect:parameter_indirection() parameter:parameter() "/#" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: SubstringMatchKind::Prefix }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: MatchScope::Prefix }
             } /
             indirect:parameter_indirection() parameter:parameter() "/%" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: SubstringMatchKind::Suffix }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: MatchScope::Suffix }
             } /
             indirect:parameter_indirection() parameter:parameter() "//" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: SubstringMatchKind::Anywhere }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: MatchScope::Anywhere }
             } /
             indirect:parameter_indirection() parameter:parameter() "/" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: SubstringMatchKind::FirstOccurrence }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: MatchScope::FirstOccurrence }
             } /
             indirect:parameter_indirection() parameter:parameter() "^^" pattern:parameter_expression_word()? {
                 ParameterExpr::UppercasePattern { parameter, indirect, pattern }
@@ -1759,9 +1759,9 @@ mod tests {
     }
 
     #[test]
-    fn parse_compound_assignment_value() {
+    fn parse_compound_assignment() {
         let options = ParserOptions::default();
-        let parse = |value| super::parse_compound_assignment_value(value, &options);
+        let parse = |value| super::parse_compound_assignment(value, &options);
 
         assert_matches!(parse("()").as_deref(), Some([]));
 

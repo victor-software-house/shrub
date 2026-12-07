@@ -2,7 +2,7 @@ use std::io::Write;
 
 use clap::Parser;
 use itertools::Itertools;
-use shrub_core::namedoptions::ShellOptionKind;
+use shrub_core::namedoptions::OptionNamespace;
 use shrub_core::{ExecutionExitCode, ExecutionResult, builtins, namedoptions};
 
 /// Manage shopt-style options.
@@ -58,11 +58,11 @@ impl builtins::Command for ShoptCommand {
 
             // Enumerate all options of the selected type.
             let options = if self.set_o_names_only {
-                namedoptions::options(ShellOptionKind::SetO)
+                namedoptions::options(OptionNamespace::SetO)
                     .iter()
                     .sorted_by_key(|opt| opt.name)
             } else {
-                namedoptions::options(ShellOptionKind::Shopt)
+                namedoptions::options(OptionNamespace::Shopt)
                     .iter()
                     .sorted_by_key(|opt| opt.name)
             };
@@ -97,9 +97,9 @@ impl builtins::Command for ShoptCommand {
             // Enumerate only the specified options.
             for option_name in &self.options {
                 let option_definition = if self.set_o_names_only {
-                    namedoptions::options(ShellOptionKind::SetO).get(option_name.as_str())
+                    namedoptions::options(OptionNamespace::SetO).get(option_name.as_str())
                 } else {
-                    namedoptions::options(ShellOptionKind::Shopt).get(option_name.as_str())
+                    namedoptions::options(OptionNamespace::Shopt).get(option_name.as_str())
                 };
 
                 if let Some(option_definition) = option_definition {

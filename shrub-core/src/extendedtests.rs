@@ -176,7 +176,7 @@ pub(crate) fn apply_unary_predicate_to_str(
         }
         ast::UnaryPredicate::ShellOptionEnabled => {
             let shopt_name = operand;
-            Ok(namedoptions::options(namedoptions::ShellOptionKind::SetO)
+            Ok(namedoptions::options(namedoptions::OptionNamespace::SetO)
                 .get(shopt_name)
                 .is_some_and(|option| option.get(shell.options())))
         }

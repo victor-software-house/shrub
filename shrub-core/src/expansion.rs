@@ -9,15 +9,15 @@ use itertools::Itertools;
 use shrub_parser::ast::UnexpandedArithmeticExpr;
 use shrub_parser::word;
 use shrub_parser::word::{
-    Parameter, ParameterExpr, ParameterTestType, ParameterTransformOp, SpecialParameter,
-    SubstringMatchKind, TildeExpr, WordPiece, WordPieceWithSource,
+    MatchScope, Parameter, ParameterExpr, ParameterTest, ParameterTransformOp, SpecialParameter,
+    TildeExpr, WordPiece, WordPieceWithSource,
 };
 
 use crate::arithmetic::ExpandAndEvaluate;
 use crate::patterns::MatchSpan;
 use crate::regex::{Regex, RegexPiece};
 use crate::shell::Shell;
-use crate::variables::{self, ShellValue, ShellValueUnsetType, ShellVariable};
+use crate::variables::{self, DeclaredShape, ShellValue, ShellVariable};
 use crate::{
     ExecutionParameters, arithmetic, braceexpansion, commands, env, error, escape, extensions,
     patterns, prompt, sys, trace_categories,
@@ -95,7 +95,7 @@ pub(crate) const DOUBLE_QUOTED_ESCAPE_CHARS: &[char] = &['\\', '$', '`', '"', '\
 /// consult this to decide whether they address characters or elements, via the
 /// methods below.
 #[derive(Clone, Debug)]
-enum ExpansionKind {
+enum ExpansionShape {
     /// A single string; addressed by character.
     String,
     /// The elements of an indexed array, along with their subscripts in
@@ -111,7 +111,7 @@ enum ExpansionKind {
     ScalarAsArray,
 }
 
-impl ExpansionKind {
+impl ExpansionShape {
     /// Returns whether `${x:offset:length}` rejects a negative length, which
     /// bash does for every real array form.
     const fn is_array(&self) -> bool {
@@ -177,7 +177,7 @@ impl ExpansionKind {
 struct Expansion {
     fields: Vec<WordField>,
     concatenate: bool,
-    kind: ExpansionKind,
+    kind: ExpansionShape,
     undefined: bool,
 }
 
@@ -186,7 +186,7 @@ impl Default for Expansion {
         Self {
             fields: vec![],
             concatenate: true,
-            kind: ExpansionKind::String,
+            kind: ExpansionShape::String,
             undefined: false,
         }
     }
@@ -238,7 +238,7 @@ impl Expansion {
             fields: vec![WordField::from(String::new())],
             concatenate: true,
             undefined: true,
-            kind: ExpansionKind::String,
+            kind: ExpansionShape::String,
         }
     }
 
@@ -1105,7 +1105,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                     fields,
                     concatenate: false,
                     undefined: false,
-                    kind: ExpansionKind::String,
+                    kind: ExpansionShape::String,
                 }
             }
             WordPiece::TildeExpansion(tilde_expr) => Expansion::from(ExpansionPiece::Unsplittable(
@@ -1333,7 +1333,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
 
                 match (test_type, expanded_parameter.classify()) {
                     (_, ParameterState::NonZeroLength)
-                    | (ParameterTestType::Unset, ParameterState::DefinedEmptyString) => {
+                    | (ParameterTest::Unset, ParameterState::DefinedEmptyString) => {
                         Ok(expanded_parameter)
                     }
                     _ => Ok(self.expand_parameter_word(default_value).await?),
@@ -1353,7 +1353,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
 
                 match (test_type, expanded_parameter.classify()) {
                     (_, ParameterState::NonZeroLength)
-                    | (ParameterTestType::Unset, ParameterState::DefinedEmptyString) => {
+                    | (ParameterTest::Unset, ParameterState::DefinedEmptyString) => {
                         Ok(expanded_parameter)
                     }
                     _ => {
@@ -1379,7 +1379,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
 
                 match (test_type, expanded_parameter.classify()) {
                     (_, ParameterState::NonZeroLength)
-                    | (ParameterTestType::Unset, ParameterState::DefinedEmptyString) => {
+                    | (ParameterTest::Unset, ParameterState::DefinedEmptyString) => {
                         Ok(expanded_parameter)
                     }
                     _ => {
@@ -1406,7 +1406,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
 
                 match (test_type, expanded_parameter.classify()) {
                     (_, ParameterState::NonZeroLength)
-                    | (ParameterTestType::Unset, ParameterState::DefinedEmptyString) => {
+                    | (ParameterTest::Unset, ParameterState::DefinedEmptyString) => {
                         Ok(self.expand_parameter_word(alternative_value).await?)
                     }
                     _ => Ok(Expansion::from(String::new())),
@@ -1804,7 +1804,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                             .map(|name| WordField(vec![ExpansionPiece::Splittable(name)]))
                             .collect(),
                         concatenate,
-                        kind: ExpansionKind::ElementList,
+                        kind: ExpansionShape::ElementList,
                         undefined: false,
                     })
                 }
@@ -1825,7 +1825,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                         .map(|key| WordField(vec![ExpansionPiece::Splittable(key)]))
                         .collect(),
                     concatenate,
-                    kind: ExpansionKind::ElementList,
+                    kind: ExpansionShape::ElementList,
                     undefined: false,
                 })
             }
@@ -2048,11 +2048,11 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                             // so it needs the subscripts themselves and not
                             // just the element count.
                             ShellValue::IndexedArray(array) => {
-                                ExpansionKind::IndexedArray(array.keys().copied().collect())
+                                ExpansionShape::IndexedArray(array.keys().copied().collect())
                             }
                             // A scalar written `${x[@]}`: bash slices it as a
                             // string.
-                            ShellValue::String(_) => ExpansionKind::ScalarAsArray,
+                            ShellValue::String(_) => ExpansionShape::ScalarAsArray,
                             // Associative arrays land here. bash documents
                             // substring expansion of one as producing undefined
                             // results -- it selects from an offset of 1 rather
@@ -2063,7 +2063,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                             | ShellValue::Dynamic {
                                 getter: _,
                                 setter: _,
-                            } => ExpansionKind::ElementList,
+                            } => ExpansionShape::ElementList,
                         },
                         undefined: false,
                     })
@@ -2071,7 +2071,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                     Ok(Expansion {
                         fields: vec![],
                         concatenate: *concatenate,
-                        kind: ExpansionKind::ElementList,
+                        kind: ExpansionShape::ElementList,
                         undefined: false,
                     })
                 }
@@ -2090,7 +2090,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
             matches!(
                 var.value(),
                 ShellValue::AssociativeArray(_)
-                    | ShellValue::Unset(ShellValueUnsetType::AssociativeArray)
+                    | ShellValue::Unset(DeclaredShape::AssociativeArray)
             )
         } else {
             false
@@ -2115,7 +2115,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                     FieldSource::List,
                 ),
                 concatenate: *concatenate,
-                kind: ExpansionKind::ElementList,
+                kind: ExpansionShape::ElementList,
                 undefined: false,
             },
             SpecialParameter::PositionalParameterCount => {
@@ -2206,14 +2206,14 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         s: &str,
         regex: &fancy_regex::Regex,
         replacement: &str,
-        match_kind: &SubstringMatchKind,
+        match_kind: &MatchScope,
     ) -> String {
         match match_kind {
-            SubstringMatchKind::Prefix
-            | SubstringMatchKind::Suffix
-            | SubstringMatchKind::FirstOccurrence => regex.replace(s, replacement).into_owned(),
+            MatchScope::Prefix | MatchScope::Suffix | MatchScope::FirstOccurrence => {
+                regex.replace(s, replacement).into_owned()
+            }
 
-            SubstringMatchKind::Anywhere => regex.replace_all(s, replacement).into_owned(),
+            MatchScope::Anywhere => regex.replace_all(s, replacement).into_owned(),
         }
     }
 

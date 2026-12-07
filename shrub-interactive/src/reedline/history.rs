@@ -200,7 +200,7 @@ fn reedline_history_query_into_shrub(query: reedline::SearchQuery) -> reedline::
             reedline::SearchDirection::Forward => Direction::Forward,
             reedline::SearchDirection::Backward => Direction::Backward,
         },
-        max_items: query.limit,
+        max_events: query.limit,
         not_at_or_before_id: if matches!(query.direction, reedline::SearchDirection::Backward) {
             query.end_id.map(|id| id.0)
         } else {
@@ -289,7 +289,7 @@ mod tests {
 
     /// A count is of the items that match the query.
     #[tokio::test(flavor = "multi_thread")]
-    async fn count_counts_matching_items() -> Result<(), Box<dyn error::Error>> {
+    async fn count_counts_matching_events() -> Result<(), Box<dyn error::Error>> {
         // An interactive shell keeps history; with no HISTFILE, it's not loaded
         // or saved.
         let mut shell = shrub_core::Shell::builder()

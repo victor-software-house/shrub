@@ -124,13 +124,13 @@ impl HelpCommand {
         registration: &builtins::Registration<SE>,
     ) -> Result<(), shrub_core::Error> {
         let content_type = if self.short_description {
-            builtins::ContentType::ShortDescription
+            builtins::HelpFormat::ShortDescription
         } else if self.man_page_style {
-            builtins::ContentType::ManPage
+            builtins::HelpFormat::ManPage
         } else if self.short_usage {
-            builtins::ContentType::ShortUsage
+            builtins::HelpFormat::ShortUsage
         } else {
-            builtins::ContentType::DetailedHelp
+            builtins::HelpFormat::DetailedHelp
         };
 
         let Some(mut stdout) = context.try_fd(OpenFiles::STDOUT_FD) else {

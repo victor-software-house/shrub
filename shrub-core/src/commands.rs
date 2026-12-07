@@ -1003,7 +1003,7 @@ fn try_unwrap_bare_input_redir_program(program: &ast::Program) -> Option<&ast::I
 
     // ...and exactly one prefix containing an I/O redirect...
     let prefix = simple_cmd.prefix.as_ref()?;
-    let [ast::CommandPrefixOrSuffixItem::IoRedirect(redir)] = prefix.0.as_slice() else {
+    let [ast::CommandAffix::IoRedirect(redir)] = prefix.0.as_slice() else {
         return None;
     };
 
@@ -1011,7 +1011,7 @@ fn try_unwrap_bare_input_redir_program(program: &ast::Program) -> Option<&ast::I
     match redir {
         ast::IoRedirect::File(
             fd,
-            ast::IoFileRedirectKind::Read,
+            ast::IoFileRedirectOperator::Read,
             ast::IoFileRedirectTarget::Filename(..),
         ) if fd.is_none_or(|fd| fd == OpenFiles::STDIN_FD) => Some(redir),
         ast::IoRedirect::File(..)

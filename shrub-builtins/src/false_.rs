@@ -6,14 +6,14 @@ pub(crate) struct FalseCommand {}
 impl builtins::SimpleCommand for FalseCommand {
     fn get_content(
         _name: &str,
-        content_type: builtins::ContentType,
+        content_type: builtins::HelpFormat,
         _options: &builtins::ContentOptions,
     ) -> Result<String, shrub_core::Error> {
         match content_type {
-            builtins::ContentType::DetailedHelp => Ok("Returns a failure exit status.".into()),
-            builtins::ContentType::ShortUsage => Ok("false".into()),
-            builtins::ContentType::ShortDescription => Ok("false - fail".into()),
-            builtins::ContentType::ManPage => error::unimp("man page not yet implemented"),
+            builtins::HelpFormat::DetailedHelp => Ok("Returns a failure exit status.".into()),
+            builtins::HelpFormat::ShortUsage => Ok("false".into()),
+            builtins::HelpFormat::ShortDescription => Ok("false - fail".into()),
+            builtins::HelpFormat::ManPage => error::unimp("man page not yet implemented"),
         }
     }
 

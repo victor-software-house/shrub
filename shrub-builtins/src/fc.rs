@@ -148,7 +148,7 @@ impl FcCommand {
             .shell
             .history_mut()
             .ok_or_else(|| shrub_core::Error::from(shrub_core::ErrorKind::HistoryNotEnabled))?;
-        history_mut.remove_nth_item(history_mut.count().saturating_sub(1));
+        history_mut.remove_nth_event(history_mut.count().saturating_sub(1));
 
         let source_info = shrub_core::SourceInfo::from("(history)");
 

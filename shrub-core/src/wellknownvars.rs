@@ -9,7 +9,7 @@ use std::{env, time};
 
 use rand::RngExt as _;
 
-use crate::callstack::{Frame, FrameType, ScriptCallType};
+use crate::callstack::{Frame, FrameOrigin, ScriptInvocation};
 use crate::shell::ShellState;
 use crate::{Shell, ShellValue, ShellVariable, error, extensions, sys, variables};
 
@@ -142,7 +142,7 @@ pub(crate) fn init_well_known_vars(
     shell.env_mut().set_global(
         "BASH_ARGC",
         ShellVariable::new(ShellValue::Dynamic {
-            getter: |shell| get_bash_argc_value(shell),
+            getter: |shell| bash_argc(shell),
             setter: |_| (),
         }),
     )?;
@@ -151,7 +151,7 @@ pub(crate) fn init_well_known_vars(
     shell.env_mut().set_global(
         "BASH_ARGV",
         ShellVariable::new(ShellValue::Dynamic {
-            getter: |shell| get_bash_argv_value(shell),
+            getter: |shell| bash_argv(shell),
             setter: |_| (),
         }),
     )?;
@@ -190,7 +190,7 @@ pub(crate) fn init_well_known_vars(
     shell.env_mut().set_global(
         "BASH_LINENO",
         ShellVariable::new(ShellValue::Dynamic {
-            getter: |shell| get_bash_lineno_value(shell),
+            getter: |shell| bash_lineno(shell),
             setter: |_| (),
         }),
     )?;
@@ -199,7 +199,7 @@ pub(crate) fn init_well_known_vars(
     shell.env_mut().set_global(
         "BASH_SOURCE",
         ShellVariable::new(ShellValue::Dynamic {
-            getter: |shell| get_bash_source_value(shell),
+            getter: |shell| bash_source(shell),
             setter: |_| (),
         }),
     )?;
@@ -397,7 +397,7 @@ pub(crate) fn init_well_known_vars(
     // OLDPWD (initialization)
     if !shell.env().is_set("OLDPWD") {
         let mut oldpwd_var =
-            ShellVariable::new(ShellValue::Unset(variables::ShellValueUnsetType::Untyped));
+            ShellVariable::new(ShellValue::Unset(variables::DeclaredShape::Untyped));
         oldpwd_var.export();
         shell.env_mut().set_global("OLDPWD", oldpwd_var)?;
     }
@@ -523,7 +523,7 @@ pub(crate) fn init_well_known_vars(
 
     // SRANDOM
     let mut random_var = ShellVariable::new(ShellValue::Dynamic {
-        getter: get_srandom_value,
+        getter: srandom,
         setter: |_| (),
     });
     random_var.treat_as_integer();
@@ -599,7 +599,7 @@ fn get_random_value(_shell: &dyn ShellState) -> ShellValue {
     str.into()
 }
 
-fn get_srandom_value(_shell: &dyn ShellState) -> ShellValue {
+fn srandom(_shell: &dyn ShellState) -> ShellValue {
     let mut rng = rand::rng();
     let num: u32 = rng.random();
     let str = num.to_string();
@@ -610,41 +610,41 @@ fn get_funcname_value(shell: &dyn ShellState) -> ShellValue {
     let stack = shell.call_stack();
 
     if stack.iter_function_calls().next().is_none() {
-        ShellValue::Unset(variables::ShellValueUnsetType::IndexedArray)
+        ShellValue::Unset(variables::DeclaredShape::IndexedArray)
     } else {
         // When in a function, include both functions and sourced scripts in the
         // stack
         stack
             .iter()
             .filter_map(|frame| match &frame.origin {
-                FrameType::Function(func) => Some(func.function_name.as_str()),
-                FrameType::Script(script) => {
+                FrameOrigin::Function(func) => Some(func.function_name.as_str()),
+                FrameOrigin::Script(script) => {
                     // Only include sourced scripts, not run scripts
-                    matches!(script.call_type, ScriptCallType::Source).then_some("source")
+                    matches!(script.call_type, ScriptInvocation::Source).then_some("source")
                 }
-                FrameType::TrapHandler(_)
-                | FrameType::Eval
-                | FrameType::CommandString
-                | FrameType::InteractiveSession => None,
+                FrameOrigin::TrapHandler(_)
+                | FrameOrigin::Eval
+                | FrameOrigin::CommandString
+                | FrameOrigin::InteractiveSession => None,
             })
             .collect::<Vec<_>>()
             .into()
     }
 }
 
-fn get_bash_lineno_value(shell: &dyn ShellState) -> ShellValue {
+fn bash_lineno(shell: &dyn ShellState) -> ShellValue {
     let stack = shell.call_stack();
 
     // BASH_LINENO[$i] contains the line number where FUNCNAME[$i] was called
     // This is extracted from the call_site of each frame
     if stack.iter_function_calls().next().is_none() {
-        ShellValue::Unset(variables::ShellValueUnsetType::IndexedArray)
+        ShellValue::Unset(variables::DeclaredShape::IndexedArray)
     } else {
         stack
             .iter()
             .enumerate()
             .filter_map(|(frame_idx, frame)| match &frame.origin {
-                FrameType::Function(..) | FrameType::Script(..) => {
+                FrameOrigin::Function(..) | FrameOrigin::Script(..) => {
                     let caller_idx = frame_idx + 1;
                     (caller_idx < stack.depth()).then(|| {
                         let caller_frame = &stack[caller_idx];
@@ -654,17 +654,17 @@ fn get_bash_lineno_value(shell: &dyn ShellState) -> ShellValue {
                             .to_string()
                     })
                 }
-                FrameType::TrapHandler(_)
-                | FrameType::Eval
-                | FrameType::CommandString
-                | FrameType::InteractiveSession => None,
+                FrameOrigin::TrapHandler(_)
+                | FrameOrigin::Eval
+                | FrameOrigin::CommandString
+                | FrameOrigin::InteractiveSession => None,
             })
             .collect::<Vec<_>>()
             .into()
     }
 }
 
-fn get_bash_source_value(shell: &dyn ShellState) -> ShellValue {
+fn bash_source(shell: &dyn ShellState) -> ShellValue {
     let stack = shell.call_stack();
 
     if stack.iter_function_calls().next().is_none() {
@@ -679,17 +679,17 @@ fn get_bash_source_value(shell: &dyn ShellState) -> ShellValue {
         stack
             .iter()
             .filter_map(|frame| match &frame.origin {
-                FrameType::Function(func) => Some(func.function.source().source.clone()),
-                FrameType::Script(script) => {
+                FrameOrigin::Function(func) => Some(func.function.source().source.clone()),
+                FrameOrigin::Script(script) => {
                     // Only include sourced scripts (matching the "source" in
                     // FUNCNAME)
-                    matches!(script.call_type, ScriptCallType::Source)
+                    matches!(script.call_type, ScriptInvocation::Source)
                         .then(|| script.source_info.source.clone())
                 }
-                FrameType::TrapHandler(_)
-                | FrameType::Eval
-                | FrameType::CommandString
-                | FrameType::InteractiveSession => None,
+                FrameOrigin::TrapHandler(_)
+                | FrameOrigin::Eval
+                | FrameOrigin::CommandString
+                | FrameOrigin::InteractiveSession => None,
             })
             .collect::<Vec<_>>()
             .into()
@@ -715,19 +715,19 @@ enum BashArgsFrames {
 /// `.`/`source`) as a single argument, matching bash.
 fn frame_bash_args(frame: &Frame, frames: BashArgsFrames) -> Option<Cow<'_, [String]>> {
     match &frame.origin {
-        FrameType::Script(call)
-            if matches!(call.call_type, ScriptCallType::Source) && frame.args.is_empty() =>
+        FrameOrigin::Script(call)
+            if matches!(call.call_type, ScriptInvocation::Source) && frame.args.is_empty() =>
         {
             Some(Cow::Owned(vec![call.name().into_owned()]))
         }
-        FrameType::Script(_) | FrameType::CommandString | FrameType::InteractiveSession => {
+        FrameOrigin::Script(_) | FrameOrigin::CommandString | FrameOrigin::InteractiveSession => {
             Some(Cow::Borrowed(frame.args.as_slice()))
         }
-        FrameType::Function(..) => match frames {
+        FrameOrigin::Function(..) => match frames {
             BashArgsFrames::Scripts => None,
             BashArgsFrames::ScriptsAndFunctions => Some(Cow::Borrowed(frame.args.as_slice())),
         },
-        FrameType::TrapHandler(_) | FrameType::Eval => None,
+        FrameOrigin::TrapHandler(_) | FrameOrigin::Eval => None,
     }
 }
 
@@ -739,7 +739,7 @@ fn bash_args_suppressed(shell: &dyn ShellState) -> bool {
     !shell.options().enable_debugger && shell.call_stack().in_function()
 }
 
-fn get_bash_argc_value(shell: &dyn ShellState) -> ShellValue {
+fn bash_argc(shell: &dyn ShellState) -> ShellValue {
     if bash_args_suppressed(shell) {
         return ShellValue::indexed_array_from_strs(&[]);
     }
@@ -757,7 +757,7 @@ fn get_bash_argc_value(shell: &dyn ShellState) -> ShellValue {
         .into()
 }
 
-fn get_bash_argv_value(shell: &dyn ShellState) -> ShellValue {
+fn bash_argv(shell: &dyn ShellState) -> ShellValue {
     if bash_args_suppressed(shell) {
         return ShellValue::indexed_array_from_strs(&[]);
     }

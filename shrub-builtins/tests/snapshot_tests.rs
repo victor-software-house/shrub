@@ -21,10 +21,10 @@ use proptest::test_runner::{Config, TestRunner};
 use shrub_builtins::{BuiltinSet, ShellBuilderExt as _};
 use shrub_core::env::EnvironmentScope;
 use shrub_core::snapshot::{
-    NotKept, NotKeptKind, RestoreFailure, RestoreFailureReason, SavedFunction, SavedValue,
-    SavedVariable, ShellSnapshot, SnapshotOptions, StateKind,
+    NotKept, RestoreFailure, RestoreFailureReason, RestoreStep, SavedFunction, SavedValue,
+    SavedVariable, ShellSnapshot, SnapshotOptions, UncopiedResource,
 };
-use shrub_core::variables::{ShellValueUnsetType, ShellVariableUpdateTransform};
+use shrub_core::variables::{DeclaredShape, ShellVariableUpdateTransform};
 use shrub_core::{ProfileLoadBehavior, RcLoadBehavior, Shell, ShellValue, ShellVariable};
 use tokio::runtime::Builder;
 
@@ -88,7 +88,7 @@ async fn a_restored_shell_prints_the_same_state() -> Result<()> {
     assert_eq!(
         snapshot.not_kept,
         vec![NotKept {
-            kind: NotKeptKind::Function,
+            kind: UncopiedResource::Function,
             name: "greet".to_owned(),
         }]
     );
@@ -159,11 +159,11 @@ async fn a_job_and_an_open_descriptor_are_named_as_not_kept() -> Result<()> {
         snapshot.not_kept,
         vec![
             NotKept {
-                kind: NotKeptKind::Job,
+                kind: UncopiedResource::Job,
                 name: "%1 sleep".to_owned(),
             },
             NotKept {
-                kind: NotKeptKind::OpenFile,
+                kind: UncopiedResource::OpenFile,
                 name: "3".to_owned(),
             },
         ]
@@ -296,28 +296,28 @@ async fn an_item_that_cannot_apply_is_reported_and_the_rest_apply() -> Result<()
         failed,
         vec![
             (
-                StateKind::WorkingDir,
+                RestoreStep::WorkingDir,
                 gone.to_string_lossy().as_ref(),
                 RestoreFailureReason::NotADirectory
             ),
-            (StateKind::Variable, "R", RestoreFailureReason::Readonly),
+            (RestoreStep::Variable, "R", RestoreFailureReason::Readonly),
             (
-                StateKind::SetOption,
+                RestoreStep::SetOption,
                 "nosuchoption",
                 RestoreFailureReason::UnknownOption
             ),
             (
-                StateKind::Function,
+                RestoreStep::Function,
                 "broken",
                 RestoreFailureReason::DoesNotParse
             ),
             (
-                StateKind::Trap,
+                RestoreStep::Trap,
                 "NOSUCHSIGNAL",
                 RestoreFailureReason::UnknownSignal
             ),
             (
-                StateKind::DisabledBuiltin,
+                RestoreStep::DisabledBuiltin,
                 "nosuchbuiltin",
                 RestoreFailureReason::UnknownBuiltin
             ),
@@ -370,7 +370,7 @@ async fn a_readonly_pwd_is_reported_as_readonly() -> Result<()> {
         .collect();
     assert_eq!(
         failed,
-        vec![(StateKind::WorkingDir, RestoreFailureReason::Readonly)]
+        vec![(RestoreStep::WorkingDir, RestoreFailureReason::Readonly)]
     );
     assert_eq!(fresh.working_dir(), dir.path());
     Ok(())
@@ -428,9 +428,9 @@ fn text() -> impl Strategy<Value = String> {
 fn drawn() -> impl Strategy<Value = Drawn> {
     let value = prop_oneof![
         prop_oneof![
-            Just(ShellValueUnsetType::Untyped),
-            Just(ShellValueUnsetType::IndexedArray),
-            Just(ShellValueUnsetType::AssociativeArray),
+            Just(DeclaredShape::Untyped),
+            Just(DeclaredShape::IndexedArray),
+            Just(DeclaredShape::AssociativeArray),
         ]
         .prop_map(SavedValue::Unset),
         text().prop_map(SavedValue::String),

@@ -172,9 +172,9 @@ fn quote_printf_q(s: &str) -> String {
     escape::quote(s, &options).into_owned()
 }
 
-type ParsedFormatItem = (format::FormatItem<format::EscapedChar>, bool);
+type FormatDirective = (format::FormatItem<format::EscapedChar>, bool);
 
-fn parse_format_string(format_string: &str) -> Result<Vec<ParsedFormatItem>, Error> {
+fn parse_format_string(format_string: &str) -> Result<Vec<FormatDirective>, Error> {
     let format_items: Result<Vec<_>, _> = format::parse_spec_and_escape(format_string.as_bytes())
         .map(|result| match result {
             Ok(item @ format::FormatItem::Spec(format::Spec::QuotedString { position: _ })) => {

@@ -9,7 +9,7 @@ use crate::callstack::CallStack;
 use crate::env::ShellEnvironment;
 use crate::history::History;
 use crate::options::RuntimeOptions;
-use crate::shell::KeyBindingsHelper;
+use crate::shell::SharedKeyBindings;
 use crate::traps::TrapHandlerConfig;
 use crate::{completion, jobs, openfiles, pathcache};
 
@@ -43,10 +43,10 @@ pub trait ShellState {
     fn aliases_mut(&mut self) -> &mut HashMap<String, String>;
 
     /// Returns the shell's job manager.
-    fn jobs(&self) -> &jobs::JobManager;
+    fn jobs(&self) -> &jobs::JobTable;
 
     /// Returns a mutable reference to the shell's job manager.
-    fn jobs_mut(&mut self) -> &mut jobs::JobManager;
+    fn jobs_mut(&mut self) -> &mut jobs::JobTable;
 
     /// Returns the shell's trap handler configuration.
     fn traps(&self) -> &TrapHandlerConfig;
@@ -111,10 +111,10 @@ pub trait ShellState {
     fn set_last_exit_status(&mut self, status: u8);
 
     /// Returns the key bindings helper for the shell.
-    fn key_bindings(&self) -> Option<&KeyBindingsHelper>;
+    fn key_bindings(&self) -> Option<&SharedKeyBindings>;
 
     /// Sets the key bindings helper for the shell.
-    fn set_key_bindings(&mut self, key_bindings: Option<KeyBindingsHelper>);
+    fn set_key_bindings(&mut self, key_bindings: Option<SharedKeyBindings>);
 
     /// Returns the shell's current working directory.
     fn working_dir(&self) -> &Path;

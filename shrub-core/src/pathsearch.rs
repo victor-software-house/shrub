@@ -58,7 +58,7 @@ where
 
 pub(crate) struct ExecutablePathPrefixSearch<PI> {
     paths: VecDeque<PI>,
-    queued_items: VecDeque<PathBuf>,
+    queued_paths: VecDeque<PathBuf>,
     filename_prefix: String,
     case: CaseSensitivity,
 }
@@ -71,7 +71,7 @@ where
 
     fn next(&mut self) -> Option<Self::Item> {
         // If we already found some items and queued them, then yield one now.
-        if let Some(item) = self.queued_items.pop_front() {
+        if let Some(item) = self.queued_paths.pop_front() {
             return Some(item);
         }
 
@@ -93,16 +93,16 @@ where
                     let entry_path = entry.path();
                     if let Ok(file_type) = entry.file_type() {
                         if file_type.is_file() && entry_path.executable() {
-                            self.queued_items.push_back(entry_path);
+                            self.queued_paths.push_back(entry_path);
                             continue;
                         }
                         if file_type.is_symlink() && entry_path.executable() {
-                            self.queued_items.push_back(entry_path);
+                            self.queued_paths.push_back(entry_path);
                         }
                     }
                 }
             }
-            if let Some(item) = self.queued_items.pop_front() {
+            if let Some(item) = self.queued_paths.pop_front() {
                 return Some(item);
             }
         }
@@ -183,7 +183,7 @@ where
 
     ExecutablePathPrefixSearch {
         paths: paths.collect(),
-        queued_items: VecDeque::new(),
+        queued_paths: VecDeque::new(),
         filename_prefix: stored_prefix,
         case,
     }

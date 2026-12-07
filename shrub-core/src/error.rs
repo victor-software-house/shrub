@@ -119,7 +119,7 @@ pub enum ErrorKind {
 
     /// An unexpected environment scope type was encountered.
     #[error("unexpected environment scope type: expected '{expected}', found '{actual}'")]
-    UnexpectedScopeType {
+    UnexpectedScope {
         /// The expected scope type.
         expected: EnvironmentScope,
         /// The actual scope type.
@@ -326,7 +326,7 @@ pub enum ErrorKind {
 
     /// Too much data was provided to an operation.
     #[error("too much data")]
-    TooMuchData,
+    InputTooLarge,
 
     /// Cannot convert open file to native file descriptor.
     #[error("cannot convert open file to native file descriptor")]
@@ -420,7 +420,7 @@ impl From<&ErrorKind> for results::ExecutionExitCode {
             | ErrorKind::MissingScope
             | ErrorKind::NotBetweenCommands
             | ErrorKind::MissingScopeForNewVariable
-            | ErrorKind::UnexpectedScopeType {
+            | ErrorKind::UnexpectedScope {
                 expected: _,
                 actual: _,
             }
@@ -471,7 +471,7 @@ impl From<&ErrorKind> for results::ExecutionExitCode {
             | ErrorKind::InvalidCompletionPosition(..)
             | ErrorKind::NotInInteractiveSession
             | ErrorKind::NotExecutingCommandString
-            | ErrorKind::TooMuchData
+            | ErrorKind::InputTooLarge
             | ErrorKind::CannotConvertToNativeFd
             | ErrorKind::HistoryFileTooLargeToImport
             | ErrorKind::TooManyOpenFiles
@@ -556,7 +556,7 @@ impl Error {
             | ErrorKind::MissingScope
             | ErrorKind::NotBetweenCommands
             | ErrorKind::MissingScopeForNewVariable
-            | ErrorKind::UnexpectedScopeType {
+            | ErrorKind::UnexpectedScope {
                 expected: _,
                 actual: _,
             }
@@ -610,7 +610,7 @@ impl Error {
             | ErrorKind::InvalidCompletionPosition(..)
             | ErrorKind::NotInInteractiveSession
             | ErrorKind::NotExecutingCommandString
-            | ErrorKind::TooMuchData
+            | ErrorKind::InputTooLarge
             | ErrorKind::CannotConvertToNativeFd
             | ErrorKind::HistoryFileTooLargeToImport
             | ErrorKind::TooManyOpenFiles

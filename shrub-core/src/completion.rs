@@ -872,14 +872,14 @@ impl Spec {
                 }
                 CompleteAction::SetOpt => extend_matching(
                     c,
-                    namedoptions::options(namedoptions::ShellOptionKind::SetO)
+                    namedoptions::options(namedoptions::OptionNamespace::SetO)
                         .iter()
                         .map(|option| option.name),
                     prefix,
                 ),
                 CompleteAction::ShOpt => extend_matching(
                     c,
-                    namedoptions::options(namedoptions::ShellOptionKind::Shopt)
+                    namedoptions::options(namedoptions::OptionNamespace::Shopt)
                         .iter()
                         .map(|option| option.name),
                     prefix,

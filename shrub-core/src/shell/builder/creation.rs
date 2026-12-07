@@ -5,7 +5,7 @@ use std::mem;
 use std::path::PathBuf;
 
 use crate::parser::ParserImpl;
-use crate::shell::{KeyBindingsHelper, Shell};
+use crate::shell::{SharedKeyBindings, Shell};
 use crate::{
     ProfileLoadBehavior, RcLoadBehavior, ShellFd, ShellVariable, builtins, error, extensions,
     openfiles,
@@ -264,7 +264,7 @@ pub struct CreateOptions<SE: extensions::ShellExtensions = extensions::DefaultSh
     /// building.
     pub max_kept_descriptors: Option<usize>,
     /// Key bindings helper for the shell to use.
-    pub key_bindings: Option<KeyBindingsHelper>,
+    pub key_bindings: Option<SharedKeyBindings>,
     /// Shrub implementation version.
     pub shell_version: Option<String>,
 }

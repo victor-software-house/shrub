@@ -13,7 +13,7 @@ pub(crate) type JobResult = (Job, Result<ExecutionResult, error::Error>);
 
 /// Manages the jobs that are currently managed by the shell.
 #[derive(Debug, Default)]
-pub struct JobManager {
+pub struct JobTable {
     /// The jobs that are currently managed by the shell.
     pub jobs: Vec<Job>,
 }
@@ -99,7 +99,7 @@ impl JobTask {
     }
 }
 
-impl JobManager {
+impl JobTable {
     /// Returns a new job manager.
     #[must_use]
     pub fn new() -> Self {

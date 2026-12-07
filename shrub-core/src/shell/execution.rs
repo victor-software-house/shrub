@@ -67,7 +67,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             path.as_ref(),
             args,
             params,
-            callstack::ScriptCallType::Source,
+            callstack::ScriptInvocation::Source,
         )
         .await
     }
@@ -90,7 +90,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         path: P,
         args: I,
         params: &ExecutionParameters,
-        call_type: callstack::ScriptCallType,
+        call_type: callstack::ScriptInvocation,
     ) -> Result<ExecutionResult, error::Error> {
         let path = path.as_ref();
         tracing::debug!("sourcing: {}", path.display());
@@ -145,7 +145,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         source_info: &SourceInfo,
         args: I,
         params: &ExecutionParameters,
-        call_type: callstack::ScriptCallType,
+        call_type: callstack::ScriptInvocation,
     ) -> Result<ExecutionResult, error::Error> {
         let mut reader = BufReader::new(file);
         let mut parser = shrub_parser::Parser::new(&mut reader, &self.parser_options());
@@ -248,7 +248,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
                 script_path.as_ref(),
                 args,
                 &params,
-                callstack::ScriptCallType::Run,
+                callstack::ScriptInvocation::Run,
             )
             .await?;
 

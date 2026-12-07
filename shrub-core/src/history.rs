@@ -145,7 +145,7 @@ impl History {
 
     /// Removes the nth item from the history (counting from 0, the oldest).
     /// Returns whether there was such an item to remove.
-    pub fn remove_nth_item(&mut self, n: usize) -> bool {
+    pub fn remove_nth_event(&mut self, n: usize) -> bool {
         let len = self.items.len();
         if n >= len {
             return false;
@@ -174,7 +174,8 @@ impl History {
             return;
         };
 
-        // As in `remove_nth_item`, rebuild only from the first item removed on.
+        // As in `remove_nth_event`, rebuild only from the first item removed
+        // on.
         let kept: Vec<Item> = self
             .items
             .iter()
@@ -215,7 +216,7 @@ impl History {
     /// * `id` - The unique identifier of the history item to delete.
     pub fn delete_item_by_id(&mut self, id: ItemId) {
         if let Some(index) = self.position_of(id) {
-            self.remove_nth_item(index);
+            self.remove_nth_event(index);
         }
     }
 
@@ -443,7 +444,7 @@ pub struct Query {
     /// this.
     pub not_at_or_after_id: Option<ItemId>,
     /// Optionally, maximum number of items to retrieve
-    pub max_items: Option<i64>,
+    pub max_events: Option<i64>,
     /// Optionally, a string-based filter on command line.
     pub command_line_filter: Option<CommandLineFilter>,
 }
@@ -600,8 +601,8 @@ impl<'a> Iterator for Search<'a> {
 
     fn next(&mut self) -> Option<Self::Item> {
         // Once we hit the limit, we stop searching.
-        if self.query.max_items.is_some_and(|max_items| {
-            usize::try_from(max_items).is_ok_and(|max_items| self.count >= max_items)
+        if self.query.max_events.is_some_and(|max_events| {
+            usize::try_from(max_events).is_ok_and(|max_events| self.count >= max_events)
         }) {
             return None;
         }
@@ -648,7 +649,7 @@ mod tests {
     fn ids_are_stable_across_removal() {
         let mut history = history(&["a", "b", "c", "d"]);
 
-        assert!(history.remove_nth_item(1));
+        assert!(history.remove_nth_event(1));
         assert_eq!(
             history.get(1).map(|item| item.command_line.as_str()),
             Some("c")
@@ -710,7 +711,7 @@ mod tests {
         // The newest match, as a hint asks for...
         let newest = Query {
             direction: Direction::Backward,
-            max_items: Some(1),
+            max_events: Some(1),
             command_line_filter: prefix("echo h"),
             ..Query::default()
         };
@@ -754,7 +755,7 @@ mod tests {
         };
         assert_eq!(search(exact), ["ls"]);
         let no_room = Query {
-            max_items: Some(0),
+            max_events: Some(0),
             ..Query::default()
         };
         assert_eq!(search(no_room), Vec::<&str>::new());
@@ -790,7 +791,7 @@ mod tests {
                 for lower in bounds.clone() {
                     for upper in bounds.clone() {
                         for backward in [false, true] {
-                            for max_items in [None, Some(0), Some(1), Some(2), Some(-1)] {
+                            for max_events in [None, Some(0), Some(1), Some(2), Some(-1)] {
                                 for filter in [None, Some("odd")] {
                                     let query = || Query {
                                         direction: if backward {
@@ -800,7 +801,7 @@ mod tests {
                                         },
                                         not_at_or_before_id: lower,
                                         not_at_or_after_id: upper,
-                                        max_items,
+                                        max_events,
                                         command_line_filter: filter
                                             .map(|f| CommandLineFilter::Prefix(f.to_owned())),
                                         ..Query::default()
@@ -817,13 +818,13 @@ mod tests {
                                     }
                                     // A negative limit is no limit.
                                     if let Some(max) =
-                                        max_items.and_then(|m| usize::try_from(m).ok())
+                                        max_events.and_then(|m| usize::try_from(m).ok())
                                     {
                                         expected.truncate(max);
                                     }
                                     assert_eq!(
                                         found, expected,
-                                        "len {len}, deleted {deleted:b}, bounds {lower:?}..{upper:?}, backward {backward}, max {max_items:?}, filter {filter:?}"
+                                        "len {len}, deleted {deleted:b}, bounds {lower:?}..{upper:?}, backward {backward}, max {max_events:?}, filter {filter:?}"
                                     );
                                 }
                             }
@@ -946,7 +947,7 @@ mod tests {
         assert_eq!(empty.count(), 0);
         assert!(empty.get(0).is_none());
         assert!(empty.get_by_id(0).is_none());
-        assert!(!empty.remove_nth_item(0));
+        assert!(!empty.remove_nth_event(0));
         empty.delete_item_by_id(0);
         assert!(empty.update_by_id(0, Item::new("x")).is_err());
         assert_eq!(empty.iter().count(), 0);
@@ -956,7 +957,7 @@ mod tests {
         assert!(!history.is_empty());
         assert_eq!(history.count(), 3);
         assert!(history.get(3).is_none());
-        assert!(!history.remove_nth_item(3));
+        assert!(!history.remove_nth_event(3));
         history.delete_item_by_id(7);
         assert_eq!(command_lines(history.iter()), ["a", "b", "c"]);
 

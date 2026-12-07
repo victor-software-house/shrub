@@ -41,12 +41,12 @@ impl builtins::Command for CallerCommand {
         // When the expr is omitted, we only display "LINE FILENAME"
         if self.expr.is_some() {
             let function_name = match &calling_frame.origin {
-                callstack::FrameType::Function(func_call) => func_call.name(),
-                callstack::FrameType::Script(..) => "source".into(),
-                callstack::FrameType::TrapHandler(..)
-                | callstack::FrameType::Eval
-                | callstack::FrameType::CommandString
-                | callstack::FrameType::InteractiveSession => "".into(),
+                callstack::FrameOrigin::Function(func_call) => func_call.name(),
+                callstack::FrameOrigin::Script(..) => "source".into(),
+                callstack::FrameOrigin::TrapHandler(..)
+                | callstack::FrameOrigin::Eval
+                | callstack::FrameOrigin::CommandString
+                | callstack::FrameOrigin::InteractiveSession => "".into(),
             };
 
             writeln!(context.stdout(), "{line} {function_name} {filename}")?;

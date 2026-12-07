@@ -10,7 +10,7 @@ use crate::common::{TestShell, candidate_texts, replaced_range};
 /// Tests that interactive completion sets `COMP_KEY` and `COMP_TYPE` to 9
 /// (TAB).
 #[tokio::test(flavor = "multi_thread")]
-async fn interactive_completion_sets_comp_key_and_comp_type() -> Result<()> {
+async fn interactive_completion_sets_comp_type_and_comp_key() -> Result<()> {
     let mut shell = shrub_core::Shell::builder()
         .profile(shrub_core::ProfileLoadBehavior::Skip)
         .rc(shrub_core::RcLoadBehavior::Skip)
