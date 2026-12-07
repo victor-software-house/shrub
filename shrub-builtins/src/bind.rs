@@ -33,7 +33,10 @@ impl BindKeyMap {
         matches!(self, Self::ViCommand | Self::ViInsert)
     }
 
-    #[expect(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "bind calls is_vi but never this emacs counterpart"
+    )]
     const fn is_emacs(&self) -> bool {
         matches!(
             self,
@@ -44,6 +47,10 @@ impl BindKeyMap {
 
 /// Inspect and modify key bindings and other input configuration.
 #[derive(Parser)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's bind"
+)]
 pub(crate) struct BindCommand {
     /// Name of key map to use.
     #[arg(short = 'm')]

@@ -190,14 +190,18 @@ impl TraceEventConfig {
     }
 
     fn reload_filter(&self) -> Result<(), Error> {
-        if let Some(handle) = &self.handle {
-            if handle.reload(self.compose_filter()).is_ok() {
-                Ok(())
-            } else {
-                Err(shrub_core::ErrorKind::Unimplemented("failed to enable tracing events").into())
-            }
-        } else {
-            Err(shrub_core::ErrorKind::Unimplemented("tracing not initialized").into())
-        }
+        self.handle.as_ref().map_or_else(
+            || Err(shrub_core::ErrorKind::Unimplemented("tracing not initialized").into()),
+            |handle| {
+                if handle.reload(self.compose_filter()).is_ok() {
+                    Ok(())
+                } else {
+                    Err(
+                        shrub_core::ErrorKind::Unimplemented("failed to enable tracing events")
+                            .into(),
+                    )
+                }
+            },
+        )
     }
 }

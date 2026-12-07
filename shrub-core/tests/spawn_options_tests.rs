@@ -14,8 +14,7 @@
 
 #![cfg(unix)]
 #![cfg(test)]
-#![allow(clippy::panic_in_result_fn, clippy::expect_used)]
-
+#![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 use std::ffi::CString;
 use std::fs;
 use std::fs::File;

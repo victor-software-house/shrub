@@ -67,7 +67,10 @@ cfg_if! {
             umask.ok_or_else(|| ErrorKind::InvalidUmask.into())
         }
     } else {
-        #[expect(clippy::unnecessary_wraps)]
+        #[expect(
+            clippy::unnecessary_wraps,
+            reason = "the Linux get_umask is fallible and both share one signature"
+        )]
         fn get_umask() -> Result<u32, shrub_core::Error> {
             let u = stat::umask(Mode::empty());
             stat::umask(u);

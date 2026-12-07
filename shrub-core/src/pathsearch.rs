@@ -7,6 +7,7 @@ use crate::sys;
 use crate::sys::fs::PathExt;
 
 /// Encapsulates the result of a path search.
+#[derive(Debug)]
 pub struct ExecutablePathSearch<PI, N> {
     paths: VecDeque<PI>,
     filename: N,
@@ -180,7 +181,7 @@ where
 }
 
 #[cfg(test)]
-#[expect(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::fs;

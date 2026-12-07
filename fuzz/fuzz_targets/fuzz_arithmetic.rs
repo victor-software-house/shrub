@@ -1,6 +1,9 @@
 #![no_main]
-#![allow(missing_docs)]
-#![allow(clippy::unwrap_used)]
+#![expect(missing_docs, reason = "a fuzz target is not a library API")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a fuzz target reports a failure by panicking"
+)]
 
 use std::process::Command;
 use std::str;
@@ -38,11 +41,8 @@ fn eval_arithmetic(mut shell: shrub_core::Shell, input: &ast::ArithmeticExpr) ->
     // expression.
     //
     let parsed_expr = arithmetic::parse(input_str.as_str()).ok();
-    let our_eval_result = if let Some(parsed_expr) = parsed_expr {
-        shell.eval_arithmetic(&parsed_expr).ok()
-    } else {
-        None
-    };
+    let our_eval_result =
+        parsed_expr.and_then(|parsed_expr| shell.eval_arithmetic(&parsed_expr).ok());
 
     //
     // Now run it under 'bash'

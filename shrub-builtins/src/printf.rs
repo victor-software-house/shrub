@@ -120,9 +120,21 @@ fn format_via_uucore(
                     // appropriately
                     format::FormatError::IoError(io_err) => Error::from(io_err),
                     // Wrap other format errors
-                    other => Error::from(ErrorKind::PrintfInvalidUsage(std::format!(
-                        "printf formatting error: {other}"
-                    ))),
+                    other @ (format::FormatError::SpecError(..)
+                    | format::FormatError::NoMoreArguments
+                    | format::FormatError::InvalidArgument(_)
+                    | format::FormatError::TooManySpecs(_)
+                    | format::FormatError::NeedAtLeastOneSpec(_)
+                    | format::FormatError::WrongSpecType
+                    | format::FormatError::InvalidPrecision(_)
+                    | format::FormatError::EndsWithPercent(_)
+                    | format::FormatError::MissingHex(_)
+                    | format::FormatError::InvalidCharacter(..)
+                    | format::FormatError::InvalidEncoding(_)) => {
+                        Error::from(ErrorKind::PrintfInvalidUsage(std::format!(
+                            "printf formatting error: {other}"
+                        )))
+                    }
                 })?;
 
             if control_flow == ControlFlow::Break(()) {
@@ -194,7 +206,7 @@ fn parse_format_string(format_string: &str) -> Result<Vec<ParsedFormatItem>, Err
 }
 
 #[cfg(test)]
-#[expect(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::iter;

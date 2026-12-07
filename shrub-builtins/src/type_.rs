@@ -7,6 +7,10 @@ use crate::lookup::{self, Resolved};
 
 /// Inspect the type of a named shell item.
 #[derive(Parser)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's type"
+)]
 pub(crate) struct TypeCommand {
     /// Display all locations of the specified name, not just the first.
     #[arg(short = 'a')]
@@ -100,7 +104,13 @@ impl builtins::Command for TypeCommand {
                         {
                             writeln!(context.stdout(), "{}", path.to_string_lossy())?;
                         }
-                        _ => lookup::describe(context.stdout(), name, &resolved_type)?,
+                        Resolved::Alias(_)
+                        | Resolved::Keyword
+                        | Resolved::Function(_)
+                        | Resolved::Builtin
+                        | Resolved::File { path: _, hashed: _ } => {
+                            lookup::describe(context.stdout(), name, &resolved_type)?;
+                        }
                     }
                 }
 

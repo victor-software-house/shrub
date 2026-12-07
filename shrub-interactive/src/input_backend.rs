@@ -36,6 +36,7 @@ pub trait InputBackend: Send {
 }
 
 /// Result of a read operation.
+#[derive(Debug)]
 pub enum ReadResult {
     /// The user entered a line of input.
     Input(String),
@@ -48,7 +49,7 @@ pub enum ReadResult {
 }
 
 /// Represents an interactive prompt.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct InteractivePrompt {
     /// Prompt to display.
     pub prompt: String,

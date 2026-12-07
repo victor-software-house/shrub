@@ -1,6 +1,13 @@
 /// Holds information about the hosting terminal.
 #[derive(Clone, Debug, Default)]
-#[expect(dead_code)]
+#[expect(
+    dead_code,
+    reason = "detection records every OSC sequence a terminal supports, and integration reads only OSC 633"
+)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per OSC sequence a terminal may support"
+)]
 pub(crate) struct TerminalInfo {
     /// The detected terminal, if any.
     pub terminal: Option<KnownTerminal>,
@@ -225,7 +232,10 @@ pub(crate) trait TerminalEnvironment {
     fn get_env_var(&self, key: &str) -> Option<String>;
 }
 
-#[expect(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one arm per known terminal's OSC support"
+)]
 pub(crate) fn get_terminal_info(env: &impl TerminalEnvironment) -> TerminalInfo {
     let mut info = TerminalInfo {
         terminal: try_detect_terminal(env),
@@ -343,7 +353,11 @@ pub(crate) fn get_terminal_info(env: &impl TerminalEnvironment) -> TerminalInfo 
                 info.supports_osc_1337 = true;
                 info.supports_osc_9001 = true;
             }
-            _ => {
+            KnownTerminal::AppleTerminal
+            | KnownTerminal::GnomeTerminal
+            | KnownTerminal::Konsole
+            | KnownTerminal::Vte
+            | KnownTerminal::WarpTerminal => {
                 info.osc_support_unknown = true;
             }
         }
@@ -361,13 +375,11 @@ pub(crate) fn get_terminal_info(env: &impl TerminalEnvironment) -> TerminalInfo 
 /// * `env` - An implementation of `TerminalEnvironment` to access environment
 ///   variables.
 pub(crate) fn try_detect_terminal(env: &impl TerminalEnvironment) -> Option<KnownTerminal> {
-    if let Some(detected) = try_detect_terminal_from_prog_var(env) {
-        Some(detected)
-    } else if env.get_env_var("WT_SESSION").is_some() {
-        Some(KnownTerminal::WindowsTerminal)
-    } else {
-        None
-    }
+    try_detect_terminal_from_prog_var(env).or_else(|| {
+        env.get_env_var("WT_SESSION")
+            .is_some()
+            .then_some(KnownTerminal::WindowsTerminal)
+    })
 }
 
 fn try_detect_terminal_from_prog_var(env: &impl TerminalEnvironment) -> Option<KnownTerminal> {

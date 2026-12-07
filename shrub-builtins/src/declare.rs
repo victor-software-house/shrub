@@ -49,6 +49,10 @@ crate::minus_or_plus_flag_arg!(MakeExportedFlag, 'x', "Mark the variable for exp
 /// Display or update variables and their attributes.
 #[derive(Parser)]
 #[clap(override_usage = "declare [OPTIONS] [DECLARATIONS]...")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's declare"
+)]
 pub(crate) struct DeclareCommand {
     /// Constrain to function names or definitions.
     #[arg(short = 'f')]
@@ -408,7 +412,10 @@ impl DeclareCommand {
         Ok(true)
     }
 
-    #[expect(clippy::type_complexity)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "the tuple is destructured at once by the one caller"
+    )]
     fn declaration_to_name_and_value(
         declaration: &shrub_core::CommandArg,
     ) -> Result<
@@ -513,7 +520,10 @@ impl DeclareCommand {
         //
 
         // We start by excluding all variables that are not enumerable.
-        #[expect(clippy::type_complexity)]
+        #[expect(
+            clippy::type_complexity,
+            reason = "the filter type is spelled once, for this local"
+        )]
         let mut filters: Vec<Box<dyn Fn((&String, &ShellVariable)) -> bool>> =
             vec![Box::new(|(_, v)| v.is_enumerable())];
 
@@ -636,7 +646,10 @@ impl DeclareCommand {
         Ok(())
     }
 
-    #[expect(clippy::unnecessary_wraps)]
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "mirrors the fallible apply_attributes_after_update"
+    )]
     const fn apply_attributes_before_update(
         &self,
         var: &mut ShellVariable,

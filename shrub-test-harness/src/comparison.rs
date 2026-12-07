@@ -1,5 +1,6 @@
 //! Comparison types for test results.
 
+use std::fmt;
 use std::fs::OpenOptions;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -7,7 +8,7 @@ use std::process::ExitStatus;
 use std::time::Duration;
 
 /// Comparison of durations between oracle and test runs.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct DurationComparison {
     /// Duration of the oracle run.
     pub oracle: Duration,
@@ -16,6 +17,7 @@ pub struct DurationComparison {
 }
 
 /// Comparison of exit statuses.
+#[derive(Debug)]
 pub enum ExitStatusComparison {
     /// Exit status was ignored.
     Ignored,
@@ -64,6 +66,30 @@ pub enum StringComparison {
     },
 }
 
+impl fmt::Debug for StringComparison {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Ignored {
+                test_string,
+                oracle_string,
+            } => f
+                .debug_struct("Ignored")
+                .field("test_string_len", &test_string.len())
+                .field("oracle_string_len", &oracle_string.len())
+                .finish(),
+            Self::Same(output) => f.debug_tuple("Same").field(&output.len()).finish(),
+            Self::TestDiffers {
+                test_string,
+                oracle_string,
+            } => f
+                .debug_struct("TestDiffers")
+                .field("test_string_len", &test_string.len())
+                .field("oracle_string_len", &oracle_string.len())
+                .finish(),
+        }
+    }
+}
+
 impl StringComparison {
     /// Returns whether this comparison indicates a failure.
     #[must_use]
@@ -88,7 +114,24 @@ pub enum DirComparisonEntry {
     Different(PathBuf, String, PathBuf, String),
 }
 
+impl fmt::Debug for DirComparisonEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LeftOnly(path) => f.debug_tuple("LeftOnly").field(path).finish(),
+            Self::RightOnly(path) => f.debug_tuple("RightOnly").field(path).finish(),
+            Self::Different(left_path, left_text, right_path, right_text) => f
+                .debug_tuple("Different")
+                .field(left_path)
+                .field(&left_text.len())
+                .field(right_path)
+                .field(&right_text.len())
+                .finish(),
+        }
+    }
+}
+
 /// Comparison of directory contents.
+#[derive(Debug)]
 pub enum DirComparison {
     /// Directory comparison was ignored.
     Ignored,
@@ -107,6 +150,7 @@ impl DirComparison {
 }
 
 /// Full comparison between oracle and test shell runs.
+#[derive(Debug)]
 pub struct OracleComparison {
     /// Comparison of exit statuses.
     pub exit_status: ExitStatusComparison,
@@ -250,6 +294,7 @@ impl SnapshotResult {
 }
 
 /// Combined test comparison result.
+#[derive(Debug)]
 pub struct TestComparison {
     /// Oracle comparison (if oracle mode was used).
     pub oracle: Option<OracleComparison>,
@@ -283,6 +328,7 @@ impl TestComparison {
 /// Compares two strings, optionally ignoring whitespace.
 pub(crate) fn output_matches(oracle: &str, test: &str, ignore_whitespace: bool) -> bool {
     if ignore_whitespace {
+        #[expect(clippy::unwrap_used, reason = "the pattern is a valid regex")]
         let whitespace_re = regex::Regex::new(r"\s+").unwrap();
 
         let cleaned_oracle = whitespace_re.replace_all(oracle, " ").to_string();

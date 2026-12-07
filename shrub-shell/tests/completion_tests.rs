@@ -3,7 +3,7 @@
 // For now, only compile this for Linux.
 #![cfg(target_os = "linux")]
 #![cfg(test)]
-#![allow(clippy::panic_in_result_fn)]
+#![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use std::env;
 use std::iter::empty;
@@ -616,7 +616,10 @@ complete -F _test_comp mycmd
 // Tab at the cursor.
 
 #[tokio::test(flavor = "multi_thread")]
-#[expect(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one case per cursor position checked against bash"
+)]
 async fn completion_function_args_match_bash() -> Result<()> {
     check_completion_function_args(&[
         ("mycmd aa|", "$2=<aa> $3=<mycmd> CWORD=1 WORDS=<mycmd,aa>"),
@@ -916,7 +919,7 @@ async fn completion_that_keeps_restarting_gives_up() -> Result<()> {
         .await?;
 
     let completions = test_shell.complete_end_of_line_full("cmd xy").await?;
-    assert_eq!(candidate_texts(&completions), [] as [String; 0]);
+    assert_eq!(candidate_texts(&completions), Vec::<String>::new());
 
     Ok(())
 }

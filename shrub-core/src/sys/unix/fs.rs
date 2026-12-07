@@ -105,7 +105,7 @@ pub fn split_paths<T: AsRef<OsStr> + ?Sized>(s: &T) -> SplitPaths<'_> {
 pub(crate) fn get_default_executable_search_paths() -> Vec<PathBuf> {
     #[cfg(target_os = "android")]
     {
-        std::env::split_paths(ANDROID_DEFPATH).collect()
+        env::split_paths(ANDROID_DEFPATH).collect()
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -139,7 +139,7 @@ pub fn get_default_standard_utils_paths() -> Vec<PathBuf> {
 
     #[cfg(target_os = "android")]
     {
-        std::env::split_paths(ANDROID_DEFPATH).collect()
+        env::split_paths(ANDROID_DEFPATH).collect()
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -171,12 +171,7 @@ fn confstr_cs_path() -> Result<Option<PathBuf>, io::Error> {
     {
         let value = confstr(libc::_CS_PATH)?;
 
-        if let Some(value) = value {
-            let value_str = PathBuf::from(value);
-            Ok(Some(value_str))
-        } else {
-            Ok(None)
-        }
+        Ok(value.map(PathBuf::from))
     }
 }
 
@@ -188,6 +183,7 @@ fn confstr_cs_path() -> Result<Option<PathBuf>, io::Error> {
 /// way) by nix or similar. Until that exists, we accept the need to make the
 /// unsafe call directly.
 #[cfg(not(target_os = "android"))]
+#[expect(unsafe_code, reason = "confstr has no safe wrapper in std or nix")]
 fn confstr(name: libc::c_int) -> Result<Option<OsString>, io::Error> {
     // SAFETY: `confstr` writes at most `len` bytes to `buf`. With `len` 0 it
     // writes nothing, so the null `buf` is never written; it returns the size

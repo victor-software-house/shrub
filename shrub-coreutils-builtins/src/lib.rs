@@ -150,7 +150,8 @@ macro_rules! register {
                 $crate::finalize_uutil_runtime();
                 code
             }
-            $map.insert($name.to_string(), adapter as fn(Vec<OsString>) -> i32);
+            let entry: fn(Vec<OsString>) -> i32 = adapter;
+            $map.insert($name.to_string(), entry);
         }
     };
 }

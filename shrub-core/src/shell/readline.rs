@@ -45,10 +45,6 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             .and_then(|point| point.value().to_cow_str(self).parse::<usize>().ok())
             .unwrap_or(0);
 
-        if let Some(line) = line {
-            Ok(Some((line, point)))
-        } else {
-            Ok(None)
-        }
+        Ok(line.map(|line| (line, point)))
     }
 }

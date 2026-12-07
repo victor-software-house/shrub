@@ -6,6 +6,10 @@ use shrub_core::{ExecutionResult, builtins, error};
 
 /// Change the current shell working directory.
 #[derive(Parser)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's cd"
+)]
 pub(crate) struct CdCommand {
     /// Force following symlinks.
     #[arg(short = 'L', overrides_with = "use_physical_dir")]

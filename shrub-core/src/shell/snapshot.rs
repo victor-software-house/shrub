@@ -189,9 +189,10 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             .get_using_policy("OLDPWD", EnvironmentLookup::OnlyInGlobal)
             .cloned();
         if let Err(error) = self.set_working_dir(dir) {
-            let reason = match error.kind() {
-                error::ErrorKind::ReadonlyVariable => RestoreFailureReason::Readonly,
-                _ => RestoreFailureReason::NotADirectory,
+            let reason = if matches!(error.kind(), error::ErrorKind::ReadonlyVariable) {
+                RestoreFailureReason::Readonly
+            } else {
+                RestoreFailureReason::NotADirectory
             };
             report.fail(StateKind::WorkingDir, &dir.to_string_lossy(), reason);
         }

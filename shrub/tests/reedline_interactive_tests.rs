@@ -21,7 +21,6 @@
     target_os = "openbsd"
 ))]
 #![cfg(test)]
-#![allow(clippy::panic_in_result_fn)]
 
 use std::io;
 use std::io::Stdout;

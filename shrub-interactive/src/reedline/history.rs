@@ -84,8 +84,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
             .count();
         drop(shell);
 
-        #[expect(clippy::cast_possible_wrap)]
-        Ok(count as i64)
+        Ok(i64::try_from(count).unwrap_or(i64::MAX))
     }
 
     /// Searches through history, returning all items matching the given query.
@@ -93,7 +92,6 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     /// # Arguments
     ///
     /// * `query` - The search query to match against history items.
-    #[expect(clippy::significant_drop_tightening)]
     fn search(&self, query: reedline::SearchQuery) -> reedline::Result<Vec<reedline::HistoryItem>> {
         let query = reedline_history_query_into_shrub(query)?;
         let shell = self.lock_shell();
@@ -105,6 +103,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
                 shrub_history_item_to_reedline(item)
             })
             .collect::<Vec<_>>();
+        drop(shell);
 
         Ok(items)
     }
@@ -176,7 +175,10 @@ fn shrub_history_item_to_reedline(item: &Item) -> reedline::HistoryItem {
     rl_item
 }
 
-#[expect(unused)]
+#[expect(
+    unused,
+    reason = "the conversion for saving reedline's items, which `save` leaves to shrub's own history"
+)]
 fn reedline_history_item_to_shrub(item: &reedline::HistoryItem) -> Item {
     // TODO(history): implement more fields when they are added to Item
     Item {

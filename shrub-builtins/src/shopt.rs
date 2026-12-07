@@ -7,6 +7,10 @@ use shrub_core::{ExecutionExitCode, ExecutionResult, builtins, namedoptions};
 
 /// Manage shopt-style options.
 #[derive(Parser)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's shopt"
+)]
 pub(crate) struct ShoptCommand {
     /// Manage set -o options.
     #[arg(short = 'o')]

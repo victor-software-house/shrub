@@ -196,6 +196,10 @@ pub enum OutputFormat {
 /// Command-line options for the test harness.
 #[derive(Clone, Parser, Debug)]
 #[clap(version, about, disable_help_flag = true, disable_version_flag = true)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the libtest-style command line"
+)]
 pub struct TestOptions {
     /// Display usage information.
     #[clap(long = "help", action = clap::ArgAction::HelpLong)]

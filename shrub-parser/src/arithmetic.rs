@@ -150,16 +150,16 @@ fn parse_shell_literal_number(s: &str, radix: u64) -> Result<i64, &'static str> 
     for ch in s.chars() {
         let digit_val = if radix <= 36 {
             match ch {
-                '0'..='9' => (ch as u64) - ('0' as u64),
-                'a'..='z' => (ch as u64) - ('a' as u64) + 10,
-                'A'..='Z' => (ch as u64) - ('A' as u64) + 10,
+                '0'..='9' => u64::from(ch) - u64::from('0'),
+                'a'..='z' => u64::from(ch) - u64::from('a') + 10,
+                'A'..='Z' => u64::from(ch) - u64::from('A') + 10,
                 _ => return Err("invalid digit"),
             }
         } else {
             match ch {
-                '0'..='9' => (ch as u64) - ('0' as u64),
-                'a'..='z' => (ch as u64) - ('a' as u64) + 10,
-                'A'..='Z' => (ch as u64) - ('A' as u64) + 36,
+                '0'..='9' => u64::from(ch) - u64::from('0'),
+                'a'..='z' => u64::from(ch) - u64::from('a') + 10,
+                'A'..='Z' => u64::from(ch) - u64::from('A') + 36,
                 '@' => 62,
                 '_' => 63,
                 _ => return Err("invalid digit"),

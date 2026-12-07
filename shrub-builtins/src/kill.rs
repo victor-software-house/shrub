@@ -58,20 +58,19 @@ impl builtins::Command for KillCommand {
         if let Some(signal_number) = &self.signal_number {
             if *signal_number == 0 {
                 signal_zero = true;
+            } else if let Some(parsed_trap_signal) = i32::try_from(*signal_number)
+                .ok()
+                .and_then(|number| TrapSignal::try_from(number).ok())
+            {
+                trap_signal = parsed_trap_signal;
             } else {
-                #[expect(clippy::cast_possible_truncation)]
-                #[expect(clippy::cast_possible_wrap)]
-                if let Ok(parsed_trap_signal) = TrapSignal::try_from(*signal_number as i32) {
-                    trap_signal = parsed_trap_signal;
-                } else {
-                    writeln!(
-                        context.stderr(),
-                        "{}: invalid signal number: {}",
-                        context.command_name,
-                        signal_number
-                    )?;
-                    return Ok(ExecutionExitCode::InvalidUsage.into());
-                }
+                writeln!(
+                    context.stderr(),
+                    "{}: invalid signal number: {}",
+                    context.command_name,
+                    signal_number
+                )?;
+                return Ok(ExecutionExitCode::InvalidUsage.into());
             }
         }
 
@@ -168,15 +167,19 @@ fn print_signals(
             Num(i32),
         }
 
-        let signal = if let Ok(n) = s.parse::<i32>() {
-            // bash compatibility. `SIGHUP` -> `HUP`
-            TrapSignal::try_from(n)
-                .map(|s| PrintSignal::Name(s.as_str().strip_prefix("SIG").unwrap_or(s.as_str())))
-        } else {
-            TrapSignal::try_from(s.as_str()).map(|sig| {
-                i32::try_from(sig).map_or(PrintSignal::Name(sig.as_str()), PrintSignal::Num)
-            })
-        };
+        let signal = s.parse::<i32>().map_or_else(
+            |_| {
+                TrapSignal::try_from(s.as_str()).map(|sig| {
+                    i32::try_from(sig).map_or(PrintSignal::Name(sig.as_str()), PrintSignal::Num)
+                })
+            },
+            |n| {
+                // bash compatibility. `SIGHUP` -> `HUP`
+                TrapSignal::try_from(n).map(|s| {
+                    PrintSignal::Name(s.as_str().strip_prefix("SIG").unwrap_or(s.as_str()))
+                })
+            },
+        );
 
         match signal {
             Ok(PrintSignal::Num(n)) => {

@@ -43,7 +43,10 @@ impl builtins::Command for CallerCommand {
             let function_name = match &calling_frame.frame_type {
                 callstack::FrameType::Function(func_call) => func_call.name(),
                 callstack::FrameType::Script(..) => "source".into(),
-                _ => "".into(),
+                callstack::FrameType::TrapHandler(..)
+                | callstack::FrameType::Eval
+                | callstack::FrameType::CommandString
+                | callstack::FrameType::InteractiveSession => "".into(),
             };
 
             writeln!(context.stdout(), "{line} {function_name} {filename}")?;

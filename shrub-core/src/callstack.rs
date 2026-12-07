@@ -206,37 +206,42 @@ impl Frame {
     }
 
     fn pos_as_source_info(&self, pos: Option<&Arc<crate::SourcePosition>>) -> crate::SourceInfo {
-        let mut new_start = if let Some(existing_start) = &self.source_info.start {
-            if let Some(current) = pos {
-                Some(Arc::new(crate::SourcePosition {
-                    index: existing_start.index + current.index,
-                    line: existing_start.line + (current.line - 1),
-                    column: if current.line <= 1 {
-                        existing_start.column + (current.column - 1)
-                    } else {
-                        current.column
+        let mut new_start = self.source_info.start.as_ref().map_or_else(
+            || pos.cloned(),
+            |existing_start| {
+                Some(pos.map_or_else(
+                    || Arc::clone(existing_start),
+                    |current| {
+                        Arc::new(crate::SourcePosition {
+                            index: existing_start.index + current.index,
+                            line: existing_start.line + (current.line - 1),
+                            column: if current.line <= 1 {
+                                existing_start.column + (current.column - 1)
+                            } else {
+                                current.column
+                            },
+                        })
                     },
-                }))
-            } else {
-                Some(Arc::clone(existing_start))
-            }
-        } else {
-            pos.cloned()
-        };
+                ))
+            },
+        );
 
         if self.current_line_offset > 0 {
-            new_start = if let Some(new_start) = new_start {
-                let mut pos = (*new_start).clone();
-                pos.line += self.current_line_offset;
+            new_start = Some(new_start.map_or_else(
+                || {
+                    Arc::new(crate::SourcePosition {
+                        index: 0,
+                        line: self.current_line_offset + 1,
+                        column: 1,
+                    })
+                },
+                |new_start| {
+                    let mut pos = (*new_start).clone();
+                    pos.line += self.current_line_offset;
 
-                Some(Arc::new(pos))
-            } else {
-                Some(Arc::new(crate::SourcePosition {
-                    index: 0,
-                    line: self.current_line_offset + 1,
-                    column: 1,
-                }))
-            };
+                    Arc::new(pos)
+                },
+            ));
         }
 
         crate::SourceInfo {
@@ -265,7 +270,7 @@ impl Frame {
 }
 
 /// Options for formatting a call stack.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct FormatOptions {
     /// Whether or not to show args.
     pub show_args: bool,
@@ -277,6 +282,7 @@ pub struct FormatOptions {
 ///
 /// This struct implements `Display` and can be used to write a formatted
 /// call stack to any type that implements `io::Write`.
+#[derive(Debug)]
 pub struct FormatCallStack<'a> {
     stack: &'a CallStack,
     options: &'a FormatOptions,

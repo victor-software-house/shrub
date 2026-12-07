@@ -396,14 +396,87 @@ impl From<&ErrorKind> for results::ExecutionExitCode {
             ErrorKind::Unimplemented(..) | ErrorKind::UnimplementedAndTracked(..) => {
                 Self::Unimplemented
             }
-            ErrorKind::ParseError(..) => Self::InvalidUsage,
-            ErrorKind::FunctionParseError(..) => Self::InvalidUsage,
-            ErrorKind::TestCommandParseError(..) => Self::InvalidUsage,
+            ErrorKind::ParseError(..)
+            | ErrorKind::FunctionParseError(..)
+            | ErrorKind::TestCommandParseError(..)
+            | ErrorKind::FunctionNameShadowsSpecialBuiltin { name: _ } => Self::InvalidUsage,
             ErrorKind::FailedToExecuteCommand(..) => Self::CannotExecute,
-            ErrorKind::FunctionNameShadowsSpecialBuiltin { name: _ } => Self::InvalidUsage,
             ErrorKind::IoError(io_err) => io_err.into(),
             ErrorKind::BuiltinError(inner, ..) => inner.as_exit_code(),
-            _ => Self::GeneralError,
+            ErrorKind::TildeWithoutValidHome
+            | ErrorKind::AssigningListToArrayMember
+            | ErrorKind::ConvertingAssociativeArrayToIndexedArray
+            | ErrorKind::ConvertingIndexedArrayToAssociativeArray
+            | ErrorKind::FailedSourcingFile(..)
+            | ErrorKind::NoSuchProcess
+            | ErrorKind::PermissionDenied
+            | ErrorKind::FailedToSendSignal
+            | ErrorKind::CannotAssignToSpecialParameter
+            | ErrorKind::CheckedExpansionError(..)
+            | ErrorKind::FunctionNotFound(..)
+            | ErrorKind::BuiltinNotFound(..)
+            | ErrorKind::WorkingDirMissing(..)
+            | ErrorKind::HistoryItemNotFound
+            | ErrorKind::MissingScope
+            | ErrorKind::NotBetweenCommands
+            | ErrorKind::MissingScopeForNewVariable
+            | ErrorKind::UnexpectedScopeType {
+                expected: _,
+                actual: _,
+            }
+            | ErrorKind::NotADirectory(..)
+            | ErrorKind::IsADirectory
+            | ErrorKind::NotArray
+            | ErrorKind::NoCurrentUser
+            | ErrorKind::InvalidRedirection
+            | ErrorKind::RedirectionFailure(..)
+            | ErrorKind::EvalError(..)
+            | ErrorKind::IntParseError {
+                s: _,
+                int_type_name: _,
+                radix: _,
+                inner: _,
+            }
+            | ErrorKind::TryIntParseError(..)
+            | ErrorKind::FromUtf8Error(..)
+            | ErrorKind::Utf8Error(..)
+            | ErrorKind::ReadonlyVariable
+            | ErrorKind::InvalidPattern(..)
+            | ErrorKind::RegexError(..)
+            | ErrorKind::InvalidRegexError(..)
+            | ErrorKind::BadSubstitution(..)
+            | ErrorKind::ChildCreationFailure
+            | ErrorKind::FormattingError(..)
+            | ErrorKind::WordParseError(..)
+            | ErrorKind::BindingParseError(..)
+            | ErrorKind::TaskError(..)
+            | ErrorKind::InvalidSignal(..)
+            | ErrorKind::PlatformError(..)
+            | ErrorKind::InvalidUmask
+            | ErrorKind::OpenFileNotReadable(..)
+            | ErrorKind::OpenFileNotWritable(..)
+            | ErrorKind::BadFileDescriptor(..)
+            | ErrorKind::PrintfFailure(..)
+            | ErrorKind::PrintfInvalidUsage(..)
+            | ErrorKind::Interrupted
+            | ErrorKind::MaxFunctionCallDepthExceeded
+            | ErrorKind::TimeError(..)
+            | ErrorKind::TimeFormatError(..)
+            | ErrorKind::ArrayIndexOutOfRange(..)
+            | ErrorKind::UnhandledKeyCode(..)
+            | ErrorKind::NotSupportedOnThisPlatform(..)
+            | ErrorKind::HistoryNotEnabled
+            | ErrorKind::ExpandingUnsetVariable(..)
+            | ErrorKind::InternalError(..)
+            | ErrorKind::InvalidCompletionPosition(..)
+            | ErrorKind::NotInInteractiveSession
+            | ErrorKind::NotExecutingCommandString
+            | ErrorKind::TooMuchData
+            | ErrorKind::CannotConvertToNativeFd
+            | ErrorKind::HistoryFileTooLargeToImport
+            | ErrorKind::TooManyOpenFiles
+            | ErrorKind::TooManyKeptDescriptors(..)
+            | ErrorKind::NoMatch(..) => Self::GeneralError,
         }
     }
 }
@@ -462,7 +535,88 @@ impl Error {
         match &*self.kind {
             ErrorKind::IoError(io_err) => Some(io_err),
             ErrorKind::BuiltinError(inner, _) => inner.as_io_error(),
-            _ => None,
+            ErrorKind::TildeWithoutValidHome
+            | ErrorKind::AssigningListToArrayMember
+            | ErrorKind::ConvertingAssociativeArrayToIndexedArray
+            | ErrorKind::ConvertingIndexedArrayToAssociativeArray
+            | ErrorKind::FailedSourcingFile(..)
+            | ErrorKind::NoSuchProcess
+            | ErrorKind::PermissionDenied
+            | ErrorKind::FailedToSendSignal
+            | ErrorKind::CannotAssignToSpecialParameter
+            | ErrorKind::CheckedExpansionError(..)
+            | ErrorKind::FunctionNotFound(..)
+            | ErrorKind::CommandNotFound(..)
+            | ErrorKind::BuiltinNotFound(..)
+            | ErrorKind::WorkingDirMissing(..)
+            | ErrorKind::FailedToExecuteCommand(..)
+            | ErrorKind::HistoryItemNotFound
+            | ErrorKind::Unimplemented(..)
+            | ErrorKind::UnimplementedAndTracked(..)
+            | ErrorKind::MissingScope
+            | ErrorKind::NotBetweenCommands
+            | ErrorKind::MissingScopeForNewVariable
+            | ErrorKind::UnexpectedScopeType {
+                expected: _,
+                actual: _,
+            }
+            | ErrorKind::NotADirectory(..)
+            | ErrorKind::IsADirectory
+            | ErrorKind::NotArray
+            | ErrorKind::NoCurrentUser
+            | ErrorKind::InvalidRedirection
+            | ErrorKind::RedirectionFailure(..)
+            | ErrorKind::EvalError(..)
+            | ErrorKind::IntParseError {
+                s: _,
+                int_type_name: _,
+                radix: _,
+                inner: _,
+            }
+            | ErrorKind::TryIntParseError(..)
+            | ErrorKind::FromUtf8Error(..)
+            | ErrorKind::Utf8Error(..)
+            | ErrorKind::ReadonlyVariable
+            | ErrorKind::InvalidPattern(..)
+            | ErrorKind::RegexError(..)
+            | ErrorKind::InvalidRegexError(..)
+            | ErrorKind::BadSubstitution(..)
+            | ErrorKind::ChildCreationFailure
+            | ErrorKind::FormattingError(..)
+            | ErrorKind::ParseError(..)
+            | ErrorKind::FunctionParseError(..)
+            | ErrorKind::WordParseError(..)
+            | ErrorKind::TestCommandParseError(..)
+            | ErrorKind::BindingParseError(..)
+            | ErrorKind::TaskError(..)
+            | ErrorKind::InvalidSignal(..)
+            | ErrorKind::PlatformError(..)
+            | ErrorKind::InvalidUmask
+            | ErrorKind::OpenFileNotReadable(..)
+            | ErrorKind::OpenFileNotWritable(..)
+            | ErrorKind::BadFileDescriptor(..)
+            | ErrorKind::PrintfFailure(..)
+            | ErrorKind::PrintfInvalidUsage(..)
+            | ErrorKind::Interrupted
+            | ErrorKind::MaxFunctionCallDepthExceeded
+            | ErrorKind::TimeError(..)
+            | ErrorKind::TimeFormatError(..)
+            | ErrorKind::ArrayIndexOutOfRange(..)
+            | ErrorKind::UnhandledKeyCode(..)
+            | ErrorKind::NotSupportedOnThisPlatform(..)
+            | ErrorKind::HistoryNotEnabled
+            | ErrorKind::ExpandingUnsetVariable(..)
+            | ErrorKind::InternalError(..)
+            | ErrorKind::InvalidCompletionPosition(..)
+            | ErrorKind::NotInInteractiveSession
+            | ErrorKind::NotExecutingCommandString
+            | ErrorKind::TooMuchData
+            | ErrorKind::CannotConvertToNativeFd
+            | ErrorKind::HistoryFileTooLargeToImport
+            | ErrorKind::TooManyOpenFiles
+            | ErrorKind::TooManyKeptDescriptors(..)
+            | ErrorKind::FunctionNameShadowsSpecialBuiltin { name: _ }
+            | ErrorKind::NoMatch(..) => None,
         }
     }
 

@@ -85,13 +85,11 @@ yaml_serde = "0.10.7"
 [workspace.lints.rust]
 # deny instead of forbid, because forbid refuses the item-level
 # #[expect(unsafe_code, reason = "...")] that a justified exception carries.
-# TODO(#114): deny once its sites are fixed.
-unsafe_code = "allow"
+unsafe_code = "deny"
 # Each unsafe operation inside an unsafe fn sits in its own unsafe block.
 unsafe_op_in_unsafe_fn = "deny"
 missing_docs = "deny"
-# TODO(#114): deny once its sites are fixed.
-missing_debug_implementations = "allow"
+missing_debug_implementations = "deny"
 unreachable_pub = "deny"
 rust_2018_idioms = { level = "deny", priority = -1 }
 ambiguous_negative_literals = "deny"
@@ -140,16 +138,14 @@ expect_used = "deny"
 
 panic = "deny"
 disallowed_macros = "deny"
-# TODO(#114): deny once its sites are fixed.
-wildcard_enum_match_arm = "allow"
+wildcard_enum_match_arm = "deny"
 match_wildcard_for_single_variants = "deny"
 # Destructure structs without `..` over accessible fields so adding a field
 # fails compilation at every mapping boundary.
 rest_pattern_accessible_field = "deny"
 unnecessary_rest_pattern = "deny"
 allow_attributes = "deny"
-# TODO(#114): deny once its sites are fixed.
-allow_attributes_without_reason = "allow"
+allow_attributes_without_reason = "deny"
 # A function that returns Result reports failure through it instead of a panic.
 panic_in_result_fn = "deny"
 # Every assertion outside tests states why the invariant holds.
@@ -161,8 +157,7 @@ renamed_function_params = "deny"
 # Use bool::then or bool::then_some instead of `if cond { Some(x) } else { None }`.
 if_then_some_else_none = "deny"
 # Use Option::map_or or map_or_else instead of if let / else.
-# TODO(#114): deny once its sites are fixed.
-option_if_let_else = "allow"
+option_if_let_else = "deny"
 # Pull shared statements out of if/else and match arms.
 branches_sharing_code = "deny"
 # Use Self inside impl blocks instead of repeating the concrete type name.
@@ -179,8 +174,7 @@ map_err_ignore = "deny"
 string_add = "deny"
 # From and TryFrom instead of as, which can truncate or wrap without a warning.
 # A site that truly needs as adds #[expect(clippy::as_conversions, reason = "...")].
-# TODO(#114): deny once its sites are fixed.
-as_conversions = "allow"
+as_conversions = "deny"
 # Rc<str> and Rc<[T]> instead of Rc<String> or Rc<Vec<T>>.
 rc_buffer = "deny"
 # Rc::clone(&x), so a cheap pointer clone reads apart from a deep copy.
@@ -202,9 +196,6 @@ absolute_paths = "deny"
 # Duplicate versions come from transitive dependencies the crate does not
 # control; cargo-deny fails on them (`bans.multiple-versions`).
 multiple_crate_versions = "allow"
-# TODO(#114): remove once their sites are fixed; pedantic denies both.
-match_same_arms = "allow"
-struct_excessive_bools = "allow"
 
 [profile.release]
 strip = true

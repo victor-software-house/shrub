@@ -128,15 +128,11 @@ fn format_prompt_piece(
         }
         PromptPiece::Newline => "\n".to_owned(),
         PromptPiece::NumberOfManagedJobs => shell.jobs().jobs.len().to_string(),
-        PromptPiece::ShellBaseName => {
-            if let Some(shell_name) = shell.current_shell_name() {
-                Path::new(shell_name.as_ref())
-                    .file_name()
-                    .map_or_default(|name| name.to_string_lossy().to_string())
-            } else {
-                String::new()
-            }
-        }
+        PromptPiece::ShellBaseName => shell.current_shell_name().map_or_default(|shell_name| {
+            Path::new(shell_name.as_ref())
+                .file_name()
+                .map_or_default(|name| name.to_string_lossy().to_string())
+        }),
         PromptPiece::ShellRelease => {
             std::format!("{VERSION_MAJOR}.{VERSION_MINOR}.{VERSION_PATCH}")
         }

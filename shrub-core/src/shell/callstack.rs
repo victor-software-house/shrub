@@ -176,7 +176,11 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
                 _ if frame.frame_type.is_sourced_script() && !frame.args.is_empty() => {
                     return &frame.args;
                 }
-                _ => (),
+                FrameType::Script(..)
+                | FrameType::TrapHandler(..)
+                | FrameType::Eval
+                | FrameType::CommandString
+                | FrameType::InteractiveSession => (),
             }
         }
 
@@ -197,7 +201,11 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
                 _ if frame.frame_type.is_sourced_script() && !frame.args.is_empty() => {
                     return &mut frame.args;
                 }
-                _ => (),
+                FrameType::Script(..)
+                | FrameType::TrapHandler(..)
+                | FrameType::Eval
+                | FrameType::CommandString
+                | FrameType::InteractiveSession => (),
             }
         }
 

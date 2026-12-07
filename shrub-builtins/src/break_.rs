@@ -24,8 +24,7 @@ impl builtins::Command for BreakCommand {
         let mut result = ExecutionResult::success();
 
         result.next_control_flow = ExecutionControlFlow::BreakLoop {
-            #[expect(clippy::cast_sign_loss)]
-            levels: (self.which_loop - 1) as usize,
+            levels: usize::from((self.which_loop - 1).cast_unsigned()),
         };
 
         Ok(result)

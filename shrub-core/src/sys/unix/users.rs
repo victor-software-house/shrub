@@ -36,22 +36,34 @@ pub(crate) fn get_current_user_default_shell() -> Option<PathBuf> {
     None
 }
 
-#[expect(clippy::unnecessary_wraps)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the versions for platforms without user IDs return an error"
+)]
 pub(crate) fn get_current_uid() -> Result<u32, error::Error> {
     Ok(uzers::get_current_uid())
 }
 
-#[expect(clippy::unnecessary_wraps)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the versions for platforms without user IDs return an error"
+)]
 pub(crate) fn get_current_gid() -> Result<u32, error::Error> {
     Ok(uzers::get_current_gid())
 }
 
-#[expect(clippy::unnecessary_wraps)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the versions for platforms without user IDs return an error"
+)]
 pub(crate) fn get_effective_uid() -> Result<u32, error::Error> {
     Ok(uzers::get_effective_uid())
 }
 
-#[expect(clippy::unnecessary_wraps)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the versions for platforms without user IDs return an error"
+)]
 pub(crate) fn get_effective_gid() -> Result<u32, error::Error> {
     Ok(uzers::get_effective_gid())
 }

@@ -127,6 +127,10 @@ pub(crate) fn exec(mut command: Command) -> Error {
     Error::Spawn(command.exec())
 }
 
+#[expect(
+    unsafe_code,
+    reason = "std's only hook between fork and exec is the unsafe pre_exec"
+)]
 fn register_take_foreground(command: &mut Command) {
     // SAFETY: `pre_exec` requires a closure that is safe to run in a
     // forked child of a process that may have other threads: no
@@ -141,6 +145,10 @@ fn register_take_foreground(command: &mut Command) {
     }
 }
 
+#[expect(
+    unsafe_code,
+    reason = "std's only hook between fork and exec is the unsafe pre_exec"
+)]
 fn register_lead_session(command: &mut Command) {
     // SAFETY: `pre_exec` requires a closure that is safe to run in a
     // forked child of a process that may have other threads: no
@@ -164,6 +172,10 @@ fn register_lead_session(command: &mut Command) {
 /// `std::io::stdin()` allocates its buffer.
 fn pre_exec_take_foreground() {
     let pgrp = unistd::getpgrp();
+    #[expect(
+        unsafe_code,
+        reason = "nix's tcsetpgrp needs a borrowed descriptor 0, which only unsafe code or the allocating stdin gives"
+    )]
     // SAFETY: `tcsetpgrp` takes a descriptor number and a process group by
     // value and reads no memory of this process. When descriptor 0 is closed
     // or is not this session's terminal, it fails with `EBADF` or `ENOTTY`,
@@ -180,6 +192,7 @@ fn pre_exec_lead_session() -> Result<(), io::Error> {
     #[cfg(target_os = "macos")]
     let control: u64 = libc::TIOCSCTTY.into();
 
+    #[expect(unsafe_code, reason = "TIOCSCTTY has no safe wrapper in std or nix")]
     // SAFETY: `TIOCSCTTY` takes its argument by value, not through a
     // pointer, so the call reads and writes no memory of this process. On
     // a descriptor 0 that is not a terminal it fails with an errno.
@@ -195,6 +208,10 @@ fn pre_exec_lead_session() -> Result<(), io::Error> {
 /// `cgroup.procs` file, after it is forked and before it runs its program,
 /// which moves it into that cgroup. A child that cannot open or write the
 /// file fails its spawn.
+#[expect(
+    unsafe_code,
+    reason = "std's only hook between fork and exec is the unsafe pre_exec"
+)]
 fn register_join_cgroup(command: &mut Command, cgroup_procs: Arc<CString>) {
     // SAFETY: `pre_exec` requires a closure that is safe to run in a
     // forked child of a process that may have other threads: no
@@ -224,6 +241,10 @@ fn pre_exec_join_cgroup(cgroup_procs: &CStr) -> Result<(), io::Error> {
 /// Arranges for the command to set its soft `RLIMIT_NOFILE` to `limit`, or
 /// to its hard limit if that is lower, after it is forked and before it runs
 /// its program. A child that cannot set the limit fails its spawn.
+#[expect(
+    unsafe_code,
+    reason = "std's only hook between fork and exec is the unsafe pre_exec"
+)]
 fn register_open_file_limit(command: &mut Command, limit: u64) {
     // SAFETY: `pre_exec` requires a closure that is safe to run in a
     // forked child of a process that may have other threads: no
@@ -279,6 +300,10 @@ fn pre_exec_set_open_file_limit(limit: u64) -> Result<(), io::Error> {
     reason = "a Unix other than Linux refuses the step"
 )]
 fn register_process_limit(command: &mut Command, limit: u64) -> Result<(), Error> {
+    #[expect(
+        unsafe_code,
+        reason = "std's only hook between fork and exec is the unsafe pre_exec"
+    )]
     // SAFETY: `pre_exec` requires a closure that is safe to run in a
     // forked child of a process that may have other threads: no
     // allocation, no lock, no `std::env`. `pre_exec_set_process_limit`
@@ -289,8 +314,8 @@ fn register_process_limit(command: &mut Command, limit: u64) -> Result<(), Error
     //   and https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/unix/sysv/linux/setrlimit64.c;hb=9e77a668c94f892f2ce0ad9ef7f6e88525852af3
     // - musl: `prlimit64`, https://git.musl-libc.org/cgit/musl/tree/src/misc/getrlimit.c?id=7813e9119eb5fe681b6750b8a033a0490bca0941
     //   and https://git.musl-libc.org/cgit/musl/tree/src/misc/setrlimit.c?id=7813e9119eb5fe681b6750b8a033a0490bca0941;
-    //   its locking `__synccall` fallback runs only on `ENOSYS`, before Linux
-    //   2.6.36, older than any kernel Rust supports.
+    //   its locking `__synccall` fallback runs only on `ENOSYS`, before Linux 2.6.36, older than
+    //   any kernel Rust supports.
     // The function allocates nothing, and its errors come from the
     // errno.
     unsafe {
@@ -326,6 +351,10 @@ fn pre_exec_set_process_limit(limit: u64) -> Result<(), io::Error> {
 /// In the process that registered it, as under [`crate::exec`], the check
 /// fails with `ENOTSUP` without reading a count: there a count would include
 /// every thread of that process.
+#[expect(
+    unsafe_code,
+    reason = "std's only hook between fork and exec is the unsafe pre_exec"
+)]
 fn register_check_pids_limits(command: &mut Command, limits: Arc<[PidsLimit]>) {
     // The process that registers the check: the function runs in it, not
     // in a child, only under `exec`.

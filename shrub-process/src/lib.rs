@@ -429,8 +429,7 @@ pub fn spawn(mut request: Spawn) -> Result<Spawned, Error> {
     // Held until `on_spawn` returns, or until the spawn fails.
     let _guard = request.options.before_spawn.as_ref().map(|before| before());
     let child = sys::spawn(command, request.kill_on_drop).map_err(Error::Spawn)?;
-    #[expect(clippy::cast_possible_wrap, reason = "a process id fits an i32")]
-    let pid = child.id().map(|id| id as i32);
+    let pid = child.id().map(u32::cast_signed);
     let process_group = pid.and_then(|pid| request.process_group(pid));
     if let (Some(on_spawn), Some(pid)) = (&request.options.on_spawn, pid) {
         on_spawn(SpawnedProcess { pid, process_group });

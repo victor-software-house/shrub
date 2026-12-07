@@ -5,8 +5,13 @@
 //! 2. `Winnow_str` parser (direct string parse) - when winnow-parser feature
 //!    enabled
 
-#![allow(missing_docs)]
-#![allow(clippy::unwrap_used)]
+#![cfg_attr(
+    unix,
+    expect(
+        clippy::unwrap_used,
+        reason = "a benchmark reports a failure by panicking"
+    )
+)]
 
 #[cfg(unix)]
 mod unix {

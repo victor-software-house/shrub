@@ -28,6 +28,10 @@ impl shrub_core::BuiltinError for DirError {}
 
 /// Manage the current directory stack.
 #[derive(Default, Parser)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's dirs"
+)]
 pub(crate) struct DirsCommand {
     /// Clear the directory stack.
     #[arg(short = 'c')]

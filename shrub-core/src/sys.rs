@@ -1,6 +1,9 @@
 //! Platform abstraction facilities
 
-#![allow(unused)]
+#![expect(
+    unused,
+    reason = "some platform modules hold imports and a helper that no build uses"
+)]
 
 #[cfg(unix)]
 pub(crate) mod unix;

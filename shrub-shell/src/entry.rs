@@ -128,11 +128,12 @@ pub fn run() {
 
             // Check for whether this is something we'd truly consider fatal.
             // clap returns errors for `--help`, `--version`, etc.
-            let exit_code = match e.kind() {
-                ErrorKind::DisplayVersion => 0,
-                ErrorKind::DisplayHelp => 0,
-                _ => 2,
-            };
+            let exit_code =
+                if matches!(e.kind(), ErrorKind::DisplayVersion | ErrorKind::DisplayHelp) {
+                    0
+                } else {
+                    2
+                };
 
             process::exit(exit_code);
         }
@@ -678,7 +679,7 @@ fn try_reset_terminal_to_defaults() -> Result<(), io::Error> {
 }
 
 #[cfg(test)]
-#[expect(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;
@@ -723,7 +724,7 @@ mod tests {
     #[test]
     fn parse_unknown_args() {
         let result = CommandLineArgs::try_parse_from(args(&["shrub", "--unknown-option"]));
-        assert!(result.is_err());
+        assert_matches!(result, Err(_));
     }
 
     #[test]
@@ -737,7 +738,10 @@ mod tests {
 
     #[test]
     fn parse_c_with_double_dash_no_command() {
-        assert!(CommandLineArgs::try_parse_from(args(&["shrub", "-c", "--"])).is_err());
+        assert_matches!(
+            CommandLineArgs::try_parse_from(args(&["shrub", "-c", "--"])),
+            Err(_)
+        );
     }
 
     #[test]
@@ -858,7 +862,10 @@ mod tests {
     #[test]
     fn parse_c_with_option_and_no_command() {
         // bash: "-c: option requires an argument", exit 2.
-        assert!(CommandLineArgs::try_parse_from(args(&["shrub", "-c", "-l"])).is_err());
+        assert_matches!(
+            CommandLineArgs::try_parse_from(args(&["shrub", "-c", "-l"])),
+            Err(_)
+        );
     }
 
     #[test]
@@ -906,7 +913,10 @@ mod tests {
 
     #[test]
     fn parse_c_without_command_string() {
-        assert!(CommandLineArgs::try_parse_from(args(&["shrub", "-c"])).is_err());
+        assert_matches!(
+            CommandLineArgs::try_parse_from(args(&["shrub", "-c"])),
+            Err(_)
+        );
     }
 
     #[test]
@@ -925,7 +935,7 @@ mod tests {
         // without a value and parsing correctly fails. The key assertion is
         // that we MUST NOT reinterpret -- as an option terminator for -o and
         // then take any later argument as its value.
-        assert!(result.is_err());
+        assert_matches!(result, Err(_));
     }
 
     #[test]

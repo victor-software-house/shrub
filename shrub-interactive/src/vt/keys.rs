@@ -188,10 +188,9 @@ fn decode_char(bytes: &[u8]) -> Option<(char, usize)> {
         return Some((char::REPLACEMENT_CHARACTER, 1));
     }
     let encoded = bytes.get(..len)?;
-    match str::from_utf8(encoded) {
-        Ok(s) => s.chars().next().map(|c| (c, len)),
-        Err(_) => Some((char::REPLACEMENT_CHARACTER, 1)),
-    }
+    str::from_utf8(encoded).map_or(Some((char::REPLACEMENT_CHARACTER, 1)), |s| {
+        s.chars().next().map(|c| (c, len))
+    })
 }
 
 /// Decodes a key that starts with Escape.
@@ -341,6 +340,10 @@ pub(crate) fn encode(stroke: &KeyStroke) -> Vec<u8> {
         Key::Character(c) if stroke.control && c.is_ascii() => {
             // Ctrl-? is Delete; other Ctrl characters keep the character's low
             // bits.
+            #[expect(
+                clippy::as_conversions,
+                reason = "a control character is the low five bits of an ASCII character"
+            )]
             let byte = if *c == '?' { 0x7f } else { *c as u8 & 0x1f };
             [alt_prefix, &[byte]].concat()
         }
@@ -364,11 +367,13 @@ pub(crate) fn encode(stroke: &KeyStroke) -> Vec<u8> {
                 csi(final_byte)
             }
         }
-        key => match tilde_number(key) {
-            Some(number) if modifier == 1 => format!("\x1b[{number}~").into_bytes(),
-            Some(number) => format!("\x1b[{number};{modifier}~").into_bytes(),
-            None => vec![],
-        },
+        key @ (Key::PageUp | Key::PageDown | Key::Delete | Key::Insert | Key::F(_)) => {
+            match tilde_number(key) {
+                Some(number) if modifier == 1 => format!("\x1b[{number}~").into_bytes(),
+                Some(number) => format!("\x1b[{number};{modifier}~").into_bytes(),
+                None => vec![],
+            }
+        }
     }
 }
 

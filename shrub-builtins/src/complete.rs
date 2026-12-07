@@ -168,6 +168,17 @@ pub(crate) struct CompleteCommand {
     #[arg(short = 'r')]
     remove: bool,
 
+    #[clap(flatten)]
+    special_spec: SpecialSpecFlags,
+
+    #[clap(flatten)]
+    common_args: CommonCompleteCommandArgs,
+
+    names: Vec<String>,
+}
+
+#[derive(Parser)]
+struct SpecialSpecFlags {
     /// Apply these settings to the default completion scenario.
     #[arg(short = 'D')]
     use_as_default: bool,
@@ -180,11 +191,21 @@ pub(crate) struct CompleteCommand {
     /// line.
     #[arg(short = 'I')]
     use_for_initial_word: bool,
+}
 
-    #[clap(flatten)]
-    common_args: CommonCompleteCommandArgs,
-
-    names: Vec<String>,
+impl SpecialSpecFlags {
+    /// Returns the special spec selected. Like bash, -D, -E, or -I name a
+    /// special spec in place of any names given; they take precedence in that
+    /// order.
+    fn selected(&self) -> Option<SpecialSpec> {
+        [
+            (self.use_as_default, SpecialSpec::Default),
+            (self.use_for_empty_line, SpecialSpec::EmptyLine),
+            (self.use_for_initial_word, SpecialSpec::InitialWord),
+        ]
+        .into_iter()
+        .find_map(|(selected, special)| selected.then_some(special))
+    }
 }
 
 /// Returns the flag that selects a special completion spec in `complete` and
@@ -204,23 +225,15 @@ impl builtins::Command for CompleteCommand {
         &self,
         mut context: shrub_core::ExecutionContext<'_, SE>,
     ) -> Result<ExecutionResult, Self::Error> {
-        // Like bash, -D, -E, or -I name a special spec in place of any names
-        // given; they take precedence in that order.
-        let special = [
-            (self.use_as_default, SpecialSpec::Default),
-            (self.use_for_empty_line, SpecialSpec::EmptyLine),
-            (self.use_for_initial_word, SpecialSpec::InitialWord),
-        ]
-        .into_iter()
-        .find_map(|(selected, special)| selected.then_some(special));
-        let names: Vec<SpecName<'_>> = match special {
-            Some(special) => vec![SpecName::Special(special)],
-            None => self
-                .names
-                .iter()
-                .map(|name| SpecName::parse(name))
-                .collect(),
-        };
+        let names: Vec<SpecName<'_>> = self.special_spec.selected().map_or_else(
+            || {
+                self.names
+                    .iter()
+                    .map(|name| SpecName::parse(name))
+                    .collect()
+            },
+            |special| vec![SpecName::Special(special)],
+        );
 
         // With no spec named, list them all (as `complete` with no options does
         // too), or with `-r`, remove them all.
@@ -478,14 +491,15 @@ impl builtins::Command for CompOptCommand {
         ]
         .into_iter()
         .find_map(|(selected, special)| selected.then_some(special));
-        let names: Vec<SpecName<'_>> = match special {
-            Some(special) => vec![SpecName::Special(special)],
-            None => self
-                .names
-                .iter()
-                .map(|name| SpecName::parse(name))
-                .collect(),
-        };
+        let names: Vec<SpecName<'_>> = special.map_or_else(
+            || {
+                self.names
+                    .iter()
+                    .map(|name| SpecName::parse(name))
+                    .collect()
+            },
+            |special| vec![SpecName::Special(special)],
+        );
 
         if !names.is_empty() {
             // Like bash, a spec that doesn't exist is an error, rather than

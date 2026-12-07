@@ -107,11 +107,8 @@ pub fn format_signals(
 impl FromStr for TrapSignal {
     type Err = error::Error;
     fn from_str(s: &str) -> Result<Self, <Self as FromStr>::Err> {
-        if let Ok(n) = s.parse::<i32>() {
-            Self::try_from(n)
-        } else {
-            Self::try_from(s)
-        }
+        s.parse::<i32>()
+            .map_or_else(|_| Self::try_from(s), Self::try_from)
     }
 }
 
@@ -173,17 +170,23 @@ pub struct TrapSignalNumberError;
 
 impl TryFrom<TrapSignal> for i32 {
     type Error = TrapSignalNumberError;
+    #[expect(
+        clippy::as_conversions,
+        reason = "Signal is a C-like enum whose discriminants are the signal numbers"
+    )]
     fn try_from(value: TrapSignal) -> Result<Self, Self::Error> {
         Ok(match value {
             TrapSignal::Signal(s) => s as Self,
             TrapSignal::Exit => 0,
-            _ => return Err(TrapSignalNumberError),
+            TrapSignal::Debug | TrapSignal::Err | TrapSignal::Return => {
+                return Err(TrapSignalNumberError);
+            }
         })
     }
 }
 
 /// A handler for a trap signal.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TrapHandler {
     /// The source text of the command to invoke.
@@ -193,7 +196,7 @@ pub struct TrapHandler {
 }
 
 /// Configuration for trap handlers in the shell.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TrapHandlerConfig {
     /// Registered handlers for traps; maps signal type to command.

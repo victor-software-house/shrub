@@ -2,10 +2,10 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::env as std_env;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
+use std::{env as std_env, fmt};
 
 use shrub_parser::ast::Node;
 use tokio::sync::Mutex;
@@ -164,6 +164,37 @@ pub struct Shell<SE: extensions::ShellExtensions = extensions::DefaultShellExten
 
     /// History of commands executed in the shell.
     history: Option<History>,
+}
+
+impl<SE: extensions::ShellExtensions> fmt::Debug for Shell<SE> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Shell")
+            .field("traps", &self.traps)
+            .field("open_files", &self.open_files)
+            .field("working_dir", &self.working_dir)
+            .field("env", &self.env)
+            .field("options", &self.options)
+            .field("tasks", &self.tasks)
+            .field("aliases", &self.aliases)
+            .field("last_exit_status", &self.last_exit_status)
+            .field(
+                "last_exit_status_change_count",
+                &self.last_exit_status_change_count,
+            )
+            .field("last_pipeline_statuses", &self.last_pipeline_statuses)
+            .field("depth", &self.depth)
+            .field("name", &self.name)
+            .field("args", &self.args)
+            .field("version", &self.version)
+            .field("product_display_str", &self.product_display_str)
+            .field("call_stack", &self.call_stack)
+            .field("directory_stack", &self.directory_stack)
+            .field("program_location_cache", &self.program_location_cache)
+            .field("last_stopwatch_time", &self.last_stopwatch_time)
+            .field("last_stopwatch_offset", &self.last_stopwatch_offset)
+            .field("parser_impl", &self.parser_impl)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<SE: extensions::ShellExtensions> Clone for Shell<SE> {

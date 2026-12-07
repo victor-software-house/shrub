@@ -143,8 +143,7 @@ impl builtins::Command for GetOptsCommand {
             context.shell.env_mut().unset(VAR_GETOPTS_NEXT_CHAR_INDEX)?;
         }
 
-        #[expect(clippy::cast_sign_loss)] // .max(1) guarantees positive
-        let next_index = next_index_signed.max(1) as usize;
+        let next_index = usize::try_from(next_index_signed).map_or(1, |index| index.max(1));
 
         // Select the arguments to parse. If none were explicitly provided, we
         // default to using the shell's current positional parameters.
@@ -287,7 +286,10 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
 
 /// Resolves the argument for an option that takes a value. Returns the updated
 /// `(variable_value, optarg, is_last_char, next_index)` tuple.
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is one part of the parser's state for this option"
+)]
 fn resolve_option_argument<SE: shrub_core::ShellExtensions>(
     context: &shrub_core::ExecutionContext<'_, SE>,
     spec: &OptionSpec,

@@ -15,14 +15,9 @@ impl builtins::Command for ShiftCommand {
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
     ) -> Result<ExecutionResult, Self::Error> {
-        let n = self.n.unwrap_or(1);
-
-        if n < 0 {
+        let Ok(n) = usize::try_from(self.n.unwrap_or(1)) else {
             return Ok(ExecutionExitCode::InvalidUsage.into());
-        }
-
-        #[expect(clippy::cast_sign_loss)]
-        let n = n as usize;
+        };
 
         let args = context.shell.current_shell_args_mut();
 

@@ -70,6 +70,7 @@ impl HighlightSpan {
 ///
 /// Pairing the two means span text is resolved against the original input
 /// rather than a separately-supplied (and possibly mismatched) string.
+#[derive(Debug)]
 pub struct Highlighted<'a> {
     line: &'a str,
     spans: Vec<HighlightSpan>,
@@ -564,9 +565,7 @@ mod tests {
         let full = ": 爸爸 /";
         // Every char-boundary prefix must highlight without panicking.
         for (boundary, _) in full.char_indices().chain(iter::once((full.len(), ' '))) {
-            // `boundary` is sourced from char_indices(), so slicing is on a
-            // char boundary.
-            #[expect(clippy::string_slice)]
+            #[expect(clippy::string_slice, reason = "char_indices yields char boundaries")]
             let line = &full[..boundary];
             let highlighted = highlight_command(&shell, line, line.len());
             assert_spans_are_valid(&highlighted);

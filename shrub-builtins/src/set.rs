@@ -190,8 +190,11 @@ impl builtins::Command for SetCommand {
 
     type Error = shrub_core::Error;
 
-    #[expect(clippy::too_many_lines)]
-    #[expect(clippy::useless_let_if_seq)]
+    #[expect(clippy::too_many_lines, reason = "one step per option of bash's set")]
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "several option checks each set saw_option"
+    )]
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,

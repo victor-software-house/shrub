@@ -58,7 +58,7 @@ pub enum InputBackendType {
 }
 
 /// Parsed command-line arguments for the shrub shell.
-#[derive(Clone, Parser)]
+#[derive(Clone, Debug, Parser)]
 #[clap(name = productinfo::PRODUCT_NAME,
        version = VERSION,
        about = SHORT_DESCRIPTION,
@@ -68,6 +68,10 @@ pub enum InputBackendType {
        disable_help_flag = true,
        disable_version_flag = true,
        styles = shrub_help_styles())]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per command-line flag of bash and shrub"
+)]
 pub struct CommandLineArgs {
     /// Display usage information.
     #[clap(long = "help", action = clap::ArgAction::HelpShort)]
@@ -272,7 +276,10 @@ impl CommandLineArgs {
     pub fn default_values() -> Self {
         // Parse with just the program name to get all defaults.
         // This won't fail because all arguments have defaults or are optional.
-        #[expect(clippy::expect_used)]
+        #[expect(
+            clippy::expect_used,
+            reason = "every argument has a default or is optional, so the program name alone parses"
+        )]
         Self::try_parse_from([String::from("shrub")]).expect("parsing defaults should never fail")
     }
 

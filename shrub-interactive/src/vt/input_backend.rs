@@ -1,5 +1,5 @@
-use std::io;
 use std::sync::Arc;
+use std::{fmt, io};
 
 use super::line_reader::LineReader;
 use super::style::Style;
@@ -29,6 +29,12 @@ use crate::{InputBackend, ShellError};
 pub struct VtInputBackend<T: Terminal = StdTerminal> {
     terminal: T,
     reader: LineReader,
+}
+
+impl<T: Terminal> fmt::Debug for VtInputBackend<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VtInputBackend").finish_non_exhaustive()
+    }
 }
 
 impl Default for VtInputBackend<StdTerminal> {

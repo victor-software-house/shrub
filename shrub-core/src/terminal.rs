@@ -3,6 +3,7 @@
 use crate::{error, openfiles, sys};
 
 /// Encapsulates the state of a controlled terminal.
+#[derive(Debug)]
 pub struct TerminalControl {
     prev_fg_pid: Option<sys::process::ProcessId>,
 }
@@ -55,7 +56,7 @@ impl Drop for TerminalControl {
 }
 
 /// Describes high-level terminal settings that can be requested.
-#[derive(Default, bon::Builder)]
+#[derive(Debug, Default, bon::Builder)]
 pub struct Settings {
     /// Whether to put the terminal in raw mode, as `cfmakeraw` does: input
     /// arrives a byte at a time, as typed, without being echoed, translated
@@ -76,6 +77,7 @@ pub struct Settings {
 }
 
 /// Guard that automatically restores terminal settings on drop.
+#[derive(Debug)]
 pub struct AutoModeGuard {
     initial: sys::terminal::Config,
     file: openfiles::OpenFile,

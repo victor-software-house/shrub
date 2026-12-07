@@ -26,8 +26,10 @@ impl builtins::Command for SuspendCommand {
             return Ok(ExecutionExitCode::InvalidUsage.into());
         }
 
-        #[expect(clippy::cast_possible_wrap)]
-        sys::signal::kill_process(process::id() as i32, TrapSignal::Signal(signal::SIGSTOP))?;
+        sys::signal::kill_process(
+            process::id().cast_signed(),
+            TrapSignal::Signal(signal::SIGSTOP),
+        )?;
 
         Ok(ExecutionResult::success())
     }

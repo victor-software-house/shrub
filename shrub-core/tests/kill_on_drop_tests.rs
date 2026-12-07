@@ -10,8 +10,7 @@
 
 #![cfg(unix)]
 #![cfg(test)]
-#![allow(clippy::panic_in_result_fn, clippy::expect_used)]
-
+#![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 use std::process::Command;
 use std::time::{Duration, Instant};
 use std::{fs, thread};

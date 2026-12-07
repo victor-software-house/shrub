@@ -4,7 +4,7 @@
 
 #![cfg(unix)]
 #![cfg(test)]
-#![allow(clippy::panic_in_result_fn)]
+#![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use std::fs;
 use std::iter::empty;

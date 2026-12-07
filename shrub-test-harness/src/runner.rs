@@ -22,6 +22,7 @@ use crate::reporting::{TestCaseResult, TestCaseSetResults};
 use crate::testcase::{TestCase, TestCaseSet};
 
 /// The main test runner.
+#[derive(Debug)]
 pub struct TestRunner {
     config: RunnerConfig,
     options: TestOptions,
@@ -48,6 +49,10 @@ impl TestRunner {
     ///
     /// Panics when the test case directory forms an invalid glob pattern, when
     /// a matched path cannot be read, or when called outside a Tokio runtime.
+    #[expect(
+        clippy::unwrap_used,
+        reason = "an unreadable test case directory leaves nothing to run, as documented under Panics"
+    )]
     pub async fn run(&self) -> Result<bool> {
         let mut success_count = 0;
         let mut skip_count = 0;
@@ -316,6 +321,10 @@ fn run_single_test(
 
     // Run oracle comparison if needed
     let (oracle_comparison, test_result, test_temp_dir) = if should_run_oracle {
+        #[expect(
+            clippy::unwrap_used,
+            reason = "`should_run_oracle` holds only when an oracle is configured"
+        )]
         let oracle_config = config.oracle.as_ref().unwrap();
         let (oracle_comp, test_res) =
             run_oracle_comparison(test_case_set, test_case, config, oracle_config)?;
@@ -330,17 +339,17 @@ fn run_single_test(
 
     // Check expectations
     let expectation_comparison = if should_check_expectations {
-        if let Some(test_res) = &test_result {
-            check_expectations(
-                test_case_set,
-                test_case,
-                test_res,
-                test_temp_dir.as_ref(),
-                config,
-            )
-        } else {
-            ExpectationComparison::not_specified()
-        }
+        test_result
+            .as_ref()
+            .map_or_else(ExpectationComparison::not_specified, |test_res| {
+                check_expectations(
+                    test_case_set,
+                    test_case,
+                    test_res,
+                    test_temp_dir.as_ref(),
+                    config,
+                )
+            })
     } else {
         ExpectationComparison::not_specified()
     };

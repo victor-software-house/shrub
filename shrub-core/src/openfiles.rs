@@ -74,6 +74,20 @@ pub enum OpenFile {
     Stream(Box<dyn Stream>),
 }
 
+impl fmt::Debug for OpenFile {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Stdin(stdin) => f.debug_tuple("Stdin").field(stdin).finish(),
+            Self::Stdout(stdout) => f.debug_tuple("Stdout").field(stdout).finish(),
+            Self::Stderr(stderr) => f.debug_tuple("Stderr").field(stderr).finish(),
+            Self::File(file) => f.debug_tuple("File").field(file).finish(),
+            Self::PipeReader(reader) => f.debug_tuple("PipeReader").field(reader).finish(),
+            Self::PipeWriter(writer) => f.debug_tuple("PipeWriter").field(writer).finish(),
+            Self::Stream(_) => f.debug_tuple("Stream").finish_non_exhaustive(),
+        }
+    }
+}
+
 #[cfg(feature = "serde")]
 impl serde::Serialize for OpenFile {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -102,10 +116,7 @@ impl<'de> serde::Deserialize<'de> for OpenFile {
             "stdin" => return Ok(io::stdin().into()),
             "stdout" => return Ok(io::stdout().into()),
             "stderr" => return Ok(io::stderr().into()),
-            "file" => (),
-            "pipe_reader" => (),
-            "pipe_writer" => (),
-            "stream" => (),
+            "file" | "pipe_reader" | "pipe_writer" | "stream" => (),
             _ => return Err(de::Error::custom("invalid open file")),
         }
 
@@ -197,9 +208,13 @@ impl OpenFile {
 
     pub(crate) fn is_dir(&self) -> bool {
         match self {
-            Self::Stdin(_) | Self::Stdout(_) | Self::Stderr(_) => false,
+            Self::Stdin(_)
+            | Self::Stdout(_)
+            | Self::Stderr(_)
+            | Self::PipeReader(_)
+            | Self::PipeWriter(_)
+            | Self::Stream(_) => false,
             Self::File(file) => file.metadata().is_ok_and(|m| m.is_dir()),
-            Self::PipeReader(_) | Self::PipeWriter(_) | Self::Stream(_) => false,
         }
     }
 
@@ -319,11 +334,10 @@ impl Write for OpenFile {
 
     fn flush(&mut self) -> io::Result<()> {
         match self {
-            Self::Stdin(_) => Ok(()),
+            Self::Stdin(_) | Self::PipeReader(_) => Ok(()),
             Self::Stdout(f) => f.flush(),
             Self::Stderr(f) => f.flush(),
             Self::File(f) => f.as_ref().flush(),
-            Self::PipeReader(_) => Ok(()),
             Self::PipeWriter(writer) => writer.as_ref().flush(),
             Self::Stream(s) => s.flush(),
         }
@@ -331,6 +345,7 @@ impl Write for OpenFile {
 }
 
 /// Tristate representing the an `OpenFile` entry in an `OpenFiles` structure.
+#[derive(Debug)]
 pub enum OpenFileEntry<'a> {
     /// File descriptor is present and has a valid associated `OpenFile`.
     Open(&'a OpenFile),
@@ -343,7 +358,7 @@ pub enum OpenFileEntry<'a> {
 }
 
 /// Represents the open files in a shell context.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct OpenFiles {
     /// Maps shell file descriptors to open files.
@@ -440,9 +455,10 @@ impl OpenFiles {
     pub fn fd_entry(&self, fd: ShellFd) -> OpenFileEntry<'_> {
         self.files
             .get(&fd)
-            .map_or(OpenFileEntry::NotSpecified, |opt_file| match opt_file {
-                Some(f) => OpenFileEntry::Open(f),
-                None => OpenFileEntry::NotPresent,
+            .map_or(OpenFileEntry::NotSpecified, |opt_file| {
+                opt_file
+                    .as_ref()
+                    .map_or(OpenFileEntry::NotPresent, OpenFileEntry::Open)
             })
     }
 

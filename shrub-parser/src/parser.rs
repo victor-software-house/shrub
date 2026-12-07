@@ -1,4 +1,4 @@
-use std::fmt::Debug;
+use std::fmt::{self, Debug};
 use std::io::BufRead;
 #[cfg(feature = "winnow-parser")]
 use std::io::Read;
@@ -29,7 +29,11 @@ pub enum ParserImpl {
 }
 
 /// Options used to control the behavior of the parser.
-#[derive(Clone, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per shell option that changes how scripts parse"
+)]
 pub struct ParserOptions {
     /// Whether or not to enable extended globbing (a.k.a. `extglob`).
     pub enable_extended_globbing: bool,
@@ -92,6 +96,14 @@ pub struct Parser<R: BufRead> {
     reader: R,
     /// Parsing options
     options: ParserOptions,
+}
+
+impl<R: BufRead> Debug for Parser<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Parser")
+            .field("options", &self.options)
+            .finish_non_exhaustive()
+    }
 }
 
 #[bon]
@@ -231,7 +243,7 @@ impl<R: BufRead> Parser<R> {
                 Err(e) => {
                     return Err(ParseError::Tokenizing {
                         inner: e,
-                        position: tokenizer.current_location(),
+                        position: Some(tokenizer.current_location()),
                     });
                 }
             };

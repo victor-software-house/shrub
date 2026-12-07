@@ -1228,10 +1228,8 @@ peg::parser! {
         // byte offsets.
         rule command_substitution_body() -> &'input str = #{|input, pos| {
             let rest = input.split_at(pos).1;
-            match tokenizer::command_substitution_body(rest, &parser_options.tokenizer_options()) {
-                Ok(body) => peg::RuleResult::Matched(pos + body.len(), body),
-                Err(_) => peg::RuleResult::Failed,
-            }
+            tokenizer::command_substitution_body(rest, &parser_options.tokenizer_options())
+                .map_or(peg::RuleResult::Failed, |body| peg::RuleResult::Matched(pos + body.len(), body))
         }}
 
         rule backquoted_command() -> String =
@@ -1261,10 +1259,8 @@ peg::parser! {
         // each bracket in the expression. As with command substitutions, preserve the source.
         rule legacy_arithmetic_expansion_body() -> &'input str = #{|input, pos| {
             let rest = input.split_at(pos).1;
-            match tokenizer::legacy_arithmetic_expansion_body(rest, &parser_options.tokenizer_options()) {
-                Ok(body) => peg::RuleResult::Matched(pos + body.len(), body),
-                Err(_) => peg::RuleResult::Failed,
-            }
+            tokenizer::legacy_arithmetic_expansion_body(rest, &parser_options.tokenizer_options())
+                .map_or(peg::RuleResult::Failed, |body| peg::RuleResult::Matched(pos + body.len(), body))
         }}
 
         rule substring_offset() -> ast::UnexpandedArithmeticExpr =
@@ -1345,7 +1341,7 @@ peg::parser! {
 }
 
 #[cfg(test)]
-#[expect(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;
@@ -1670,7 +1666,7 @@ mod tests {
         // parser is the first to find nesting past the tokenizer's
         // limit; that's an error, not literal text.
         let nested = |depth: u32| {
-            let depth = depth as usize;
+            let depth = usize::try_from(depth).unwrap();
             std::format!("{}:{}\n", "$(".repeat(depth), ")".repeat(depth))
         };
         let limit = tokenizer::MAX_EXPANSION_NESTING;

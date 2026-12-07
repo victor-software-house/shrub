@@ -1,12 +1,13 @@
 //! Benchmarks for the shrub-shell crate.
 
-#![allow(missing_docs)]
-#![allow(clippy::unwrap_used)]
-
 #[cfg(unix)]
 use std::time::Duration;
 
 #[cfg(unix)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a benchmark whose setup fails has nothing to measure"
+)]
 mod unix {
     use std::hint::black_box;
 

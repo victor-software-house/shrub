@@ -88,12 +88,12 @@ impl TestCaseResult {
 
         // Report oracle comparison if present
         if let Some(oracle) = &self.comparison.oracle {
-            self.write_oracle_details(&mut writer, oracle, options)?;
+            Self::write_oracle_details(&mut writer, oracle, options)?;
         }
 
         // Report expectation comparison
         if self.comparison.expectation.has_any_checks() {
-            self.write_expectation_details(&mut writer, &self.comparison.expectation)?;
+            Self::write_expectation_details(&mut writer, &self.comparison.expectation)?;
         }
 
         if !self.success {
@@ -103,10 +103,11 @@ impl TestCaseResult {
         Ok(())
     }
 
-    #[expect(clippy::too_many_lines)]
-    #[expect(clippy::unused_self)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one section per part of the oracle comparison"
+    )]
     fn write_oracle_details<W: Write>(
-        &self,
         writer: &mut W,
         oracle: &OracleComparison,
         options: &TestOptions,
@@ -322,9 +323,7 @@ impl TestCaseResult {
         Ok(())
     }
 
-    #[expect(clippy::unused_self)]
     fn write_expectation_details<W: Write>(
-        &self,
         writer: &mut W,
         expectation: &ExpectationComparison,
     ) -> Result<()> {

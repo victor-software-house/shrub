@@ -4,7 +4,7 @@
 
 #![cfg(unix)]
 #![cfg(test)]
-#![allow(clippy::panic_in_result_fn)]
+#![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -201,7 +201,7 @@ async fn without_the_fallback_linux_spawns_with_posix_spawn() -> anyhow::Result<
     // and `execvp` would run it with `/bin/sh`.
     let result = spawn(Spawn::new(&script).stdout(Stdio::null()));
 
-    let enoexec = Some(Errno::ENOEXEC as i32);
+    let enoexec = io::Error::from(Errno::ENOEXEC).raw_os_error();
     assert!(
         matches!(&result, Err(Error::Spawn(error)) if error.raw_os_error() == enoexec),
         "{result:?}"

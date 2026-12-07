@@ -58,8 +58,7 @@ impl Token {
     #[must_use]
     pub fn to_str(&self) -> &str {
         match self {
-            Self::Operator(s, _) => s,
-            Self::Word(s, _) => s,
+            Self::Operator(s, _) | Self::Word(s, _) => s,
         }
     }
 
@@ -67,8 +66,7 @@ impl Token {
     #[must_use]
     pub const fn location(&self) -> &SourceSpan {
         match self {
-            Self::Operator(_, l) => l,
-            Self::Word(_, l) => l,
+            Self::Operator(_, l) | Self::Word(_, l) => l,
         }
     }
 }
@@ -325,7 +323,9 @@ impl NestedExpansion {
     const fn closers_after_opening(self) -> usize {
         match self {
             Self::ArithmeticExpansion => 2,
-            _ => 1,
+            Self::CommandSubstitution
+            | Self::LegacyArithmeticExpansion
+            | Self::ParameterExpansion => 1,
         }
     }
 
@@ -333,7 +333,9 @@ impl NestedExpansion {
     const fn unterminated_error(self) -> TokenizerError {
         match self {
             Self::ParameterExpansion => TokenizerError::UnterminatedVariable,
-            _ => TokenizerError::UnterminatedExpansion,
+            Self::CommandSubstitution
+            | Self::ArithmeticExpansion
+            | Self::LegacyArithmeticExpansion => TokenizerError::UnterminatedExpansion,
         }
     }
 }
@@ -542,7 +544,10 @@ impl TokenParseState {
     /// - [`TokenizerError::MissingHereTagForDocumentBody`] if a here-document
     ///   body ends with no recorded tag, which indicates inconsistent tokenizer
     ///   state.
-    #[expect(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one match arm per here-document state, each ending the token its own way"
+    )]
     pub(crate) fn delimit_current_token(
         &mut self,
         reason: TokenEndReason,
@@ -912,9 +917,8 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
         }
     }
 
-    #[expect(clippy::unnecessary_wraps)]
-    pub(crate) fn current_location(&self) -> Option<SourcePosition> {
-        Some(self.cross_state.cursor.clone())
+    pub(crate) fn current_location(&self) -> SourcePosition {
+        self.cross_state.cursor.clone()
     }
 
     fn next_char(&mut self) -> Result<Option<char>, TokenizerError> {
@@ -954,13 +958,11 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
             return Ok(Some(*c));
         }
 
-        match self.char_reader.peek() {
-            Some(result) => match result {
-                Ok(c) => Ok(Some(*c)),
-                Err(_) => Err(TokenizerError::FailedDecoding),
-            },
-            None => Ok(None),
-        }
+        self.char_reader.peek().map_or(Ok(None), |result| {
+            result
+                .as_ref()
+                .map_or(Err(TokenizerError::FailedDecoding), |c| Ok(Some(*c)))
+        })
     }
 
     /// Returns the char after the next one, consuming neither.
@@ -1015,7 +1017,12 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
         let in_here_doc_body = match frame.here_state {
             HereState::InHereDocs => true,
             HereState::NextLineIsHereDoc => state.is_newline(),
-            _ => false,
+            HereState::None
+            | HereState::NextTokenIsHereTag { remove_tabs: _ }
+            | HereState::CurrentTokenIsHereTag {
+                remove_tabs: _,
+                operator_token_result: _,
+            } => false,
         };
         if !in_here_doc_body {
             return false;
@@ -1113,7 +1120,13 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                     return Ok(());
                 }
                 TokenEndReason::EndOfInput => return Err(expansion.unterminated_error()),
-                _ => (),
+                TokenEndReason::NonNewLineBlank
+                | TokenEndReason::HereDocumentBodyStart
+                | TokenEndReason::HereDocumentBodyEnd
+                | TokenEndReason::HereDocumentEndTag
+                | TokenEndReason::OperatorStart
+                | TokenEndReason::OperatorEnd
+                | TokenEndReason::Other => (),
             }
 
             append_expansion_token(state, &mut bodies, &result);
@@ -1193,14 +1206,16 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                     state.append_char('$');
 
                     // Consume the '(' and add it to the token.
-                    state.append_char(self.next_char()?.unwrap());
+                    self.consume_char()?;
+                    state.append_char('(');
 
                     // Check to see if this is possibly an arithmetic expression
                     // (i.e., one that starts with `$((`).
                     self.skip_line_continuations()?;
                     let expansion = if matches!(self.peek_char()?, Some('(')) {
                         // Consume the second '(' and add it to the token.
-                        state.append_char(self.next_char()?.unwrap());
+                        self.consume_char()?;
+                        state.append_char('(');
                         NestedExpansion::ArithmeticExpansion
                     } else {
                         NestedExpansion::CommandSubstitution
@@ -1214,7 +1229,8 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                     state.append_char('$');
 
                     // Consume the '[' and add it to the token.
-                    state.append_char(self.next_char()?.unwrap());
+                    self.consume_char()?;
+                    state.append_char('[');
 
                     self.consume_nested_expansion(
                         state,
@@ -1227,7 +1243,8 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                     state.append_char('$');
 
                     // Consume the '{' and add it to the token.
-                    state.append_char(self.next_char()?.unwrap());
+                    self.consume_char()?;
+                    state.append_char('{');
 
                     self.consume_nested_expansion(state, NestedExpansion::ParameterExpansion)?;
                 }
@@ -1242,7 +1259,8 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                 Some('\'') if !in_double_quotes => {
                     state.append_char('$');
                     state.quote_mode = QuoteMode::AnsiC(self.cross_state.cursor.clone());
-                    state.append_char(self.next_char()?.unwrap());
+                    self.consume_char()?;
+                    state.append_char('\'');
                 }
 
                 _ => {
@@ -1314,10 +1332,14 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
     /// Panics if the tokenizer's internal invariants are violated, for example
     /// if an operator is being completed with no token in progress. That
     /// indicates a bug, not bad input.
-    #[expect(clippy::cognitive_complexity)]
-    #[expect(clippy::if_same_then_else)]
-    #[expect(clippy::panic_in_result_fn)]
-    #[expect(clippy::too_many_lines)]
+    #[expect(
+        clippy::panic_in_result_fn,
+        reason = "its assertion guards an internal invariant, not the input"
+    )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one loop over the input whose branches share the token being built"
+    )]
     pub(crate) fn next_token(&mut self) -> Result<TokenizeResult, TokenizerError> {
         let mut state = TokenParseState::new(&self.cross_state.cursor);
         let mut result: Option<TokenizeResult> = None;
@@ -1574,18 +1596,11 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
             //
             // Handle end of single-quote, double-quote, or ANSI-C quote.
             else if !state.in_escape
-                && matches!(
+                && ((matches!(
                     state.quote_mode,
                     QuoteMode::Single(..) | QuoteMode::AnsiC(..)
-                )
-                && c == '\''
-            {
-                state.quote_mode = QuoteMode::None;
-                self.consume_char()?;
-                state.append_char(c);
-            } else if !state.in_escape
-                && matches!(state.quote_mode, QuoteMode::Double(..))
-                && c == '\"'
+                ) && c == '\'')
+                    || (matches!(state.quote_mode, QuoteMode::Double(..)) && c == '\"'))
             {
                 state.quote_mode = QuoteMode::None;
                 self.consume_char()?;
@@ -1757,8 +1772,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                 let mut done = false;
                 while !done {
                     done = match self.peek_char()? {
-                        Some('\n') => true,
-                        None => true,
+                        Some('\n') | None => true,
                         _ => {
                             // Consume the peeked char; it's part of the
                             // comment.
@@ -1783,6 +1797,10 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
             }
         }
 
+        #[expect(
+            clippy::unwrap_used,
+            reason = "the loop above ends only once result is set"
+        )]
         let result = result.unwrap();
 
         Ok(result)
@@ -1886,11 +1904,7 @@ impl<R: ?Sized + BufRead> Iterator for Tokenizer<'_, R> {
 
     fn next(&mut self) -> Option<Self::Item> {
         match self.next_token() {
-            #[expect(clippy::manual_map)]
-            Ok(result) => match result.token {
-                Some(_) => Some(Ok(result)),
-                None => None,
-            },
+            Ok(result) => result.token.is_some().then_some(Ok(result)),
             Err(e) => Some(Err(e)),
         }
     }
@@ -1911,7 +1925,13 @@ fn append_expansion_token(
         TokenEndReason::HereDocumentBodyEnd | TokenEndReason::HereDocumentEndTag => {
             bodies.push_str(text);
         }
-        _ => state.append_str(text),
+        TokenEndReason::EndOfInput
+        | TokenEndReason::UnescapedNewLine
+        | TokenEndReason::ExpansionClosingChar
+        | TokenEndReason::NonNewLineBlank
+        | TokenEndReason::OperatorStart
+        | TokenEndReason::OperatorEnd
+        | TokenEndReason::Other => state.append_str(text),
     }
 }
 
@@ -2491,7 +2511,7 @@ SOMETHING
     #[test]
     fn tokenize_nesting_up_to_limit() {
         let nested = |depth: u32| {
-            let depth = depth as usize;
+            let depth = usize::try_from(depth).unwrap();
             tokenize_str(&std::format!(
                 "echo {}x{}",
                 "$(".repeat(depth),

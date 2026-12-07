@@ -1,5 +1,9 @@
 /// Options for a shell user interface.
-#[derive(Default, bon::Builder)]
+#[derive(Debug, Default, bon::Builder)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per user-interface switch of the shell's command line"
+)]
 pub struct UIOptions {
     /// Whether to disable bracketed paste mode.
     #[builder(default)]

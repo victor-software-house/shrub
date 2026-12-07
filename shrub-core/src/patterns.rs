@@ -21,8 +21,7 @@ pub(crate) enum PatternPiece {
 impl PatternPiece {
     pub(crate) fn as_str(&self) -> &str {
         match self {
-            Self::Pattern(s) => s,
-            Self::Literal(s) => s,
+            Self::Pattern(s) | Self::Literal(s) => s,
         }
     }
 }
@@ -170,7 +169,10 @@ impl Pattern {
     ///   paths.
     /// * `path_filter` - Optionally provides a function that filters paths
     ///   after expansion.
-    #[expect(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the steps share the partial results of one walk over the path components"
+    )]
     pub(crate) fn expand<PF>(
         &self,
         working_dir: &Path,
@@ -590,7 +592,7 @@ pub(crate) fn remove_smallest_matching_suffix<'a>(
 }
 
 #[cfg(test)]
-#[expect(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::fs;
@@ -789,7 +791,7 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::cognitive_complexity)]
+    #[expect(clippy::cognitive_complexity, reason = "a flat list of assertions")]
     fn test_matching() -> Result<()> {
         assert!(Pattern::from("abc").exactly_matches("abc")?);
 

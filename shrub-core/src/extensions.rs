@@ -12,7 +12,7 @@ pub trait ShellExtensions: Clone + Default + Send + Sync + 'static {
 }
 
 /// Shell extensions implementation constructed from component types.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct ShellExtensionsImpl<EF: ErrorFormatter = DefaultErrorFormatter> {
     _marker: PhantomData<EF>,
 }
@@ -41,7 +41,7 @@ pub trait ErrorFormatter: Clone + Default + Send + Sync + 'static {
 }
 
 /// Default shell error behavior implementation.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct DefaultErrorFormatter;
 
 impl ErrorFormatter for DefaultErrorFormatter {}
@@ -50,7 +50,7 @@ impl ErrorFormatter for DefaultErrorFormatter {}
 pub trait PlaceholderBehavior: Clone + Default + Send + Sync + 'static {}
 
 /// Default placeholder implementation.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct DefaultPlaceholder;
 
 impl PlaceholderBehavior for DefaultPlaceholder {}

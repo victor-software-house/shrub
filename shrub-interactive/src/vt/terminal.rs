@@ -1,9 +1,9 @@
 //! The terminal a [`super::VtInputBackend`] edits on.
 
-use std::io;
 use std::io::{ErrorKind, IsTerminal, Read};
 use std::ops::{Deref, DerefMut};
 use std::time::Duration;
+use std::{fmt, io};
 
 use shrub_core::sys::{poll, terminal};
 use shrub_core::terminal::{AutoModeGuard, Settings};
@@ -131,6 +131,12 @@ impl<T: Terminal> Drop for RawMode<'_, T> {
 #[derive(Default)]
 pub struct StdTerminal {
     mode: Option<AutoModeGuard>,
+}
+
+impl fmt::Debug for StdTerminal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StdTerminal").finish_non_exhaustive()
+    }
 }
 
 impl Terminal for StdTerminal {

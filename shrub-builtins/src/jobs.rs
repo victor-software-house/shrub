@@ -5,6 +5,10 @@ use shrub_core::{ExecutionResult, builtins, error, jobs};
 
 /// Manage jobs.
 #[derive(Parser)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of bash's jobs"
+)]
 pub(crate) struct JobsCommand {
     /// Also show process IDs.
     #[arg(short = 'l')]

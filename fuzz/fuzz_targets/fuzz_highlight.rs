@@ -1,7 +1,9 @@
 #![no_main]
-#![allow(missing_docs)]
-#![allow(clippy::unwrap_used)]
-#![allow(clippy::panic)]
+#![expect(missing_docs, reason = "a fuzz target is not a library API")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a fuzz target reports a failure by panicking"
+)]
 
 use std::sync::LazyLock;
 
@@ -23,12 +25,12 @@ static SHELL_TEMPLATE: LazyLock<shrub_core::Shell> = LazyLock::new(|| {
 });
 
 /// Clamps `raw` into `[0, line.len()]` and down to a UTF-8 char boundary.
-const fn snap_cursor(line: &str, raw: u32) -> usize {
+fn snap_cursor(line: &str, raw: u32) -> usize {
     let upper = line.len();
     if upper == 0 {
         return 0;
     }
-    let mut pos = (raw as usize) % (upper + 1);
+    let mut pos = usize::try_from(raw).unwrap_or(usize::MAX) % (upper + 1);
     while pos > 0 && !line.is_char_boundary(pos) {
         pos -= 1;
     }
