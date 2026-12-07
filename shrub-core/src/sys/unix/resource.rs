@@ -38,8 +38,9 @@ pub fn get_children_user_and_system_time() -> Result<(Duration, Duration), error
     ))
 }
 
-const fn convert_rusage_time(time: TimeVal) -> Duration {
-    #[expect(clippy::cast_sign_loss)]
-    #[expect(clippy::cast_possible_truncation)]
-    Duration::new(time.tv_sec() as u64, time.tv_usec() as u32 * 1000)
+/// A negative field, which a resource usage never holds, counts as zero.
+fn convert_rusage_time(time: TimeVal) -> Duration {
+    let secs = u64::try_from(time.tv_sec()).unwrap_or_default();
+    let micros = u32::try_from(time.tv_usec()).unwrap_or_default();
+    Duration::new(secs, micros.saturating_mul(1000))
 }

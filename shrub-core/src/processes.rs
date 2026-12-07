@@ -59,21 +59,7 @@ impl ChildProcess {
     /// [`error::ErrorKind::IoError`] if registering the signal listeners,
     /// checking for a stopped child, or waiting on the child fails.
     pub async fn wait(&mut self) -> Result<ProcessWaitResult, error::Error> {
-        #[cfg_attr(
-            not(unix),
-            expect(
-                unused_mut,
-                reason = "only the unix signal listener's `recv` takes `&mut self`"
-            )
-        )]
         let mut sigtstp = sys::signal::tstp_signal_listener()?;
-        #[cfg_attr(
-            not(unix),
-            expect(
-                unused_mut,
-                reason = "only the unix signal listener's `recv` takes `&mut self`"
-            )
-        )]
         let mut sigchld = sys::signal::chld_signal_listener()?;
 
         // The child may have stopped before there were listeners to hear about

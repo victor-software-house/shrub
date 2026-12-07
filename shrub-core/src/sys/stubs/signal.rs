@@ -100,7 +100,7 @@ impl FakeSignal {
         Self {}
     }
 
-    pub async fn recv(&self) {
+    pub async fn recv(&mut self) {
         futures::future::pending::<()>().await;
     }
 }

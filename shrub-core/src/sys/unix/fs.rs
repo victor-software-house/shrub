@@ -24,7 +24,6 @@ use std::path::{Path, PathBuf};
 use std::ptr;
 use std::{env, io};
 
-#[cfg(not(target_os = "android"))]
 use nix::unistd;
 use nix::unistd::AccessFlags;
 

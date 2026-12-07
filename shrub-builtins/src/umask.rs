@@ -69,8 +69,8 @@ cfg_if! {
     } else {
         #[expect(clippy::unnecessary_wraps)]
         fn get_umask() -> Result<u32, shrub_core::Error> {
-            let u = nix::sys::stat::umask(Mode::empty());
-            nix::sys::stat::umask(u);
+            let u = stat::umask(Mode::empty());
+            stat::umask(u);
             Ok(u32::from(u.bits()))
         }
     }

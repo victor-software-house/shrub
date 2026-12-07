@@ -28,6 +28,8 @@ use std::sync::Arc;
 use std::{io, mem};
 
 use command_fds::{CommandFdExt as _, FdMapping};
+#[cfg(target_os = "macos")]
+use nix::errno::Errno;
 use nix::unistd;
 use nix::unistd::Pid;
 use tokio::process;
@@ -261,9 +263,7 @@ fn pre_exec_set_open_file_limit(limit: u64) -> Result<(), io::Error> {
     let result = setrlimit(Resource::RLIMIT_NOFILE, soft, hard);
     #[cfg(target_os = "macos")]
     let result = match result {
-        Err(nix::errno::Errno::EINVAL) => {
-            setrlimit(Resource::RLIMIT_NOFILE, soft.min(MACOS_OPEN_MAX), hard)
-        }
+        Err(Errno::EINVAL) => setrlimit(Resource::RLIMIT_NOFILE, soft.min(MACOS_OPEN_MAX), hard),
         other => other,
     };
     Ok(result?)
