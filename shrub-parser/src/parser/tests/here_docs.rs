@@ -41,8 +41,11 @@ fn parse_here_doc_no_trailing_newline() -> Result<()> {
 
 #[test]
 fn parse_here_doc_tab_removal() -> Result<()> {
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    let input = "cat <<-EOF\n\tcontent with tab\nEOF\n";
+    let input = indoc! {"
+        cat <<-EOF
+        \tcontent with tab
+        EOF
+    "};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -147,12 +150,17 @@ fn parse_pathological_here_docs() {
     // Expansions left open around a here-document, including one nested in
     // another. Each must be reported as an error.
     let results: Vec<_> = [
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        "$(cat <<EOF ${y}\nEOF",
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        "echo $(echo $(cat <<EOF) x\nEOF",
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        "echo $(echo $(cat <<EOF)\nbody\nEOF\n",
+        indoc! {r"
+            $(cat <<EOF ${y}
+            EOF"},
+        indoc! {r"
+            echo $(echo $(cat <<EOF) x
+            EOF"},
+        indoc! {r"
+            echo $(echo $(cat <<EOF)
+            body
+            EOF
+        "},
     ]
     .into_iter()
     .map(|input| {
@@ -170,8 +178,13 @@ fn parse_here_doc_left_open_in_nested_command_substitution() -> Result<()> {
     // belongs in the inner substitution's text, with its operator and tag,
     // and the outer substitution must still end at its own closing paren,
     // after the body and the command that follows it.
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    let input = "echo $(echo $(cat <<EOF)\nbody\nEOF\necho more\n)\n";
+    let input = indoc! {r"
+        echo $(echo $(cat <<EOF)
+        body
+        EOF
+        echo more
+        )
+    "};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
