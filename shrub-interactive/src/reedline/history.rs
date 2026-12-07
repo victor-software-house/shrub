@@ -31,7 +31,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
         // history in a non-reedline-specific way.
         //
 
-        // let shrub_event = reedline_item_to_event(&item);
+        // let shrub_event = event_from_reedline(&item);
         // let mut shell = self.lock_shell();
         // let history = get_shell_history_mut(&mut shell)?;
         //
@@ -65,7 +65,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
                     "history item not found",
                 ))
             })
-            .map(event_to_reedline_item)
+            .map(event_to_reedline)
     }
 
     /// Counts all history items matching the given query.
@@ -95,7 +95,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
             .search(query)
             .map(|item| {
                 // Translate the item into reedline's format.
-                event_to_reedline_item(item)
+                event_to_reedline(item)
             })
             .collect::<Vec<_>>();
         drop(shell);
@@ -158,10 +158,10 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     }
 }
 
-fn event_to_reedline_item(item: &Event) -> reedline::HistoryItem {
-    let mut rl_item = reedline::HistoryItem::from_command_line(item.command_line.as_str());
-    rl_item.id = Some(reedline::HistoryItemId(item.id));
-    rl_item.start_timestamp = item
+fn event_to_reedline(event: &Event) -> reedline::HistoryItem {
+    let mut rl_item = reedline::HistoryItem::from_command_line(event.command_line.as_str());
+    rl_item.id = Some(reedline::HistoryItemId(event.id));
+    rl_item.start_timestamp = event
         .timestamp
         .map(|ts| reedline::HistoryTimestamp::from_millis(ts.as_millisecond()));
 
@@ -172,7 +172,7 @@ fn event_to_reedline_item(item: &Event) -> reedline::HistoryItem {
     unused,
     reason = "the conversion for saving reedline's items, which `save` leaves to shrub's own history"
 )]
-fn reedline_item_to_event(item: &reedline::HistoryItem) -> Event {
+fn event_from_reedline(item: &reedline::HistoryItem) -> Event {
     // TODO(history): implement more fields when they are added to Event
     Event {
         id: item.id.map_or(0, |id| id.0),
@@ -344,7 +344,7 @@ mod tests {
             ..Event::new("ls")
         };
         assert_eq!(
-            event_to_reedline_item(&item).start_timestamp,
+            event_to_reedline(&item).start_timestamp,
             Some(reedline::HistoryTimestamp::from_millis(1_700_000_000_123))
         );
     }
