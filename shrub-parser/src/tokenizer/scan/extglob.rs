@@ -5,11 +5,12 @@ use std::mem;
 
 use super::{Step, TokenContext};
 use crate::tokenizer::quoting::DoubleQuote;
-use crate::tokenizer::{TokenParseState, Tokenizer, TokenizerError};
+use crate::tokenizer::state::TokenParseState;
+use crate::tokenizer::{Tokenizer, TokenizerError};
 
 impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     /// Returns whether `c` opens an extended glob pattern.
-    pub(in crate::tokenizer) fn starts_extended_glob(
+    pub(super) fn starts_extended_glob(
         &self,
         state: &TokenParseState,
         c: char,
@@ -30,7 +31,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Consumes an extended glob pattern whose opening `(` is `c`.
-    pub(in crate::tokenizer) fn extended_glob(
+    pub(super) fn extended_glob(
         &mut self,
         state: &mut TokenParseState,
         c: char,
@@ -106,5 +107,9 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
         }
 
         Ok(Step::Continue)
+    }
+
+    const fn can_start_extglob(c: char) -> bool {
+        matches!(c, '@' | '!' | '?' | '+' | '*')
     }
 }

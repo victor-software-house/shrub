@@ -3,7 +3,8 @@
 use std::io::BufRead;
 
 use super::{Step, TokenContext};
-use crate::tokenizer::{HereState, TokenEndReason, TokenParseState, Tokenizer, TokenizerError};
+use crate::tokenizer::state::{HereState, TokenParseState};
+use crate::tokenizer::{TokenEndReason, Tokenizer, TokenizerError};
 
 impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     /// Extends the operator in progress with `c`, or ends it before `c`.
@@ -11,7 +12,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
         clippy::panic_in_result_fn,
         reason = "its assertion guards an internal invariant, not the input"
     )]
-    pub(in crate::tokenizer) fn operator_char(
+    pub(super) fn operator_char(
         &mut self,
         state: &mut TokenParseState,
         c: char,
@@ -83,7 +84,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Starts an operator at `c`, first ending any token in progress.
-    pub(in crate::tokenizer) fn operator_start(
+    pub(super) fn operator_start(
         &mut self,
         state: &mut TokenParseState,
         c: char,
@@ -99,5 +100,37 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
             self.cross_state.frame.note_unquoted_char(c);
             Ok(Step::Continue)
         }
+    }
+
+    pub(super) const fn can_start_operator(c: char) -> bool {
+        matches!(c, '&' | '(' | ')' | ';' | '\n' | '|' | '<' | '>')
+    }
+
+    fn is_operator(&self, s: &str) -> bool {
+        // Handle non-POSIX operators.
+        if !self.options.sh_mode && matches!(s, "<<<" | "&>" | "&>>" | ";;&" | ";&" | "|&") {
+            return true;
+        }
+
+        matches!(
+            s,
+            "&" | "&&"
+                | "("
+                | ")"
+                | ";"
+                | ";;"
+                | "\n"
+                | "|"
+                | "||"
+                | "<"
+                | ">"
+                | ">|"
+                | "<<"
+                | ">>"
+                | "<&"
+                | ">&"
+                | "<<-"
+                | "<>"
+        )
     }
 }

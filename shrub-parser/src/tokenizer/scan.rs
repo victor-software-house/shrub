@@ -2,18 +2,21 @@
 
 use std::io::BufRead;
 
+use super::expansion::NestedExpansion;
 use super::here_tag::LineEnd;
-use super::{
-    HereState, NestedExpansion, QuoteMode, TokenEndReason, TokenParseState, TokenizeResult,
-    Tokenizer, TokenizerError,
-};
+use super::quoting::DoubleQuote;
+use super::state::{HereState, QuoteMode, TokenParseState};
+use super::{TokenEndReason, TokenizeResult, Tokenizer, TokenizerError};
 
+mod chars;
 mod extglob;
 mod here_doc;
 mod operator;
+use chars::{continues_word, does_char_end_quote, does_char_newly_affect_quoting};
+pub(super) use chars::{is_blank, is_quoting_char};
 
 /// What `Tokenizer::next_token`'s loop does after one step.
-pub(super) enum Step {
+enum Step {
     /// Reads on: the token isn't done.
     Continue,
     /// Returns this result.
@@ -28,7 +31,7 @@ impl From<Option<TokenizeResult>> for Step {
 
 /// What the expansion frame being tokenized implies for each of its tokens.
 #[derive(Clone, Copy)]
-pub(super) struct TokenContext {
+struct TokenContext {
     /// The char that closes the nested expansion, if in one.
     closing_char: Option<char>,
     /// Whether blanks are kept in tokens, as in any nested expansion.
@@ -41,7 +44,7 @@ pub(super) struct TokenContext {
 
 impl TokenContext {
     /// Returns the context of `expansion`'s contents, or of the top level.
-    pub(super) fn new(expansion: Option<NestedExpansion>) -> Self {
+    fn new(expansion: Option<NestedExpansion>) -> Self {
         Self {
             closing_char: expansion.map(NestedExpansion::closing_char),
             include_space: expansion.is_some(),
@@ -54,8 +57,116 @@ impl TokenContext {
 }
 
 impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
+    /// Returns the next token from the input stream.
+    ///
+    /// Within a nested expansion's contents, the closing char that ends the
+    /// expansion ends the token in progress and is then reported on its own
+    /// (see [`TokenEndReason::ExpansionClosingChar`]), and blanks are kept
+    /// in tokens so that the expansion's original text can be reproduced.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TokenizerError`] if the input is malformed or cannot be
+    /// read. The variants are the same as for
+    /// [`tokenize_str`](super::tokenize_str).
+    ///
+    /// # Panics
+    ///
+    /// Panics if the tokenizer's internal invariants are violated, for example
+    /// if an operator is being completed with no token in progress. That
+    /// indicates a bug, not bad input.
+    pub(crate) fn next_token(&mut self) -> Result<TokenizeResult, TokenizerError> {
+        let mut state = TokenParseState::new(&self.cross_state.cursor);
+        let context = TokenContext::new(self.cross_state.frame.expansion);
+
+        loop {
+            // First satisfy token results from our queue. Once we exhaust the
+            // queue then we'll look at the input stream.
+            if !self.cross_state.queued_tokens.is_empty() {
+                return Ok(self.cross_state.queued_tokens.remove(0));
+            }
+
+            let next = self.peek_past_line_continuations(&mut state)?;
+            let c = next.unwrap_or('\0');
+
+            // When we hit the end of the input, then we're done with the
+            // current token (if there is one).
+            let step = if next.is_none() {
+                self.end_of_input(&mut state)?
+            //
+            // Handle being in a here document.
+            //
+            } else if matches!(self.cross_state.frame.here_state, HereState::InHereDocs) {
+                self.here_doc_body_char(&mut state, c)?
+            } else if self.closes_expansion(&state, c, context) {
+                self.expansion_closing_char(&mut state)?
+            } else if state.in_operator() {
+                self.operator_char(&mut state, c, context)?
+            //
+            // See if this is a character that changes the current
+            // escaping/quoting state.
+            //
+            } else if does_char_newly_affect_quoting(&state, c) {
+                self.quoting_char(&mut state, c)?
+            }
+            //
+            // Handle end of single-quote, double-quote, or ANSI-C quote.
+            else if does_char_end_quote(&state, c) {
+                state.quote_mode = QuoteMode::None;
+                self.consume_char()?;
+                state.append_char(c);
+                Step::Continue
+            }
+            //
+            // Handle end of escape sequence.
+            // TODO(tokenizer): Handle double-quote specific escape sequences.
+            else if state.in_escape {
+                state.in_escape = false;
+                self.consume_char()?;
+                state.append_char(c);
+                Step::Continue
+            } else if (state.unquoted()
+                || (matches!(state.quote_mode, QuoteMode::Double(_)) && !state.in_escape))
+                && (c == '$' || c == '`')
+            {
+                // TODO(tokenizer): handle quoted $ or ` in a double quote
+                let quoting = DoubleQuote::of(&state.quote_mode);
+                self.consume_dollar_or_backquote(&mut state, c, quoting)?;
+                Step::Continue
+            } else if self.starts_extended_glob(&state, c, context) {
+                self.extended_glob(&mut state, c)?
+            //
+            // If the character *can* start an operator, then it will.
+            //
+            } else if state.unquoted() && Self::can_start_operator(c) {
+                self.operator_start(&mut state, c)?
+            //
+            // Whitespace gets discarded (and delimits tokens).
+            //
+            } else if state.unquoted() && is_blank(c) {
+                self.blank(&mut state, c, context)?
+            } else if continues_word(&state, c, context) {
+                self.word_char(&mut state, c)?
+            } else if c == '#' {
+                self.skip_comment()?
+            } else if state.started_token() {
+                // In all other cases where we have an in-progress token, we
+                // delimit here.
+                state
+                    .delimit_current_token(TokenEndReason::Other, &mut self.cross_state)?
+                    .into()
+            } else {
+                self.start_word(&mut state, c)?
+            };
+
+            if let Step::Done(result) = step {
+                return Ok(result);
+            }
+        }
+    }
+
     /// Returns the next char, past any line continuations bash would remove.
-    pub(super) fn peek_past_line_continuations(
+    fn peek_past_line_continuations(
         &mut self,
         state: &mut TokenParseState,
     ) -> Result<Option<char>, TokenizerError> {
@@ -78,10 +189,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Ends the token in progress at the end of the input.
-    pub(super) fn end_of_input(
-        &mut self,
-        state: &mut TokenParseState,
-    ) -> Result<Step, TokenizerError> {
+    fn end_of_input(&mut self, state: &mut TokenParseState) -> Result<Step, TokenizerError> {
         // TODO(tokenizer): Verify we're not waiting on some terminating
         // character? Verify we're out of all quotes.
         if state.in_escape {
@@ -153,12 +261,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Returns whether `c` is the closing char that ends the nested expansion.
-    pub(super) fn closes_expansion(
-        &self,
-        state: &TokenParseState,
-        c: char,
-        context: TokenContext,
-    ) -> bool {
+    fn closes_expansion(&self, state: &TokenParseState, c: char, context: TokenContext) -> bool {
         // Look for the closing char that ends the nested expansion being
         // consumed (one that closes an opener in its contents
         // is read like any other char, below). An operator
@@ -174,7 +277,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Ends the token in progress before the nested expansion's closing char.
-    pub(super) fn expansion_closing_char(
+    fn expansion_closing_char(
         &mut self,
         state: &mut TokenParseState,
     ) -> Result<Step, TokenizerError> {
@@ -189,7 +292,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Starts an escape or a quote at `c`.
-    pub(super) fn quoting_char(
+    fn quoting_char(
         &mut self,
         state: &mut TokenParseState,
         c: char,
@@ -214,7 +317,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Reads an unquoted blank, which ends any token in progress.
-    pub(super) fn blank(
+    fn blank(
         &mut self,
         state: &mut TokenParseState,
         c: char,
@@ -244,11 +347,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Appends `c` to the word in progress.
-    pub(super) fn word_char(
-        &mut self,
-        state: &mut TokenParseState,
-        c: char,
-    ) -> Result<Step, TokenizerError> {
+    fn word_char(&mut self, state: &mut TokenParseState, c: char) -> Result<Step, TokenizerError> {
         self.consume_char()?;
         state.append_char(c);
         if state.unquoted() {
@@ -258,7 +357,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Consumes a comment, up to the newline that ends it.
-    pub(super) fn skip_comment(&mut self) -> Result<Step, TokenizerError> {
+    fn skip_comment(&mut self) -> Result<Step, TokenizerError> {
         // Consume the '#'.
         self.consume_char()?;
 
@@ -279,11 +378,7 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
     }
 
     /// Starts a word with `c`.
-    pub(super) fn start_word(
-        &mut self,
-        state: &mut TokenParseState,
-        c: char,
-    ) -> Result<Step, TokenizerError> {
+    fn start_word(&mut self, state: &mut TokenParseState, c: char) -> Result<Step, TokenizerError> {
         // If we got here, then we don't have a token in progress and
         // we're not starting an operator. Add the
         // character to a new token.
@@ -292,30 +387,4 @@ impl<R: ?Sized + BufRead> Tokenizer<'_, R> {
         self.cross_state.frame.note_unquoted_char(c);
         Ok(Step::Continue)
     }
-}
-
-/// Returns whether `c` ends the quote `state` is in.
-pub(super) const fn does_char_end_quote(state: &TokenParseState, c: char) -> bool {
-    !state.in_escape
-        && ((matches!(
-            state.quote_mode,
-            QuoteMode::Single(..) | QuoteMode::AnsiC(..)
-        ) && c == '\'')
-            || (matches!(state.quote_mode, QuoteMode::Double(..)) && c == '\"'))
-}
-
-/// Returns whether `c` belongs to the word in progress.
-pub(super) fn continues_word(state: &TokenParseState, c: char, context: TokenContext) -> bool {
-    // N.B. Inside a parameter expansion, everything left belongs to the word,
-    // even where no token was started: a `#` there never starts a comment
-    // (e.g., `${#x}`).
-    //
-    // Elsewhere, the `!only_blanks_so_far` clause keeps a comment recognizable
-    // inside a nested expansion. Blanks are kept in tokens there, so a `#`
-    // after them follows a token in progress; being only blanks, that token
-    // isn't a word, and the `#` still starts a comment (e.g., in `$(
-    // #'<newline>)`).
-    !state.token_is_operator
-        && (context.in_parameter_expansion
-            || (state.started_token() && !(c == '#' && state.only_blanks_so_far())))
 }
