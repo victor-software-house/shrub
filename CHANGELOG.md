@@ -1,5 +1,9 @@
 # Changelog
 
+## shrub [0.8.0-rc.2](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.1...v0.8.0-rc.2) - 2026-12-07
+
+- `shrub-interactive` takes `indexmap` only with the `completion` feature and `radix_trie` only with `reedline`, the features whose code uses them. Both were required for every build, so the crate failed its own package check with the default features, where neither is used ([`e9c08e1`](https://github.com/victor-software-house/shrub/commit/e9c08e15badc2f59d09fe29e65a50a3ecedf5aac)).
+
 ## shrub 0.8.0-rc.1
 
 - The experimental listing and read-window builtins follow their programs more closely: ([`a5b4c71`](https://github.com/victor-software-house/shrub/commit/a5b4c71a092265c0418e79e82c92d8a7a547fc0f)).
