@@ -103,7 +103,7 @@ fn parse_pipeline_with_redirections() -> Result<()> {
 
 #[test]
 fn parse_command_substitution_nested() -> Result<()> {
-    let input = "echo \"$(echo $(pwd))\"";
+    let input = r#"echo "$(echo $(pwd))""#;
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -114,7 +114,7 @@ fn parse_command_substitution_nested() -> Result<()> {
 
 #[test]
 fn parse_for_with_command_substitution() -> Result<()> {
-    let input = "for f in $(ls *.txt); do cat \"$f\"; done";
+    let input = r#"for f in $(ls *.txt); do cat "$f"; done"#;
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,

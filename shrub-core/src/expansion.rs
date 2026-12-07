@@ -929,7 +929,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
             } else {
                 // Not double-quoted - wrap in double-quotes to get double-quote
                 // parsing semantics
-                let wrapped = std::format!("\"{word}\"");
+                let wrapped = std::format!(r#""{word}""#);
                 self.basic_expand(&wrapped).await?
             }
         } else {
@@ -2373,7 +2373,7 @@ mod tests {
         let params = shell.default_exec_params();
 
         assert_eq!(
-            full_expand_and_split_word(&mut shell, &params, "\"\"").await?,
+            full_expand_and_split_word(&mut shell, &params, r#""""#).await?,
             vec![""]
         );
         // Literal text is never field-split (the parser would not produce such
@@ -2419,7 +2419,7 @@ mod tests {
         // Quoted empty string must always produce exactly one empty-string
         // field.
         assert_eq!(
-            full_expand_and_split_word(&mut shell, &params, "\"\"").await?,
+            full_expand_and_split_word(&mut shell, &params, r#""""#).await?,
             vec![""]
         );
         // Unquoted empty string (no characters at all) should still produce no

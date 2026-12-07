@@ -2075,9 +2075,9 @@ mod tests {
                 &["$(ab)", "${ab}", "$((1+1))"],
             ),
             // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-            ("\"a\\\nb\" `'a\\\nb'`", &["\"ab\"", "`'ab'`"]),
+            ("\"a\\\nb\" `'a\\\nb'`", &[r#""ab""#, "`'ab'`"]),
             // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-            ("@(a\\\nb|\"a\\\nb\")", &["@(ab|\"ab\")"]),
+            ("@(a\\\nb|\"a\\\nb\")", &[r#"@(ab|"ab")"#]),
             // Kept after an escaping backslash, in single quotes, and in a
             // comment.
             ("a\\\\\n", &["a\\\\", "\n"]),
@@ -2273,7 +2273,7 @@ mod tests {
         // Tags that are empty once unquoted, with the input ending before any
         // body. An empty tag matches anywhere, but only a body can end
         // at it, and none has started.
-        for input in ["cat <<'' ", "cat <<\"\" "] {
+        for input in ["cat <<'' ", r#"cat <<"" "#] {
             assert_matches!(
                 tokenize_str(input),
                 Err(TokenizerError::UnterminatedHereDocuments(..)),
@@ -2304,7 +2304,7 @@ mod tests {
             ("cat <<)|$(\n)", ")"),
             ("echo $(cat <<  )", ")"),
             ("echo $(cat <<)", ")"),
-            ("echo \"$(cat <<-)\"", ")"),
+            (r#"echo "$(cat <<-)""#, ")"),
         ] {
             assert_matches!(
                 tokenize_str(input),
@@ -2358,9 +2358,9 @@ mod tests {
             "$[ a[ a[0] ] ]",
             "$[ ${a[1]} + 1 ]",
             "$[ $[1] + a[$[0]] ]",
-            "$[ \"[\" ]",
+            r#"$[ "[" ]"#,
             // A `$'` in double quotes starts nothing, even in an extglob.
-            "@(\"$'x'\")",
+            r#"@("$'x'")"#,
             // Blanks inside `${...}` are kept as they are.
             "\"${x:-a\tb}\"",
         ] {
@@ -2486,7 +2486,12 @@ mod tests {
         // The input chooses how deeply expansions nest, and consuming them
         // recurses, so the nesting must be bounded rather than overflow
         // the stack.
-        for (open, close) in [("$(", ")"), ("\"$(", ")\""), ("${x:-", "}"), ("$[", "]")] {
+        for (open, close) in [
+            ("$(", ")"),
+            (r#""$("#, r#")""#),
+            ("${x:-", "}"),
+            ("$[", "]"),
+        ] {
             let input = std::format!("echo {}x{}", open.repeat(10_000), close.repeat(10_000));
             assert_matches!(
                 tokenize_str(input.as_str()),

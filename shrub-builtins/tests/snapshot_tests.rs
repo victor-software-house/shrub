@@ -118,7 +118,7 @@ async fn nothing_in_a_snapshot_runs_as_a_command() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("shell");
     let canary = dir.path().join("canary");
-    let touch = format!("touch \"{}\"", canary.display());
+    let touch = format!(r#"touch "{}""#, canary.display());
     let mut shell = new_shell(dir.path()).await?;
 
     shell.set_env_global("V", ShellVariable::new(format!("$({touch})")))?;

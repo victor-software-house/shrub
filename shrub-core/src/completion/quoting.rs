@@ -40,7 +40,7 @@ impl Quote {
     pub(super) const fn opening(self) -> &'static str {
         match self {
             Self::Single => "'",
-            Self::Double => "\"",
+            Self::Double => r#"""#,
             Self::AnsiC => "$'",
         }
     }
@@ -166,6 +166,6 @@ mod tests {
         assert_eq!(open_quote("$$'a"), Some((2, Quote::Single)));
         assert_eq!(open_quote("$$$'a"), Some((2, Quote::AnsiC)));
         assert_eq!(open_quote("$$$$'a"), Some((4, Quote::Single)));
-        assert_eq!(open_quote("$\"a"), Some((1, Quote::Double)));
+        assert_eq!(open_quote(r#"$"a"#), Some((1, Quote::Double)));
     }
 }

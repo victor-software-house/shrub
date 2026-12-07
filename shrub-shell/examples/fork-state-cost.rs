@@ -69,7 +69,7 @@ async fn measure() -> Result<()> {
     for i in 0..FUNCTIONS {
         writeln!(
             script,
-            "func_{i}() {{ local a=\"$1\"; if [[ -n $a ]]; then echo \"$a\"; fi; return 0; }}"
+            r#"func_{i}() {{ local a="$1"; if [[ -n $a ]]; then echo "$a"; fi; return 0; }}"#
         )?;
     }
     for i in 0..DIRECTORIES {

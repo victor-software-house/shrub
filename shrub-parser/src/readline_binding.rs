@@ -170,13 +170,13 @@ peg::parser! {
         rule _() = [' ' | '\t' | '\n']*
 
         pub rule key_sequence_shell_cmd_binding() -> KeySequenceShellCommandBinding =
-            _ "\"" seq:key_sequence() "\"" _ ":" _ cmd:shell_cmd() _ { KeySequenceShellCommandBinding { seq, shell_cmd: cmd } }
+            _ r#"""# seq:key_sequence() r#"""# _ ":" _ cmd:shell_cmd() _ { KeySequenceShellCommandBinding { seq, shell_cmd: cmd } }
 
         pub rule key_sequence_readline_binding() -> KeySequenceReadlineBinding =
-            _ "\"" seq:key_sequence() "\"" _ ":" _ "\"" cmd:readline_cmd() "\"" _ {
+            _ r#"""# seq:key_sequence() r#"""# _ ":" _ r#"""# cmd:readline_cmd() r#"""# _ {
                 KeySequenceReadlineBinding { seq, target: ReadlineTarget::Macro(cmd) }
             } /
-            _ "\"" seq:key_sequence() "\"" _ ":" _ func:readline_function() _ {
+            _ r#"""# seq:key_sequence() r#"""# _ ":" _ func:readline_function() _ {
                 KeySequenceReadlineBinding { seq, target: ReadlineTarget::Function(func) }
             }
 

@@ -164,7 +164,7 @@ fn display_all_exported_vars(
         if variable.is_exported() {
             let value = variable.value().try_get_cow_str(context.shell);
             if let Some(value) = value {
-                writeln!(context.stdout(), "declare -x {name}=\"{value}\"")?;
+                writeln!(context.stdout(), r#"declare -x {name}="{value}""#)?;
             } else {
                 writeln!(context.stdout(), "declare -x {name}")?;
             }

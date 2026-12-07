@@ -185,8 +185,8 @@ async fn completion_function_args_match_bash() -> Result<()> {
         ),
         ("mycmd a:|", "$2=<> $3=<a> CWORD=2 WORDS=<mycmd,a,:>"),
         (
-            "mycmd \"a b|",
-            "$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,\"a b>",
+            r#"mycmd "a b|"#,
+            r#"$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a b>"#,
         ),
         (
             "mycmd 'a b|",
@@ -209,12 +209,12 @@ async fn completion_function_args_match_bash() -> Result<()> {
             r"$2=<a\ b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\ b>",
         ),
         (
-            "mycmd \"a:b|",
-            "$2=<a:b> $3=<mycmd> CWORD=1 WORDS=<mycmd,\"a:b>",
+            r#"mycmd "a:b|"#,
+            r#"$2=<a:b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a:b>"#,
         ),
         (
-            "mycmd x=\"a b|",
-            "$2=<a b> $3=<=> CWORD=3 WORDS=<mycmd,x,=,\"a b>",
+            r#"mycmd x="a b|"#,
+            r#"$2=<a b> $3=<=> CWORD=3 WORDS=<mycmd,x,=,"a b>"#,
         ),
         (
             "mycmd --opt='a b|",
@@ -233,8 +233,8 @@ async fn completion_function_args_match_bash() -> Result<()> {
             "$2=<> $3=<c> CWORD=3 WORDS=<mycmd,'a:b',c,:>",
         ),
         (
-            "mycmd a\"b\"c:d|",
-            "$2=<d> $3=<:> CWORD=3 WORDS=<mycmd,a\"b\"c,:,d>",
+            r#"mycmd a"b"c:d|"#,
+            r#"$2=<d> $3=<:> CWORD=3 WORDS=<mycmd,a"b"c,:,d>"#,
         ),
         ("mycmd a@b|", "$2=<@b> $3=<@> CWORD=3 WORDS=<mycmd,a,@,b>"),
         (
@@ -247,8 +247,8 @@ async fn completion_function_args_match_bash() -> Result<()> {
             r"$2=<a\@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\@b>",
         ),
         (
-            "mycmd \"a@b|",
-            "$2=<a@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,\"a@b>",
+            r#"mycmd "a@b|"#,
+            r#"$2=<a@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a@b>"#,
         ),
         (
             "mycmd $'a b|",
@@ -359,7 +359,7 @@ async fn completion_range_in_open_quote() -> Result<()> {
     for (line, start) in [
         ("mycmd a", 6),
         ("mycmd 'a", 6),
-        ("mycmd --x=\"a", 10),
+        (r#"mycmd --x="a"#, 10),
         ("mycmd x'a", 7),
     ] {
         let completions = test_shell.complete_end_of_line_full(line).await?;

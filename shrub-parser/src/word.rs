@@ -938,10 +938,10 @@ peg::parser! {
             double_quoted_text()
 
         rule double_quoted_sequence() -> Vec<WordPieceWithSource> =
-            "\"" i:double_quoted_sequence_inner()* "\"" { i }
+            r#"""# i:double_quoted_sequence_inner()* r#"""# { i }
 
         rule gettext_double_quoted_sequence() -> Vec<WordPieceWithSource> =
-            "$\"" i:double_quoted_sequence_inner()* "\"" { i }
+            r#"$""# i:double_quoted_sequence_inner()* r#"""# { i }
 
         rule double_quoted_sequence_inner() -> WordPieceWithSource =
             start_index:position!() piece:double_quoted_word_piece() end_index:position!() {
@@ -1618,7 +1618,13 @@ mod tests {
         // As in bash, a `$` before `(` or `[` always starts an expansion; if
         // none parses, the text is malformed, not literal text.
         let options = ParserOptions::default();
-        for word in ["a$(echo", "\"$(echo\"", "$((1 +", "$[1 +", "\"a $[1 + b\""] {
+        for word in [
+            "a$(echo",
+            r#""$(echo""#,
+            "$((1 +",
+            "$[1 +",
+            r#""a $[1 + b""#,
+        ] {
             assert!(parse(word, &options).is_err(), "for {word:?}");
         }
         for body in [
@@ -1646,7 +1652,7 @@ mod tests {
                 Err(WordParseError::Word(word, _)) if word == body
             );
         }
-        let quoted = std::format!("\"{}\"", nested("$[1").trim_end());
+        let quoted = std::format!(r#""{}""#, nested("$[1").trim_end());
         assert_matches!(
             parse(&quoted, &options),
             Err(WordParseError::Word(word, _)) if word == quoted
@@ -1657,7 +1663,14 @@ mod tests {
     fn parse_lone_dollar_signs_as_text() -> Result<()> {
         let options = ParserOptions::default();
         for word in [
-            "$", "a$", "$ b", "$%", "\"$\"", "\"a$ b\"", "\"$'x'\"", "${x}$",
+            "$",
+            "a$",
+            "$ b",
+            "$%",
+            r#""$""#,
+            r#""a$ b""#,
+            r#""$'x'""#,
+            "${x}$",
         ] {
             parse(word, &options)?;
         }

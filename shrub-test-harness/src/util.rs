@@ -32,7 +32,7 @@ pub fn get_host_os_id() -> Option<String> {
 #[cfg(pty)]
 #[expect(
     clippy::unwrap_used,
-    reason = "expectrl logs each read as `read: \"...\"`, as documented under Panics"
+    reason = r#"expectrl logs each read as `read: "..."`, as documented under Panics"#
 )]
 pub fn read_expectrl_log(log: Vec<u8>) -> Result<String> {
     let output_str = String::from_utf8(log)?;
@@ -40,7 +40,7 @@ pub fn read_expectrl_log(log: Vec<u8>) -> Result<String> {
         .lines()
         .filter(|line| line.starts_with("read:"))
         .map(|line| {
-            line.strip_prefix("read: \"")
+            line.strip_prefix(r#"read: ""#)
                 .unwrap()
                 .strip_suffix('"')
                 .unwrap()
