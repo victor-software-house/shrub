@@ -83,12 +83,13 @@ impl builtins::Command for TypeCommand {
                         Resolved::Builtin => {
                             writeln!(context.stdout(), "builtin")?;
                         }
-                        Resolved::File { path, hashed: _ } => {
-                            if self.show_path_only || self.force_path_search {
-                                writeln!(context.stdout(), "{}", path.to_string_lossy())?;
-                            } else {
-                                writeln!(context.stdout(), "file")?;
-                            }
+                        Resolved::File { path, hashed: _ }
+                            if self.show_path_only || self.force_path_search =>
+                        {
+                            writeln!(context.stdout(), "{}", path.to_string_lossy())?;
+                        }
+                        Resolved::File { path: _, hashed: _ } => {
+                            writeln!(context.stdout(), "file")?;
                         }
                     }
                 } else {

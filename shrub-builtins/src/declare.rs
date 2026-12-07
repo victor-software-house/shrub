@@ -14,37 +14,58 @@ use shrub_core::{ErrorKind, ExecutionResult, builtins};
 crate::minus_or_plus_flag_arg!(
     MakeIndexedArrayFlag,
     'a',
+    "+a",
     "Make the variable an indexed array."
 );
 crate::minus_or_plus_flag_arg!(
     MakeAssociativeArrayFlag,
     'A',
+    "+A",
     "Make the variable an associative array."
 );
 crate::minus_or_plus_flag_arg!(
     CapitalizeValueOnAssignmentFlag,
     'c',
+    "+c",
     "Enable capitalize-on-assignment for the variable."
 );
-crate::minus_or_plus_flag_arg!(MakeIntegerFlag, 'i', "Mark the variable as integer-typed");
+crate::minus_or_plus_flag_arg!(
+    MakeIntegerFlag,
+    'i',
+    "+i",
+    "Mark the variable as integer-typed"
+);
 crate::minus_or_plus_flag_arg!(
     LowercaseValueOnAssignmentFlag,
     'l',
+    "+l",
     "Enable lowercase-on-assignment for the variable."
 );
 crate::minus_or_plus_flag_arg!(
     MakeNameRefFlag,
     'n',
+    "+n",
     "Mark the variable as a name reference"
 );
-crate::minus_or_plus_flag_arg!(MakeReadonlyFlag, 'r', "Mark the variable as read-only.");
-crate::minus_or_plus_flag_arg!(MakeTracedFlag, 't', "Enable tracing for the variable.");
+crate::minus_or_plus_flag_arg!(
+    MakeReadonlyFlag,
+    'r',
+    "+r",
+    "Mark the variable as read-only."
+);
+crate::minus_or_plus_flag_arg!(
+    MakeTracedFlag,
+    't',
+    "+t",
+    "Enable tracing for the variable."
+);
 crate::minus_or_plus_flag_arg!(
     UppercaseValueOnAssignmentFlag,
     'u',
+    "+u",
     "Enable uppercase-on-assignment for the variable."
 );
-crate::minus_or_plus_flag_arg!(MakeExportedFlag, 'x', "Mark the variable for export.");
+crate::minus_or_plus_flag_arg!(MakeExportedFlag, 'x', "+x", "Mark the variable for export.");
 
 /// Display or update variables and their attributes.
 #[derive(Parser)]

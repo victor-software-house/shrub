@@ -14,6 +14,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Result, anyhow};
+use ctl_fixture::{fixture, suite};
 use pretty_assertions::assert_eq;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, TestRunner};
@@ -49,8 +50,9 @@ async fn run(shell: &mut Shell, script: &str) -> Result<u8> {
 
 /// Runs `script` with its output in a file, and returns that output.
 async fn output(shell: &mut Shell, script: &str) -> Result<String> {
-    let dir = tempfile::tempdir()?;
-    let path = dir.path().join("out");
+    let suite = suite!();
+    let root = suite.scenario("output");
+    let path = root.join("out");
     shell.set_env_global(
         "OUT",
         ShellVariable::new(path.to_string_lossy().into_owned()),
@@ -70,70 +72,14 @@ async fn restored(shell: &Shell, dir: &Path) -> Result<(Shell, ShellSnapshot)> {
     Ok((fresh, snapshot))
 }
 
-// ast-grep-ignore: long-embedded-text -- TODO(#111)
-const SETUP: &str = r#"
-cd sub
-export A=1
-B='single '"'"' double " dollar $HOME backquote ` backslash \'
-CTRL=$'tab\there\nnew line\x01'
-declare -i N=6*7
-declare -r R=fixed
-declare -n REF=A
-declare -l LOW=MiXeD
-declare -u UP=MiXeD
-declare -A MAP=([one]=1 ['two words']='a "b" $c' ['x=y; z']=z)
-ARR=([0]=x [5]='y z')
-declare -a EMPTY
-export LATER
-count() {
-    local item
-    for item in "$@"; do
-        if [ "$item" = skip ]; then
-            continue
-        fi
-        echo "<$item>"
-    done
-}
-export -f count
-greet() {
-    cat <<EOF
-hello $1
-EOF
-    echo "after heredoc"
-}
-export -f greet
-alias ll='ls -l'
-set -o noclobber
-shopt -s nullglob
-trap 'echo caught' USR1
-pushd "$PWD" >/dev/null
-cd ..
-set -- first 'second arg'
-enable -n printf
-false
-"#;
-
-const PROBE: &str = r"
-echo status $?
-declare -p A B CTRL N R REF LOW UP MAP ARR EMPTY LATER
-declare -f
-alias -p
-set +o
-shopt -p
-trap -p
-dirs -l -p
-pwd
-echo $# $*
-enable -n
-count a skip 'b c'
-";
-
 #[tokio::test]
 async fn a_restored_shell_prints_the_same_state() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    fs::create_dir(dir.path().join("sub"))?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
+    dir.dir("sub");
     let mut shell = new_shell(dir.path()).await?;
-    assert_eq!(run(&mut shell, SETUP).await?, 1);
+    let setup = fixture!("snapshot/setup.bash").text();
+    assert_eq!(run(&mut shell, &setup).await?, 1);
 
     let (mut fresh, snapshot) = restored(&shell, dir.path()).await?;
     // shrub prints a here-document's body right after its operator, so the
@@ -157,8 +103,9 @@ async fn a_restored_shell_prints_the_same_state() -> Result<()> {
 
     // Through the API, so no command resets `$?` in the original shell.
     assert!(shell.undefine_func("greet"));
-    let before = output(&mut shell, PROBE).await?;
-    let after = output(&mut fresh, PROBE).await?;
+    let probe = fixture!("snapshot/probe.bash").text();
+    let before = output(&mut shell, &probe).await?;
+    let after = output(&mut fresh, &probe).await?;
     assert_eq!(after, before);
     assert!(before.starts_with("status 1\n"), "{before}");
     // ast-grep-ignore: no-escaped-newline -- TODO(#111)
@@ -168,7 +115,8 @@ async fn a_restored_shell_prints_the_same_state() -> Result<()> {
 
 #[tokio::test]
 async fn nothing_in_a_snapshot_runs_as_a_command() -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
     let canary = dir.path().join("canary");
     let touch = format!("touch \"{}\"", canary.display());
     let mut shell = new_shell(dir.path()).await?;
@@ -199,7 +147,8 @@ async fn nothing_in_a_snapshot_runs_as_a_command() -> Result<()> {
 
 #[tokio::test]
 async fn a_job_and_an_open_descriptor_are_named_as_not_kept() -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
     let mut shell = new_shell(dir.path()).await?;
     run(&mut shell, "sleep 30 & exec 3>/dev/null").await?;
 
@@ -224,7 +173,8 @@ async fn a_job_and_an_open_descriptor_are_named_as_not_kept() -> Result<()> {
 
 #[tokio::test]
 async fn the_baseline_and_excluded_names_stay_out() -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
     let mut shell = new_shell(dir.path()).await?;
     let mut exported = |name: &str, value: &str| -> Result<()> {
         let mut var = ShellVariable::new(value);
@@ -266,7 +216,8 @@ async fn the_baseline_and_excluded_names_stay_out() -> Result<()> {
 
 #[tokio::test]
 async fn restore_replaces_functions_aliases_and_traps() -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
     let shell = new_shell(dir.path()).await?;
     let snapshot = shell.snapshot(&SnapshotOptions::default())?;
 
@@ -287,7 +238,8 @@ async fn restore_replaces_functions_aliases_and_traps() -> Result<()> {
 
 #[tokio::test]
 async fn an_item_that_cannot_apply_is_reported_and_the_rest_apply() -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
     let shell = new_shell(dir.path()).await?;
     let mut snapshot = shell.snapshot(&SnapshotOptions::default())?;
     snapshot.working_dir = dir.path().join("gone");
@@ -379,7 +331,8 @@ async fn an_item_that_cannot_apply_is_reported_and_the_rest_apply() -> Result<()
 
 #[tokio::test]
 async fn functions_parse_under_the_restored_options() -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
     let mut shell = new_shell(dir.path()).await?;
     run(&mut shell, "shopt -s extglob; f() { echo @(a|b); }").await?;
 
@@ -399,8 +352,9 @@ async fn functions_parse_under_the_restored_options() -> Result<()> {
 
 #[tokio::test]
 async fn a_readonly_pwd_is_reported_as_readonly() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    fs::create_dir(dir.path().join("sub"))?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
+    dir.dir("sub");
     let mut shell = new_shell(dir.path()).await?;
     run(&mut shell, "cd sub").await?;
     let snapshot = shell.snapshot(&SnapshotOptions::default())?;
@@ -424,7 +378,8 @@ async fn a_readonly_pwd_is_reported_as_readonly() -> Result<()> {
 
 #[tokio::test]
 async fn a_snapshot_is_taken_and_restored_only_between_commands() -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
     let mut shell = new_shell(dir.path()).await?;
     let snapshot = shell.snapshot(&SnapshotOptions::default())?;
 
@@ -529,7 +484,8 @@ fn set(shell: &mut Shell, name: &str, drawn: &Drawn) -> Result<()> {
 }
 
 async fn variables_round_trip(variables: BTreeMap<String, Drawn>) -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("shell");
     let mut shell = new_shell(dir.path()).await?;
     for (name, drawn) in &variables {
         set(&mut shell, name, drawn)?;

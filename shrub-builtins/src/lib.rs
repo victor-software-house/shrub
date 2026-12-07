@@ -233,15 +233,19 @@ fn write_alias_definition(mut writer: impl Write, name: &str, value: &str) -> io
 ///
 /// - `$struct_name` - The identifier to be used for the struct to define.
 /// - `$flag_char` - The character to use as the flag.
+/// - `$plus_flag` - The flag with a leading '+', such as `"+a"` for `'a'`.
 /// - `$desc` - The string description of the flag.
 #[macro_export]
 macro_rules! minus_or_plus_flag_arg {
-    ($struct_name:ident, $flag_char:literal, $desc:literal) => {
+    ($struct_name:ident, $flag_char:literal, $plus_flag:literal, $desc:literal) => {
         #[derive(clap::Parser)]
+        // clap names a derived struct's argument group after the struct, and
+        // the enable argument already uses that name as its id.
+        #[group(skip)]
         pub(crate) struct $struct_name {
-            #[arg(short = $flag_char, name = concat!(stringify!($struct_name), "_enable"), action = clap::ArgAction::SetTrue, help = $desc)]
+            #[arg(short = $flag_char, name = stringify!($struct_name), action = clap::ArgAction::SetTrue, help = $desc)]
             _enable: bool,
-            #[arg(long = concat!("+", $flag_char), name = concat!(stringify!($struct_name), "_disable"), action = clap::ArgAction::SetTrue, hide = true)]
+            #[arg(long = $plus_flag, name = $plus_flag, action = clap::ArgAction::SetTrue, hide = true)]
             _disable: bool,
         }
 

@@ -189,6 +189,8 @@ fn is_component(name: &str) -> bool {
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
 
+    use ctl_fixture::suite;
+
     use super::*;
 
     /// A lister that answers for `/v` and `/v/d`; `/v/gone` it lists as a
@@ -262,13 +264,13 @@ mod tests {
 
     #[test]
     fn a_file_system_directory_prints_names_sorted_without_hidden_entries() {
-        let temp = tempfile::tempdir().unwrap();
-        fs::create_dir(temp.path().join("b")).unwrap();
-        fs::write(temp.path().join("b/c"), "").unwrap();
-        fs::write(temp.path().join("a"), "").unwrap();
-        fs::write(temp.path().join(".hidden"), "").unwrap();
-        let root: PathBuf = temp.path().to_owned();
-        let (lines, dirs, files, _) = printed(&walk(None, None), &root);
+        let suite = suite!();
+        let root = suite.scenario("tree");
+        root.dir("b");
+        root.file("b/c", "");
+        root.file("a", "");
+        root.file(".hidden", "");
+        let (lines, dirs, files, _) = printed(&walk(None, None), root.path());
         assert_eq!(lines, ["├── a", "└── b", "    └── c"]);
         assert_eq!((dirs, files), (1, 2));
     }
