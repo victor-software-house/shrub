@@ -7,7 +7,6 @@
 [files]
 "shrub-core/src/commands.rs" = 1050
 "shrub-core/src/namedoptions.rs" = 885
-"shrub-core/src/variables.rs" = 1231
 "shrub-parser/src/parser/peg.rs" = 846
 "shrub-parser/src/word.rs" = 1349
 "xtask/src/e2e.rs" = 1239
