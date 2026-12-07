@@ -9,7 +9,6 @@
 //! the `Child`, where `kill_on_drop` takes effect.
 
 #![cfg(unix)]
-#![cfg(test)]
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 use std::process::Command;
 use std::time::{Duration, Instant};

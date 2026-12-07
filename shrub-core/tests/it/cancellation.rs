@@ -3,7 +3,6 @@
 //! shell as it was before the command started.
 
 #![cfg(unix)]
-#![cfg(test)]
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use std::iter::empty;

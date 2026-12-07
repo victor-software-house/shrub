@@ -9,6 +9,7 @@ license.workspace = true
 readme.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+autotests = false
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/shrub-shell-v{ version }/shrub-{ target }{ archive-suffix }"
@@ -32,12 +33,8 @@ path = "tests/integration_tests.rs"
 harness = false
 
 [[test]]
-name = "shrub-version-tests"
-path = "tests/version_tests.rs"
-
-[[test]]
-name = "shrub-interactive-tests"
-path = "tests/interactive_tests.rs"
+name = "it"
+path = "tests/it/main.rs"
 
 # shrub-shell's features, passed through so `cargo install shrub --features
 # <feature>` builds the binary with them.

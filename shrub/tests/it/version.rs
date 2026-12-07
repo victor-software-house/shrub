@@ -6,7 +6,6 @@
 
 // For now, only compile this for Unix-like platforms (Linux, macOS).
 #![cfg(unix)]
-#![cfg(test)]
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use std::path::Path;

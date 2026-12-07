@@ -3,8 +3,8 @@
 //! This module provides commands for running different types of tests:
 //!
 //! - **Unit tests**: Fast tests that don't execute the shrub binary (excludes
-//!   integration test binaries like shrub-compat-tests,
-//!   shrub-interactive-tests, it)
+//!   the integration test binaries: `shrub`'s `shrub-compat-tests` and `it`,
+//!   and `shrub-shell`'s `it`)
 //! - **Integration tests**: All workspace tests including unit tests and
 //!   integration tests that execute the shrub binary
 //! - **End-to-end tests**: Real applications' own suites (including
@@ -26,12 +26,28 @@ use crate::e2e::E2eArgs;
 #[cfg(unix)]
 use crate::{common, e2e};
 
-/// Integration test binaries that are excluded from unit tests.
-/// These tests execute the shrub binary and are slower.
-const INTEGRATION_TEST_BINARIES: &[&str] = &["shrub-compat-tests", "shrub-interactive-tests", "it"];
+/// Integration test binaries that are excluded from unit tests, as
+/// (package, binary) pairs: every crate's integration binary is named `it`, so
+/// the package says which one. These tests execute the shrub binary or a
+/// completion engine and are slower.
+const INTEGRATION_TEST_BINARIES: &[(&str, &str)] = &[
+    ("shrub", "shrub-compat-tests"),
+    ("shrub", "it"),
+    ("shrub-shell", "it"),
+];
 
 #[cfg(windows)]
-const TEST_BINARIES_DISABLED_ON_WINDOWS: &[&str] = &["shrub-compat-tests"];
+const TEST_BINARIES_DISABLED_ON_WINDOWS: &[(&str, &str)] = &[("shrub", "shrub-compat-tests")];
+
+/// Build the nextest filter expression that excludes each (package, binary)
+/// pair.
+fn exclusion_filter(binaries: &[(&str, &str)]) -> String {
+    let exclusions: Vec<String> = binaries
+        .iter()
+        .map(|(package, binary)| format!("not (package({package}) & binary({binary}))"))
+        .collect();
+    exclusions.join(" and ")
+}
 
 /// Shared arguments for test commands that need a shrub binary.
 #[derive(Args, Debug, Clone)]
@@ -93,8 +109,8 @@ pub(crate) struct TestCommand {
 pub(crate) enum TestSubcommand {
     /// Run unit tests (fast tests that don't execute the shrub binary).
     ///
-    /// Excludes integration test binaries: shrub-compat-tests,
-    /// shrub-interactive-tests, it.
+    /// Excludes the integration test binaries: shrub's shrub-compat-tests and
+    /// it, and shrub-shell's it.
     Unit(UnitTestArgs),
 
     /// Run all workspace tests (unit + integration tests).
@@ -192,11 +208,7 @@ pub(crate) fn run_unit_tests(
     eprintln!("Running unit tests ({profile:?} profile)...");
 
     // Build the filter expression to exclude integration test binaries
-    let exclusions: Vec<String> = INTEGRATION_TEST_BINARIES
-        .iter()
-        .map(|name| format!("not binary({name})"))
-        .collect();
-    let filter_expr = exclusions.join(" and ");
+    let filter_expr = exclusion_filter(INTEGRATION_TEST_BINARIES);
 
     if args.coverage.coverage {
         run_tests_with_coverage(
@@ -236,12 +248,7 @@ pub(crate) fn run_integration_tests(
     eprintln!("Running integration tests ({profile:?} profile)...");
 
     #[cfg(windows)]
-    let exclusions: Vec<String> = TEST_BINARIES_DISABLED_ON_WINDOWS
-        .iter()
-        .map(|name| format!("not binary({name})"))
-        .collect();
-    #[cfg(windows)]
-    let filter_expr = exclusions.join(" and ");
+    let filter_expr = exclusion_filter(TEST_BINARIES_DISABLED_ON_WINDOWS);
     #[cfg(windows)]
     let filter = Some(filter_expr.as_str());
 
@@ -358,7 +365,7 @@ fn run_integration_tests_wasi(
 
     // Only run the shrub integration tests; compat tests require a native
     // binary.
-    let filter = "binary(shrub-integration-tests)";
+    let filter = "package(shrub) & binary(shrub-integration-tests)";
     let test_result = run_nextest(sh, profile, Some(filter), verbosity);
 
     // Copy nextest results if requested (even on test failure, so CI can upload
@@ -505,4 +512,19 @@ fn run_tests_with_coverage(
 
     eprintln!("Tests with coverage completed successfully.");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unit_test_filter_names_the_package_of_each_excluded_binary() {
+        assert_eq!(
+            exclusion_filter(INTEGRATION_TEST_BINARIES),
+            "not (package(shrub) & binary(shrub-compat-tests)) \
+             and not (package(shrub) & binary(it)) \
+             and not (package(shrub-shell) & binary(it))"
+        );
+    }
 }

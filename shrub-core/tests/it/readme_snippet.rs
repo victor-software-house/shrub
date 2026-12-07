@@ -1,12 +1,10 @@
 //! Keeps the embedding snippet in the repository `README.md` identical to the
 //! one compiled and run as `examples/readme.rs`.
 
-#![cfg(test)]
-
 // ast-grep-ignore: include-parent-path -- TODO(#111)
-const README: &str = include_str!("../../README.md");
+const README: &str = include_str!("../../../README.md");
 // ast-grep-ignore: include-parent-path -- TODO(#111)
-const EXAMPLE: &str = include_str!("../examples/readme.rs");
+const EXAMPLE: &str = include_str!("../../examples/readme.rs");
 
 /// Both files may be checked out with CRLF line endings on Windows.
 fn normalized(text: &str) -> String {

@@ -7,7 +7,6 @@
     target_os = "macos",
     target_os = "freebsd"
 ))]
-#![cfg(test)]
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use std::io::Stdout;

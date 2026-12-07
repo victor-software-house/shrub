@@ -1,7 +1,6 @@
 //! Integration tests for the `exec` builtin under `SpawnOptions`.
 
 #![cfg(unix)]
-#![cfg(test)]
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use std::ffi::CString;

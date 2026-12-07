@@ -2,7 +2,6 @@
 //! full.
 
 #![cfg(target_os = "linux")]
-#![cfg(test)]
 
 use shrub_core::history::{Event, FlushOptions, History};
 
