@@ -3,3 +3,4 @@
 pub(super) mod builder;
 mod builtin_registry;
 pub(super) mod initscripts;
+mod lifecycle;
