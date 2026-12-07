@@ -3,6 +3,7 @@
 use anyhow::{Result, anyhow};
 use ctl_fixture::suite;
 use pretty_assertions::assert_eq;
+use rstest::rstest;
 use shrub_core::env::EnvironmentScope;
 use shrub_core::snapshot::{
     RestoreFailureReason, RestoreStep, SavedFunction, SavedValue, SavedVariable, SnapshotOptions,
@@ -130,26 +131,38 @@ async fn a_readonly_pwd_is_reported_as_readonly() -> Result<()> {
     Ok(())
 }
 
+/// What a test calls inside a scope.
+#[derive(Clone, Copy, Debug)]
+enum ScopedCall {
+    Snapshot,
+    Restore,
+}
+
+#[rstest]
+#[case::taking_a_snapshot(ScopedCall::Snapshot)]
+#[case::restoring_a_snapshot(ScopedCall::Restore)]
 #[tokio::test]
-async fn a_snapshot_is_taken_and_restored_only_between_commands() -> Result<()> {
+async fn a_snapshot_is_taken_and_restored_only_between_commands(
+    #[case] call: ScopedCall,
+) -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("shell");
     let mut shell = new_shell(dir.path()).await?;
     let snapshot = shell.snapshot(&SnapshotOptions::default())?;
 
     shell.env_mut().push_scope(EnvironmentScope::Local);
-    let taken = shell.snapshot(&SnapshotOptions::default());
-    let restored = shell.restore_snapshot(snapshot);
+    let result = match call {
+        ScopedCall::Snapshot => shell.snapshot(&SnapshotOptions::default()).map(|_| ()),
+        ScopedCall::Restore => shell.restore_snapshot(snapshot).map(|_| ()),
+    };
     shell.env_mut().pop_scope(EnvironmentScope::Local)?;
 
-    for result in [taken.map(|_| ()), restored.map(|_| ())] {
-        let error = result
-            .err()
-            .ok_or_else(|| anyhow!("no error inside a scope"))?;
-        assert!(matches!(
-            error.failure(),
-            shrub_core::Failure::NotBetweenCommands
-        ));
-    }
+    let error = result
+        .err()
+        .ok_or_else(|| anyhow!("no error inside a scope"))?;
+    assert!(matches!(
+        error.failure(),
+        shrub_core::Failure::NotBetweenCommands
+    ));
     Ok(())
 }

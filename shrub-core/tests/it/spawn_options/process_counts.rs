@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use ctl_fixture::{Root, suite};
+use rstest::rstest;
 use shrub_core::options::{PidsLimit, SpawnOptions};
 
 use super::{new_shell, run};
@@ -53,28 +54,33 @@ async fn a_count_at_its_limit_runs_the_program() -> Result<()> {
     Ok(())
 }
 
+#[rstest]
+#[case::over_its_limit("6\n")]
+#[case::not_a_number("max\n")]
+#[case::empty("")]
+#[case::negative("-1\n")]
 #[tokio::test(flavor = "multi_thread")]
-async fn a_count_over_its_limit_or_unreadable_fails_with_126_before_the_program() -> Result<()> {
+async fn a_count_over_its_limit_or_unreadable_fails_with_126_before_the_program(
+    #[case] content: &str,
+) -> Result<()> {
     let suite = suite!();
-    for content in ["6\n", "max\n", "", "-1\n"] {
-        let dir = suite.scenario("count");
-        let limits = vec![
-            PidsLimit {
-                current: pids_current(&dir, "session", "1\n")?,
-                max: 20,
-            },
-            PidsLimit {
-                current: pids_current(&dir, "total", content)?,
-                max: 5,
-            },
-        ];
+    let dir = suite.scenario("count");
+    let limits = vec![
+        PidsLimit {
+            current: pids_current(&dir, "session", "1\n")?,
+            max: 20,
+        },
+        PidsLimit {
+            current: pids_current(&dir, "total", content)?,
+            max: 5,
+        },
+    ];
 
-        assert_eq!(
-            touch_with_pids_limits(dir.path(), limits).await?,
-            (126, false),
-            "{content:?}"
-        );
-    }
+    assert_eq!(
+        touch_with_pids_limits(dir.path(), limits).await?,
+        (126, false),
+        "{content:?}"
+    );
 
     Ok(())
 }
