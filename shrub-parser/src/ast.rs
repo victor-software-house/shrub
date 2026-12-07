@@ -438,7 +438,7 @@ pub enum CompoundCommand {
     Subshell(SubshellCommand),
     /// A for clause, which loops over a set of values.
     ForClause(ForClauseCommand),
-    /// A case clause, which selects a command based on a value and a set of
+    /// A case clause, which selects a command based on a word and a set of
     /// pattern-based filters.
     CaseClause(CaseClauseCommand),
     /// An if clause, which conditionally executes a command.
@@ -665,7 +665,7 @@ impl Display for ArithmeticForClauseCommand {
     }
 }
 
-/// A case clause, which selects a command based on a value and a set of
+/// A case clause, which selects a command based on a word and a set of
 /// pattern-based filters.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -674,8 +674,8 @@ impl Display for ArithmeticForClauseCommand {
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
 pub struct CaseClauseCommand {
-    /// The value being matched on.
-    pub value: Word,
+    /// The word being matched on.
+    pub word: Word,
     /// The individual case branches.
     pub cases: Vec<CaseItem>,
     /// Location of the case command.
@@ -694,7 +694,7 @@ impl Display for CaseClauseCommand {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         // Note the trailing space, which the shell emits when printing a case
         // clause.
-        write!(f, "case {} in ", self.value)?;
+        write!(f, "case {} in ", self.word)?;
         for case in &self.cases {
             write!(indenter::indented(f).with_str(DISPLAY_INDENT), "{case}")?;
         }
@@ -1059,7 +1059,7 @@ impl SourceLocation for FunctionDefinition {
 
 impl Display for FunctionDefinition {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        writeln!(f, "{} () ", self.fname.value)?;
+        writeln!(f, "{} () ", self.fname.text)?;
         write!(f, "{}", self.body)?;
         Ok(())
     }
@@ -2038,7 +2038,7 @@ impl Display for BinaryPredicate {
 )]
 pub struct Word {
     /// Raw text of the word.
-    pub value: String,
+    pub text: String,
     /// Location of the word
     pub loc: Option<SourceSpan>,
 }
@@ -2053,7 +2053,7 @@ impl SourceLocation for Word {
 
 impl Display for Word {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.value)
+        write!(f, "{}", self.text)
     }
 }
 
@@ -2061,7 +2061,7 @@ impl From<&tokenizer::Token> for Word {
     fn from(t: &tokenizer::Token) -> Self {
         match t {
             tokenizer::Token::Word(value, loc) | tokenizer::Token::Operator(value, loc) => Self {
-                value: value.clone(),
+                text: value.clone(),
                 loc: Some(loc.clone()),
             },
         }
@@ -2070,16 +2070,13 @@ impl From<&tokenizer::Token> for Word {
 
 impl From<String> for Word {
     fn from(s: String) -> Self {
-        Self {
-            value: s,
-            loc: None,
-        }
+        Self { text: s, loc: None }
     }
 }
 
 impl AsRef<str> for Word {
     fn as_ref(&self) -> &str {
-        &self.value
+        &self.text
     }
 }
 
@@ -2088,7 +2085,7 @@ impl Word {
     #[must_use]
     pub fn new(s: &str) -> Self {
         Self {
-            value: s.to_owned(),
+            text: s.to_owned(),
             loc: None,
         }
     }
@@ -2097,7 +2094,7 @@ impl Word {
     #[must_use]
     pub fn with_location(s: &str, loc: &SourceSpan) -> Self {
         Self {
-            value: s.to_owned(),
+            text: s.to_owned(),
             loc: Some(loc.to_owned()),
         }
     }
@@ -2105,7 +2102,7 @@ impl Word {
     /// Returns the raw text of the word, consuming the `Word`.
     #[must_use]
     pub fn flatten(&self) -> String {
-        self.value.clone()
+        self.text.clone()
     }
 }
 
@@ -2118,12 +2115,12 @@ impl Word {
 )]
 pub struct UnexpandedArithmeticExpr {
     /// The raw text of the expression.
-    pub value: String,
+    pub text: String,
 }
 
 impl Display for UnexpandedArithmeticExpr {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.value)
+        write!(f, "{}", self.text)
     }
 }
 

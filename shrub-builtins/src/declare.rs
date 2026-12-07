@@ -504,20 +504,18 @@ impl DeclareCommand {
                         if let Some(index) = &assigned_index {
                             initial_value = Some(ShellValueLiteral::Array(ArrayLiteral(vec![(
                                 Some(index.to_owned()),
-                                s.value.clone(),
+                                s.text.clone(),
                             )])));
                             name_is_array = true;
                         } else {
-                            initial_value = Some(ShellValueLiteral::Scalar(s.value.clone()));
+                            initial_value = Some(ShellValueLiteral::Scalar(s.text.clone()));
                             name_is_array = false;
                         }
                     }
                     ast::AssignmentValue::Array(a) => {
                         initial_value = Some(ShellValueLiteral::Array(ArrayLiteral(
                             a.iter()
-                                .map(|(i, v)| {
-                                    (i.as_ref().map(|w| w.value.clone()), v.value.clone())
-                                })
+                                .map(|(i, v)| (i.as_ref().map(|w| w.text.clone()), v.text.clone()))
                                 .collect(),
                         )));
                         name_is_array = true;

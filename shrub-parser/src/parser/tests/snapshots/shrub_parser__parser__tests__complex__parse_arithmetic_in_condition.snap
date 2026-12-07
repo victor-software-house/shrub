@@ -17,7 +17,7 @@ ParseResult(
                       seq: [
                         Compound(Arithmetic(ArithmeticCommand(
                           expr: UnexpandedArithmeticExpr(
-                            value: "x > 5",
+                            text: "x > 5",
                           ),
                           loc: "[location]",
                         )), None),
@@ -31,12 +31,12 @@ ParseResult(
                       seq: [
                         Simple(SimpleCommand(
                           word_or_name: Some(Word(
-                            value: "echo",
+                            text: "echo",
                             loc: "[location]",
                           )),
                           suffix: Some(CommandSuffix([
                             Word(Word(
-                              value: "big",
+                              text: "big",
                               loc: "[location]",
                             )),
                           ])),
@@ -53,12 +53,12 @@ ParseResult(
                           seq: [
                             Simple(SimpleCommand(
                               word_or_name: Some(Word(
-                                value: "echo",
+                                text: "echo",
                                 loc: "[location]",
                               )),
                               suffix: Some(CommandSuffix([
                                 Word(Word(
-                                  value: "small",
+                                  text: "small",
                                   loc: "[location]",
                                 )),
                               ])),

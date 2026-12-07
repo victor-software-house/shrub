@@ -95,7 +95,7 @@ impl ExpandAndEvaluate for ast::UnexpandedArithmeticExpr {
         shell: &mut Shell<impl extensions::ShellExtensions>,
         params: &ExecutionParameters,
     ) -> Result<i64, EvalError> {
-        expand_and_eval(shell, params, self.value.as_str()).await
+        expand_and_eval(shell, params, self.text.as_str()).await
     }
 
     async fn eval_traced(
@@ -103,7 +103,7 @@ impl ExpandAndEvaluate for ast::UnexpandedArithmeticExpr {
         shell: &mut Shell<impl extensions::ShellExtensions>,
         params: &ExecutionParameters,
     ) -> Result<i64, EvalError> {
-        expand_and_eval_traced(shell, params, self.value.as_str()).await
+        expand_and_eval_traced(shell, params, self.text.as_str()).await
     }
 }
 

@@ -12,7 +12,7 @@ ParseResult(
             seq: [
               Compound(ExtendedTest(ExtendedTestExprCommand(
                 expr: UnaryTest(FileExistsAndIsDir, Word(
-                  value: "/path/to/dir",
+                  text: "/path/to/dir",
                   loc: "[location]",
                 )),
                 loc: "[location]",

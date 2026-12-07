@@ -16,13 +16,13 @@ ParseResult(
                     name: VariableName("arr"),
                     value: Array([
                       (None, Word(
-                        value: "$(seq 1 10)",
+                        text: "$(seq 1 10)",
                         loc: "[location]",
                       )),
                     ]),
                     loc: "[location]",
                   ), Word(
-                    value: "arr=($(seq 1 10))",
+                    text: "arr=($(seq 1 10))",
                     loc: "[location]",
                   )),
                 ])),
@@ -35,12 +35,12 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "echo",
+                  text: "echo",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "\"${arr[@]}\"",
+                    text: "\"${arr[@]}\"",
                     loc: "[location]",
                   )),
                 ])),
@@ -53,12 +53,12 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "echo",
+                  text: "echo",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "\"${#arr[@]}\"",
+                    text: "\"${#arr[@]}\"",
                     loc: "[location]",
                   )),
                 ])),

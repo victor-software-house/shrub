@@ -12,18 +12,18 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "cat",
+                  text: "cat",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   IoRedirect(HereDocument(None, IoHereDocument(
                     requires_expansion: true,
                     here_end: Word(
-                      value: "EOF",
+                      text: "EOF",
                       loc: "[location]",
                     ),
                     doc: Word(
-                      value: "Hello $USER\nYour home is $HOME\n",
+                      text: "Hello $USER\nYour home is $HOME\n",
                       loc: "[location]",
                     ),
                   ))),

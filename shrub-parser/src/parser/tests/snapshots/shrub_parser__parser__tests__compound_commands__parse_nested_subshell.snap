@@ -12,7 +12,7 @@ ParseResult(
             seq: [
               Compound(Arithmetic(ArithmeticCommand(
                 expr: UnexpandedArithmeticExpr(
-                  value: "echo nested",
+                  text: "echo nested",
                 ),
                 loc: "[location]",
               )), None),

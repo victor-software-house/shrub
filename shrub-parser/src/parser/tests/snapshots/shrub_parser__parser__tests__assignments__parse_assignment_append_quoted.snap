@@ -15,13 +15,13 @@ ParseResult(
                   AssignmentWord(Assignment(
                     name: VariableName("x"),
                     value: Scalar(Word(
-                      value: "\" more text\"",
+                      text: "\" more text\"",
                       loc: "[location]",
                     )),
                     append: true,
                     loc: "[location]",
                   ), Word(
-                    value: "x+=\" more text\"",
+                    text: "x+=\" more text\"",
                     loc: "[location]",
                   )),
                 ])),

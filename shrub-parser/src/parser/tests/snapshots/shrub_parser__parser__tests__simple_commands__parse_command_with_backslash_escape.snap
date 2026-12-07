@@ -12,12 +12,12 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "echo",
+                  text: "echo",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "hello\\ world",
+                    text: "hello\\ world",
                     loc: "[location]",
                   )),
                 ])),

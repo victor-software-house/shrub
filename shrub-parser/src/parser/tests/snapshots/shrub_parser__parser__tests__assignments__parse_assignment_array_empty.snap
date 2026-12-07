@@ -17,7 +17,7 @@ ParseResult(
                     value: Array([]),
                     loc: "[location]",
                   ), Word(
-                    value: "arr=()",
+                    text: "arr=()",
                     loc: "[location]",
                   )),
                 ])),

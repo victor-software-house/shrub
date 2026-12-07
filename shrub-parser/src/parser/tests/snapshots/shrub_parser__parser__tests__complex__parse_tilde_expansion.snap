@@ -12,12 +12,12 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "cd",
+                  text: "cd",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "~/projects",
+                    text: "~/projects",
                     loc: "[location]",
                   )),
                 ])),
@@ -30,12 +30,12 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "ls",
+                  text: "ls",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "~user/home",
+                    text: "~user/home",
                     loc: "[location]",
                   )),
                 ])),

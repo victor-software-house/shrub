@@ -12,7 +12,7 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "cmd1",
+                  text: "cmd1",
                   loc: "[location]",
                 )),
               )),
@@ -23,7 +23,7 @@ ParseResult(
               seq: [
                 Simple(SimpleCommand(
                   word_or_name: Some(Word(
-                    value: "cmd2",
+                    text: "cmd2",
                     loc: "[location]",
                   )),
                 )),
@@ -33,7 +33,7 @@ ParseResult(
               seq: [
                 Simple(SimpleCommand(
                   word_or_name: Some(Word(
-                    value: "cmd3",
+                    text: "cmd3",
                     loc: "[location]",
                   )),
                 )),

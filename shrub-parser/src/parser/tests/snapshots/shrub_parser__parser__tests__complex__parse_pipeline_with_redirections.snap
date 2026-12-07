@@ -12,44 +12,44 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "cat",
+                  text: "cat",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   IoRedirect(File(None, Read, Filename(Word(
-                    value: "input.txt",
+                    text: "input.txt",
                     loc: "[location]",
                   )))),
                 ])),
               )),
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "grep",
+                  text: "grep",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "pattern",
+                    text: "pattern",
                     loc: "[location]",
                   )),
                 ])),
               )),
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "tee",
+                  text: "tee",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "output.txt",
+                    text: "output.txt",
                     loc: "[location]",
                   )),
                   IoRedirect(File(None, Write, Filename(Word(
-                    value: "/dev/null",
+                    text: "/dev/null",
                     loc: "[location]",
                   )))),
                   IoRedirect(File(Some(2), DuplicateOutput, Duplicate(Word(
-                    value: "1",
+                    text: "1",
                     loc: "[location]",
                   )))),
                 ])),

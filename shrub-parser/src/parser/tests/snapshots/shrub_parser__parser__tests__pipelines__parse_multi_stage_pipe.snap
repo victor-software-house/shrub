@@ -12,36 +12,36 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "cat",
+                  text: "cat",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "file",
+                    text: "file",
                     loc: "[location]",
                   )),
                 ])),
               )),
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "grep",
+                  text: "grep",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "pattern",
+                    text: "pattern",
                     loc: "[location]",
                   )),
                 ])),
               )),
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "wc",
+                  text: "wc",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "-l",
+                    text: "-l",
                     loc: "[location]",
                   )),
                 ])),

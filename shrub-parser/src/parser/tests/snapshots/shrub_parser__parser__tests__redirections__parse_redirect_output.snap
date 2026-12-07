@@ -12,16 +12,16 @@ ParseResult(
             seq: [
               Simple(SimpleCommand(
                 word_or_name: Some(Word(
-                  value: "echo",
+                  text: "echo",
                   loc: "[location]",
                 )),
                 suffix: Some(CommandSuffix([
                   Word(Word(
-                    value: "hello",
+                    text: "hello",
                     loc: "[location]",
                   )),
                   IoRedirect(File(None, Write, Filename(Word(
-                    value: "file.txt",
+                    text: "file.txt",
                     loc: "[location]",
                   )))),
                 ])),

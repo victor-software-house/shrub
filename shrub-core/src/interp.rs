@@ -914,11 +914,11 @@ impl Execute for ast::CaseClauseCommand {
         // switched on, but that's not it.
         if shell.options().print_commands_and_arguments {
             shell
-                .trace_command(params, std::format!("case {} in", self.value))
+                .trace_command(params, std::format!("case {} in", self.word))
                 .await;
         }
 
-        let expanded_value = expansion::basic_expand_word(shell, params, &self.value).await?;
+        let expanded_value = expansion::basic_expand_word(shell, params, &self.word).await?;
         let mut result: ExecutionResult = ExecutionResult::success();
         let mut force_execute_next_case = false;
 
@@ -1120,7 +1120,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
             if let Some(condition) = &self.condition {
                 // An empty condition (e.g., `for (( ; ; ))`) means "always
                 // true".
-                if !condition.value.is_empty() && condition.eval_traced(shell, params).await? == 0 {
+                if !condition.text.is_empty() && condition.eval_traced(shell, params).await? == 0 {
                     break;
                 }
             }
@@ -1155,7 +1155,7 @@ impl Execute for ast::FunctionDefinition {
         shell: &mut Shell<impl extensions::ShellExtensions>,
         _params: &ExecutionParameters,
     ) -> Result<ExecutionResult, error::Error> {
-        let func_name = self.fname.value.clone();
+        let func_name = self.fname.text.clone();
 
         // In POSIX mode, function names can't shadow special builtins.
         if shell.options().posix_mode

@@ -12,7 +12,7 @@ ParseResult(
             seq: [
               Compound(ExtendedTest(ExtendedTestExprCommand(
                 expr: UnaryTest(StringHasNonZeroLength, Word(
-                  value: "\"$var\"",
+                  text: "\"$var\"",
                   loc: "[location]",
                 )),
                 loc: "[location]",

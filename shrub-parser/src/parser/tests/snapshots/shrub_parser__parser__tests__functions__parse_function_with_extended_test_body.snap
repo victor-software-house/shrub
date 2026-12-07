@@ -12,12 +12,12 @@ ParseResult(
             seq: [
               Function(FunctionDefinition(
                 fname: Word(
-                  value: "foo",
+                  text: "foo",
                   loc: "[location]",
                 ),
                 body: FunctionBody(ExtendedTest(ExtendedTestExprCommand(
                   expr: UnaryTest(StringHasNonZeroLength, Word(
-                    value: "$1",
+                    text: "$1",
                     loc: "[location]",
                   )),
                   loc: "[location]",

@@ -12,10 +12,10 @@ ParseResult(
             seq: [
               Compound(ExtendedTest(ExtendedTestExprCommand(
                 expr: And(UnaryTest(FileExistsAndIsRegularFile, Word(
-                  value: "file",
+                  text: "file",
                   loc: "[location]",
                 )), UnaryTest(FileExistsAndIsReadable, Word(
-                  value: "file",
+                  text: "file",
                   loc: "[location]",
                 ))),
                 loc: "[location]",

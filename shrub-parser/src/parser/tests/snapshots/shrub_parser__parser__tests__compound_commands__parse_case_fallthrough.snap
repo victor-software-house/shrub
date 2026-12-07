@@ -11,15 +11,15 @@ ParseResult(
           first: Pipeline(
             seq: [
               Compound(CaseClause(CaseClauseCommand(
-                value: Word(
-                  value: "x",
+                word: Word(
+                  text: "x",
                   loc: "[location]",
                 ),
                 cases: [
                   CaseItem(
                     patterns: [
                       Word(
-                        value: "a",
+                        text: "a",
                         loc: "[location]",
                       ),
                     ],
@@ -29,12 +29,12 @@ ParseResult(
                           seq: [
                             Simple(SimpleCommand(
                               word_or_name: Some(Word(
-                                value: "echo",
+                                text: "echo",
                                 loc: "[location]",
                               )),
                               suffix: Some(CommandSuffix([
                                 Word(Word(
-                                  value: "a",
+                                  text: "a",
                                   loc: "[location]",
                                 )),
                               ])),
@@ -49,7 +49,7 @@ ParseResult(
                   CaseItem(
                     patterns: [
                       Word(
-                        value: "b",
+                        text: "b",
                         loc: "[location]",
                       ),
                     ],
@@ -59,12 +59,12 @@ ParseResult(
                           seq: [
                             Simple(SimpleCommand(
                               word_or_name: Some(Word(
-                                value: "echo",
+                                text: "echo",
                                 loc: "[location]",
                               )),
                               suffix: Some(CommandSuffix([
                                 Word(Word(
-                                  value: "b",
+                                  text: "b",
                                   loc: "[location]",
                                 )),
                               ])),
