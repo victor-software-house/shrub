@@ -5,6 +5,7 @@ use std::time::Duration;
 use anyhow::Result;
 use assert_fs::fixture::{FileTouch, PathChild, PathCreateDir};
 use indoc::indoc;
+use rstest::rstest;
 use tokio::time;
 
 use crate::common::{TestShell, candidate_texts};
@@ -47,15 +48,11 @@ async fn completion_function_vars_are_not_left_set() -> Result<()> {
     assert_eq!(candidate_texts(&completions), ["xy"]);
     assert_eq!(test_shell.get_var("seen").as_deref(), Some("cmd x|cmd x"));
 
-    for var in [
-        "COMP_LINE",
-        "COMP_POINT",
-        "COMP_WORDS",
-        "COMP_CWORD",
-        "COMPREPLY",
-    ] {
-        assert_eq!(test_shell.get_var(var), None, "{var}");
-    }
+    assert_eq!(test_shell.get_var("COMP_LINE"), None);
+    assert_eq!(test_shell.get_var("COMP_POINT"), None);
+    assert_eq!(test_shell.get_var("COMP_WORDS"), None);
+    assert_eq!(test_shell.get_var("COMP_CWORD"), None);
+    assert_eq!(test_shell.get_var("COMPREPLY"), None);
 
     Ok(())
 }
@@ -64,26 +61,28 @@ async fn completion_function_vars_are_not_left_set() -> Result<()> {
 /// before the cursor and it isn't at the start of a word; otherwise, at the
 /// start of a line, the initial-word spec (`complete -I`) does. Expected values
 /// were captured from bash 5.3.
+#[rstest]
+#[case::empty_line("", 0, "empty")]
+#[case::before_leading_space("  cmd", 0, "empty")]
+#[case::after_leading_space("  ", 2, "initial")]
+#[case::start_of_word("cmd", 0, "initial")]
 #[tokio::test(flavor = "multi_thread")]
-async fn empty_line_spec_completes_empty_line() -> Result<()> {
+async fn empty_line_spec_completes_empty_line(
+    #[case] line: &str,
+    #[case] cursor: usize,
+    #[case] expected: &str,
+) -> Result<()> {
     let mut test_shell = TestShell::new().await?;
     test_shell
         .run("complete -E -W empty; complete -I -W initial")
         .await?;
 
-    for (line, cursor, expected) in [
-        ("", 0, "empty"),
-        ("  cmd", 0, "empty"),
-        ("  ", 2, "initial"),
-        ("cmd", 0, "initial"),
-    ] {
-        let completions = test_shell.complete(line, cursor).await?;
-        assert_eq!(
-            candidate_texts(&completions),
-            [expected],
-            "{line:?} at {cursor}"
-        );
-    }
+    let completions = test_shell.complete(line, cursor).await?;
+    assert_eq!(
+        candidate_texts(&completions),
+        [expected],
+        "{line:?} at {cursor}"
+    );
 
     Ok(())
 }
@@ -108,8 +107,24 @@ async fn completion_that_keeps_restarting_gives_up() -> Result<()> {
 /// is -1; and when completing the first word, `$3` is that word. Tests each
 /// input with the cursor at its `|`; expected values were captured from bash
 /// 5.3.
+#[rstest]
+#[case::empty_line("|", "$1=<_EmptycmD_> $2=<> $3=<> CWORD=-1 NWORDS=0 WORDS=<>")]
+#[case::before_leading_space("|  cmd", "$1=<_EmptycmD_> $2=<> $3=<> CWORD=0 NWORDS=2 WORDS=<,cmd>")]
+#[case::after_leading_space("  |", "$1=<_InitialWorD_> $2=<> $3=<> CWORD=-1 NWORDS=0 WORDS=<>")]
+#[case::inside_first_word(
+    "cm|",
+    "$1=<_InitialWorD_> $2=<cm> $3=<cm> CWORD=0 NWORDS=1 WORDS=<cm>"
+)]
+#[case::before_first_word(
+    "|cmd",
+    "$1=<_InitialWorD_> $2=<> $3=<cmd> CWORD=0 NWORDS=1 WORDS=<cmd>"
+)]
+#[case::command_argument("foo x|", "$1=<foo> $2=<x> $3=<foo> CWORD=1 NWORDS=2 WORDS=<foo,x>")]
 #[tokio::test(flavor = "multi_thread")]
-async fn special_spec_function_args_match_bash() -> Result<()> {
+async fn special_spec_function_args_match_bash(
+    #[case] input: &str,
+    #[case] expected: &str,
+) -> Result<()> {
     let mut test_shell = TestShell::new().await?;
     test_shell
         .run(indoc! {r#"
@@ -124,49 +139,20 @@ async fn special_spec_function_args_match_bash() -> Result<()> {
         "#})
         .await?;
 
-    for (input, expected) in [
-        (
-            "|",
-            "$1=<_EmptycmD_> $2=<> $3=<> CWORD=-1 NWORDS=0 WORDS=<>",
-        ),
-        (
-            "|  cmd",
-            "$1=<_EmptycmD_> $2=<> $3=<> CWORD=0 NWORDS=2 WORDS=<,cmd>",
-        ),
-        (
-            "  |",
-            "$1=<_InitialWorD_> $2=<> $3=<> CWORD=-1 NWORDS=0 WORDS=<>",
-        ),
-        (
-            "cm|",
-            "$1=<_InitialWorD_> $2=<cm> $3=<cm> CWORD=0 NWORDS=1 WORDS=<cm>",
-        ),
-        (
-            "|cmd",
-            "$1=<_InitialWorD_> $2=<> $3=<cmd> CWORD=0 NWORDS=1 WORDS=<cmd>",
-        ),
-        (
-            "foo x|",
-            "$1=<foo> $2=<x> $3=<foo> CWORD=1 NWORDS=2 WORDS=<foo,x>",
-        ),
-    ] {
-        test_shell.set_var("CAPTURED", "")?;
-        test_shell.complete_at_marker(input).await?;
-        assert_eq!(
-            test_shell.get_var("CAPTURED").as_deref(),
-            Some(expected),
-            "{input}"
-        );
-    }
+    test_shell.set_var("CAPTURED", "")?;
+    test_shell.complete_at_marker(input).await?;
+    assert_eq!(
+        test_shell.get_var("CAPTURED").as_deref(),
+        Some(expected),
+        "{input}"
+    );
 
     Ok(())
 }
 
-/// Like bash, the `file` action makes a completion's candidates file names, and
-/// so does the `directory` action if it finds any. Expected values were
-/// captured from bash 5.3.
-#[tokio::test(flavor = "multi_thread")]
-async fn file_and_directory_actions_complete_file_names() -> Result<()> {
+/// A shell with a file `a b` and a directory `dir x`, and specs that complete
+/// file or directory names, alone or beside the word `q r`.
+async fn file_and_directory_shell() -> Result<TestShell> {
     let mut test_shell = TestShell::new().await?;
     test_shell.temp_dir.child("a b").touch()?;
     test_shell.temp_dir.child("dir x").create_dir_all()?;
@@ -175,20 +161,39 @@ async fn file_and_directory_actions_complete_file_names() -> Result<()> {
             complete -f filecmd; complete -d dircmd
             complete -W 'q\ r' -f wfilecmd; complete -W 'q\ r' -d wdircmd"})
         .await?;
+    Ok(test_shell)
+}
 
-    for (line, expected, file_names) in [
-        ("filecmd a", "a b", true),
-        ("dircmd di", "dir x", true),
-        // Even with no file names found, `-f` makes the other candidates file
-        // names...
-        ("wfilecmd q", "q r", true),
-        // ...but `-d` doesn't, if it finds no directories.
-        ("wdircmd q", "q r", false),
-    ] {
-        let completions = test_shell.complete_end_of_line_full(line).await?;
-        assert_eq!(candidate_texts(&completions), [expected], "{line}");
-        assert_eq!(completions.options.treat_as_filenames, file_names, "{line}");
-    }
+/// Like bash, the `file` action makes a completion's candidates file names, and
+/// so does the `directory` action if it finds any. Expected values were
+/// captured from bash 5.3.
+#[rstest]
+#[case::file_action("filecmd a", "a b")]
+#[case::directory_action("dircmd di", "dir x")]
+// Even with no file names found, `-f` makes the other candidates file
+// names...
+#[case::file_action_beside_words("wfilecmd q", "q r")]
+#[tokio::test(flavor = "multi_thread")]
+async fn file_and_directory_actions_complete_file_names(
+    #[case] line: &str,
+    #[case] expected: &str,
+) -> Result<()> {
+    let mut test_shell = file_and_directory_shell().await?;
+    let completions = test_shell.complete_end_of_line_full(line).await?;
+    assert_eq!(candidate_texts(&completions), [expected], "{line}");
+    assert!(completions.options.treat_as_filenames, "{line}");
+
+    Ok(())
+}
+
+/// Like bash, the `directory` action leaves the candidates as words when it
+/// finds no directories.
+#[tokio::test(flavor = "multi_thread")]
+async fn directory_action_without_directories_completes_words() -> Result<()> {
+    let mut test_shell = file_and_directory_shell().await?;
+    let completions = test_shell.complete_end_of_line_full("wdircmd q").await?;
+    assert_eq!(candidate_texts(&completions), ["q r"]);
+    assert!(!completions.options.treat_as_filenames);
 
     Ok(())
 }

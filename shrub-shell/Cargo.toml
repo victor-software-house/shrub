@@ -113,6 +113,7 @@ shrub-parser = { workspace = true }
 assert_fs = { workspace = true }
 criterion = { workspace = true, features = ["async_tokio", "html_reports"] }
 pretty_assertions = { workspace = true, features = ["unstable"] }
+rstest = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 test-with = { workspace = true, features = ["executable"] }
 tokio = { workspace = true, features = ["time"] }

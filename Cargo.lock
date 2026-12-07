@@ -3865,6 +3865,7 @@ dependencies = [
  "human-panic",
  "indoc",
  "pretty_assertions",
+ "rstest",
  "schemars",
  "serde",
  "serde_json",
