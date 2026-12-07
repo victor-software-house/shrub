@@ -56,6 +56,16 @@ cases:
       echo "var[*]: ${var[*]}"
       declare -p var
 
+  - name: "Negative index of a sparse indexed array"
+    stdin: |
+      var=([2]=a [5]=b)
+      echo "var[-1]: ${var[-1]}"
+      echo "var[-4]: ${var[-4]}"
+      var[-2]=c
+      declare -p var
+      unset 'var[-1]'
+      declare -p var
+
   - name: "Define array with expansion"
     stdin: |
       body='a b'

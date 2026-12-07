@@ -50,7 +50,7 @@ impl Display for TestExpr {
             Self::Not(expr) => write!(f, "! {expr}"),
             Self::Parenthesized(expr) => write!(f, "( {expr} )"),
             Self::UnaryTest(pred, word) => write!(f, "{pred} {word}"),
-            Self::BinaryTest(left, op, right) => write!(f, "{left} {op} {right}"),
+            Self::BinaryTest(pred, left, right) => write!(f, "{left} {pred} {right}"),
         }
     }
 }
