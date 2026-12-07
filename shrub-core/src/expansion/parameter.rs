@@ -17,6 +17,23 @@ impl From<bool> for Indirection {
     }
 }
 
+/// Whether a list of names or keys, such as `${!prefix*}` or `${!name[@]}`,
+/// joins into one word or keeps each element a word of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ElementJoin {
+    /// The elements join into one word, as `*` asks.
+    Concatenate,
+    /// Each element stays a word of its own, as `@` asks.
+    Separate,
+}
+
+impl From<bool> for ElementJoin {
+    /// Converts the parser's `concatenate` flag of a list expansion.
+    fn from(concatenate: bool) -> Self {
+        if concatenate { Self::Concatenate } else { Self::Separate }
+    }
+}
+
 /// What reading an unset parameter does while `set -u` is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum UnsetParameter {
