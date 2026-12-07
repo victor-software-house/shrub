@@ -1,5 +1,7 @@
 use std::iter;
 
+use strum::IntoEnumIterator;
+
 use super::*;
 
 #[test]

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use shrub_parser::unquote_str;
 
-use super::shell_pattern;
+use super::lookup::shell_pattern;
 use crate::expansion::{self, ExpanderOptions};
 use crate::{Shell, extensions, patterns, sys};
 
