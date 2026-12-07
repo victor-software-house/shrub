@@ -65,6 +65,7 @@ ctl-fixture = { workspace = true }
 anyhow = { workspace = true }
 assert_cmd = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
+indoc = { workspace = true }
 shrub-test-harness = { workspace = true, features = ["insta"] }
 test-with = { workspace = true, features = ["executable"] }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread"] }

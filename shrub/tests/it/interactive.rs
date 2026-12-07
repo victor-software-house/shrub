@@ -21,6 +21,7 @@ use expectrl::process::unix::{PtyStream, UnixProcess};
 use expectrl::repl::ReplSession;
 use expectrl::stream::log::LogStream;
 use expectrl::{Expect, Session, session};
+use indoc::indoc;
 
 #[test_with::executable(ping)]
 #[test]
@@ -242,8 +243,10 @@ fn resume_pipeline_stopped_in_background() -> anyhow::Result<()> {
     // (`fg` shows the job's command once it has continued it.)
     session.send_line("fg")?;
     session.expect("exec head -n 2")?;
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    session.send("zebra\napple\n")?;
+    session.send(indoc! {"
+        zebra
+        apple
+    "})?;
     session
         .expect(expectrl::Regex("apple\\s+zebra"))
         .context("sorted input after resuming the pipeline")?;

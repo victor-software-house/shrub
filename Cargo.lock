@@ -3557,6 +3557,7 @@ dependencies = [
  "clap",
  "ctl-fixture",
  "expectrl",
+ "indoc",
  "shrub-shell",
  "shrub-test-harness",
  "test-with",
