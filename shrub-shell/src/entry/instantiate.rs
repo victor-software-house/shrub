@@ -13,10 +13,10 @@ use shrub_core::sys::fd;
 #[cfg(feature = "experimental-builtins")]
 use shrub_experimental_builtins::ShellBuilderExt as _;
 
-use super::{ShrubShell, ShrubShellExtensions};
-use crate::args::CommandLineArgs;
+use super::{ShrubShell, ShrubShellExtensions, error_formatter};
+use crate::args::{CommandLineArgs, productinfo};
+use crate::bundled;
 use crate::shrubctl::ShellBuilderShrubBuiltinExt as _;
-use crate::{bundled, error_formatter, productinfo};
 
 /// Instantiates a shell from command-line arguments. Does *not* run any code in
 /// the shell.
