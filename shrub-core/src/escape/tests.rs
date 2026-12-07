@@ -51,7 +51,7 @@ fn test_single_quote_never_upgrades() {
     // Unlike `quote`, this never reaches for ANSI-C quoting; control
     // characters are emitted literally.
     assert_eq!(single_quote("a\tb"), "'a\tb'");
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+    // ast-grep-ignore: no-escaped-newline -- a newline character inside a word
     assert_eq!(single_quote("a\nb"), "'a\nb'");
     assert_eq!(single_quote("a"), "'a'");
 
@@ -75,7 +75,7 @@ fn assert_echo_expands_to(unexpanded: &str, expected: &str) {
 fn test_echo_expansion() {
     assert_echo_expands_to("a", "a");
     assert_echo_expands_to(r"\M", "\\M");
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+    // ast-grep-ignore: no-escaped-newline -- what echo's `\n` expands to
     assert_echo_expands_to(r"a\nb", "a\nb");
     assert_echo_expands_to(r"\a", "\x07");
     assert_echo_expands_to(r"\b", "\x08");

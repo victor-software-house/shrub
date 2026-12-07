@@ -241,7 +241,7 @@ pub(crate) fn init_well_known_vars(
     )?;
 
     // COMP_WORDBREAKS
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+    // ast-grep-ignore: no-escaped-newline -- a set of characters
     let mut default_comp_wordbreaks = String::from(" \t\n\"\'><=;|&(:");
     if shell.options().enable_hostname_completion {
         default_comp_wordbreaks.push('@');

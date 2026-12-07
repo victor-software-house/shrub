@@ -5,6 +5,7 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
+use indoc::writedoc;
 use itertools::Itertools;
 use shrub_parser::ast::{self, CommandAffix};
 
@@ -439,19 +440,26 @@ impl Execute for ast::Pipeline {
         {
             let timing = stopwatch.stop()?;
             if timed.is_posix_output() {
-                std::write!(
+                writedoc!(
                     stderr,
-                    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-                    "real {}\nuser {}\nsys {}\n",
+                    "
+                        real {}
+                        user {}
+                        sys {}
+                    ",
                     timing::format_duration_posixly(&timing.wall),
                     timing::format_duration_posixly(&timing.user),
                     timing::format_duration_posixly(&timing.system),
                 )?;
             } else {
-                std::write!(
+                writedoc!(
                     stderr,
-                    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-                    "\nreal\t{}\nuser\t{}\nsys\t{}\n",
+                    "
+
+                        real\t{}
+                        user\t{}
+                        sys\t{}
+                    ",
                     timing::format_duration_non_posixly(&timing.wall),
                     timing::format_duration_non_posixly(&timing.user),
                     timing::format_duration_non_posixly(&timing.system),
