@@ -57,6 +57,17 @@ impl reedline::EditMode for MutableEditMode {
     }
 }
 
+/// When a new key binding takes effect in the editor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Rebuild {
+    /// Rebuild the editor's bindings, and those of every macro, at once.
+    Now,
+    /// Leave the rebuild to the caller: [`UpdatableBindings::update`] is
+    /// already updating the bindings for macros, and rebuilds the editor's
+    /// bindings once it has.
+    ByCaller,
+}
+
 pub(crate) struct UpdatableBindings {
     bindings: reedline::Keybindings,
     edit_mode: Box<dyn reedline::EditMode>,
@@ -144,11 +155,14 @@ impl interfaces::KeyBindings for UpdatableBindings {
     }
 
     fn bind(&mut self, seq: KeySequence, action: KeyAction) -> Result<(), io::Error> {
-        self.do_bind(seq, action, true)
+        self.do_bind(seq, action, Rebuild::Now)
     }
 
     fn try_unbind(&mut self, seq: KeySequence) -> bool {
-        self.try_unbind_impl(&seq, true)
+        let removed_macro = self.macros.remove(&seq).is_some();
+        let removed_binding = self.try_unbind_keys(&seq);
+
+        removed_binding || removed_macro
     }
 
     fn define_macro(&mut self, seq: KeySequence, target: KeySequence) -> Result<(), io::Error> {
@@ -164,14 +178,10 @@ impl interfaces::KeyBindings for UpdatableBindings {
 }
 
 impl UpdatableBindings {
-    /// Internal implementation that optionally removes from the macros map.
-    /// When updating bindings for macros, we don't want to remove the macro
-    /// definition itself.
-    fn try_unbind_impl(&mut self, seq: &KeySequence, remove_from_macros: bool) -> bool {
-        // Optionally remove from macros.
-        let removed_macro =
-            if remove_from_macros { self.macros.remove(seq).is_some() } else { false };
-
+    /// Removes the key binding of `seq`, but not a macro defined for it: when
+    /// updating bindings for macros, the macro definition itself stays.
+    /// Returns whether a binding was removed.
+    fn try_unbind_keys(&mut self, seq: &KeySequence) -> bool {
         match seq {
             KeySequence::Strokes(_) => {
                 if let Some((modifiers, key_code)) = translate_key_sequence_to_reedline(seq) {
@@ -183,16 +193,14 @@ impl UpdatableBindings {
                         });
                     }
 
-                    found || removed_macro
+                    found
                 } else {
-                    removed_macro
+                    false
                 }
             }
             KeySequence::Bytes(bytes) => {
                 let flat_bytes: Vec<u8> = bytes.iter().flatten().copied().collect();
-                let removed_raw = self.raw_mappings.remove(&flat_bytes).is_some();
-
-                removed_raw || removed_macro
+                self.raw_mappings.remove(&flat_bytes).is_some()
             }
         }
     }
@@ -201,7 +209,7 @@ impl UpdatableBindings {
         &mut self,
         seq: KeySequence,
         action: KeyAction,
-        rebuild_for_reedline: bool,
+        rebuild: Rebuild,
     ) -> Result<(), io::Error> {
         let Some(event) = translate_action_to_reedline_event(&action) else {
             return Err(io::Error::other(KeyError::UnsupportedKeyAction(action)));
@@ -210,13 +218,14 @@ impl UpdatableBindings {
         match seq {
             KeySequence::Strokes(_) => {
                 if let Some((modifiers, key_code)) = translate_key_sequence_to_reedline(&seq) {
-                    if rebuild_for_reedline {
-                        self.update(|bindings| {
+                    match rebuild {
+                        Rebuild::Now => self.update(|bindings| {
                             bindings.add_binding(modifiers, key_code, event.clone());
-                        });
-                    } else {
-                        self.bindings
-                            .add_binding(modifiers, key_code, event.clone());
+                        }),
+                        Rebuild::ByCaller => {
+                            self.bindings
+                                .add_binding(modifiers, key_code, event.clone());
+                        }
                     }
 
                     Ok(())
@@ -270,7 +279,7 @@ impl UpdatableBindings {
                     // No actions resolved - unbind any existing key binding for
                     // this sequence, but keep the macro
                     // definition so it shows up in `bind -s/-S`.
-                    self.try_unbind_impl(&seq, false);
+                    self.try_unbind_keys(&seq);
                     return Ok(());
                 }
 
@@ -282,7 +291,7 @@ impl UpdatableBindings {
                     KeyAction::Sequence(actions)
                 };
 
-                self.do_bind(seq, action, false)?;
+                self.do_bind(seq, action, Rebuild::ByCaller)?;
             }
         }
 

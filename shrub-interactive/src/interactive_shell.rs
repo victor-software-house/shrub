@@ -72,6 +72,15 @@ fn read_prompt_commands<SE: shrub_core::ShellExtensions>(
     }
 }
 
+/// Where a line of input to execute came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LineSource {
+    /// The user entered the line, so the pre-exec hooks run before it.
+    User,
+    /// A key binding produced the line, which runs without the pre-exec hooks.
+    BoundCommand,
+}
+
 /// Represents an interactive shell that displays prompts, interactively reads
 /// user input, etc.
 pub struct InteractiveShell<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> {
@@ -109,8 +118,8 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
     ///
     /// # Errors
     ///
-    /// * Returns [`ShellError::ShellError`] when standard input is a terminal
-    ///   and acquiring control of it fails.
+    /// * Returns [`ShellError::Shell`] when standard input is a terminal and
+    ///   acquiring control of it fails.
     /// * Returns [`ShellError::IoError`] when terminal shell integration is
     ///   enabled and writing its announcement to the terminal fails.
     pub fn new(
@@ -153,14 +162,17 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
     /// starting or ending the interactive session, writing the exit
     /// announcement, or running the shell's exit steps fails. The session still
     /// ends when the loop fails, and the loop's error is the one reported.
+    #[expect(
+        clippy::await_holding_invalid_type,
+        reason = "the shell stays locked while it runs its exit steps, so that no other command runs in it between them"
+    )]
     pub async fn run_interactively(&mut self) -> Result<(), ShellError> {
-        let mut shell = self.shell.lock().await;
-
-        let mut announce_exit = shell.options().interactive;
-
-        shell.start_interactive_session()?;
-
-        drop(shell);
+        let mut announce_exit = {
+            let mut shell = self.shell.lock().await;
+            let interactive = shell.options().interactive;
+            shell.start_interactive_session()?;
+            interactive
+        };
 
         // Run commands until the shell exits or input ends. The loop yields its
         // result rather than returning early on an error, so that the
@@ -229,6 +241,10 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
 
     /// Runs the interactive shell loop once, reading a single command from
     /// standard input.
+    #[expect(
+        clippy::await_holding_invalid_type,
+        reason = "the shell stays locked while it runs the pre-prompt hooks and composes the prompt, so that no other command runs in it between them"
+    )]
     async fn run_interactively_once(&mut self) -> Result<InteractiveExecutionResult, ShellError> {
         let mut shell = self.shell.lock().await;
 
@@ -260,11 +276,12 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
         match self.input.read_line(&self.shell, prompt).await? {
             ReadResult::Input(read_result) => {
                 // We got a line of input -- execute it.
-                self.execute_line(read_result, true /* user input */).await
+                self.execute_line(read_result, LineSource::User).await
             }
             ReadResult::BoundCommand(read_result) => {
                 // We got a line that was bound to keybindings; execute it.
-                self.execute_line(read_result, false /* user input */).await
+                self.execute_line(read_result, LineSource::BoundCommand)
+                    .await
             }
             ReadResult::Eof => {
                 // We're done!
@@ -304,12 +321,15 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
     /// # Arguments
     ///
     /// * `read_result` - The line of input to execute.
-    /// * `user_input` - Whether the line came from direct user input (as
-    ///   opposed to a key binding, say).
+    /// * `source` - Where the line came from.
+    #[expect(
+        clippy::await_holding_invalid_type,
+        reason = "the shell stays locked while it runs the pre-exec hooks and the command, so that no other command runs in it between them"
+    )]
     async fn execute_line(
         &mut self,
         read_result: String,
-        user_input: bool,
+        source: LineSource,
     ) -> Result<InteractiveExecutionResult, ShellError> {
         let mut shell = self.shell.lock().await;
 
@@ -332,7 +352,7 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
         // the line never runs, and neither does the bookkeeping
         // below, which only matters to a shell that goes on to read another
         // line.
-        if user_input
+        if source == LineSource::User
             && let ControlFlow::Break(exit) =
                 Self::run_pre_exec_actions(&mut shell, read_result.as_str(), &self.options).await?
         {

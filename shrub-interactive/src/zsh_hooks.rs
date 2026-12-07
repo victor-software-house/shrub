@@ -57,7 +57,7 @@ const BASH_PREEXEC_GUARDS: [&str; 2] = ["bash_preexec_imported", "__bp_imported"
 ///
 /// # Errors
 ///
-/// Returns [`ShellError::ShellError`] when assigning a guard variable or a hook
+/// Returns [`ShellError::Shell`] when assigning a guard variable or a hook
 /// array fails, for example because the variable is readonly.
 pub fn init<SE: shrub_core::ShellExtensions>(
     shell: &mut shrub_core::Shell<SE>,
@@ -306,20 +306,42 @@ mod tests {
 
     use super::*;
 
-    /// Builds a shell that zsh-style hooks would dispatch for, with
-    /// `guard_readonly` marked readonly beforehand so the assignments in
+    /// Builds an interactive shell that zsh-style hooks would dispatch for,
+    /// with `guard_readonly` marked readonly beforehand so the assignments in
     /// [`init`] must fail.
-    async fn shell_with_readonly(
-        interactive: bool,
+    async fn interactive_shell_with_readonly(
         guard_readonly: &str,
     ) -> Result<shrub_core::Shell<DefaultShellExtensions>, ShellError> {
-        let mut shell = shrub_core::Shell::builder()
-            .interactive(interactive)
+        let shell = shrub_core::Shell::builder()
+            .interactive(true)
             .profile(shrub_core::ProfileLoadBehavior::Skip)
             .rc(shrub_core::RcLoadBehavior::Skip)
             .build()
             .await?;
 
+        with_readonly(shell, guard_readonly)
+    }
+
+    /// Builds a shell that isn't interactive in the `$-` sense, with
+    /// `guard_readonly` marked readonly beforehand.
+    async fn non_interactive_shell_with_readonly(
+        guard_readonly: &str,
+    ) -> Result<shrub_core::Shell<DefaultShellExtensions>, ShellError> {
+        let shell = shrub_core::Shell::builder()
+            .interactive(false)
+            .profile(shrub_core::ProfileLoadBehavior::Skip)
+            .rc(shrub_core::RcLoadBehavior::Skip)
+            .build()
+            .await?;
+
+        with_readonly(shell, guard_readonly)
+    }
+
+    /// Marks `guard_readonly` readonly in `shell`.
+    fn with_readonly(
+        mut shell: shrub_core::Shell<DefaultShellExtensions>,
+        guard_readonly: &str,
+    ) -> Result<shrub_core::Shell<DefaultShellExtensions>, ShellError> {
         let mut var = shrub_core::ShellVariable::new("inherited");
         var.set_readonly();
         shell.env_mut().set_global(guard_readonly, var)?;
@@ -347,10 +369,10 @@ mod tests {
             PRECMD_FUNCTIONS,
             PREEXEC_FUNCTIONS,
         ] {
-            let mut shell = shell_with_readonly(true, name).await?;
+            let mut shell = interactive_shell_with_readonly(name).await?;
             let result = init(&mut shell, &hooks_enabled());
             assert!(
-                matches!(&result, Err(ShellError::ShellError(e))
+                matches!(&result, Err(ShellError::Shell(e))
                     if matches!(e.kind(), shrub_core::ErrorKind::ReadonlyVariable)),
                 "readonly '{name}' should have failed initialization as a readonly \
                  violation; got: {result:?}"
@@ -369,12 +391,12 @@ mod tests {
     #[tokio::test]
     async fn init_is_inert_when_hooks_are_off() -> Result<(), ShellError> {
         // Enabled, but the shell isn't interactive in the `$-` sense.
-        let mut shell = shell_with_readonly(false, "bash_preexec_imported").await?;
+        let mut shell = non_interactive_shell_with_readonly("bash_preexec_imported").await?;
         init(&mut shell, &hooks_enabled())?;
         assert!(shell.env_var(PRECMD_FUNCTIONS).is_none());
 
         // Interactive, but the option is off.
-        let mut shell = shell_with_readonly(true, "bash_preexec_imported").await?;
+        let mut shell = interactive_shell_with_readonly("bash_preexec_imported").await?;
         init(&mut shell, &InteractiveOptions::default())?;
         assert!(shell.env_var(PRECMD_FUNCTIONS).is_none());
 

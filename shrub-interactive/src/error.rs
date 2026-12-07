@@ -7,7 +7,7 @@ use std::path::PathBuf;
 pub enum ShellError {
     /// An error occurred with the embedded shell.
     #[error("{0}")]
-    ShellError(#[from] shrub_core::Error),
+    Shell(#[from] shrub_core::Error),
 
     /// A generic I/O error occurred.
     #[error("I/O error: {0}")]

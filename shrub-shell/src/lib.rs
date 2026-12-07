@@ -16,10 +16,10 @@
 //!
 //! ```
 //! use shrub_shell::args::CommandLineArgs;
-//! use shrub_shell::config;
+//! use shrub_shell::config::{self, ConfigLoadBehavior};
 //!
 //! let args = CommandLineArgs::default_values();
-//! let config = config::load_config(true, None).into_config_or_log()?;
+//! let config = config::load_config(ConfigLoadBehavior::Skip, None).into_config_or_log()?;
 //! let ui = config.to_ui_options(&args);
 //! assert!(!ui.disable_color);
 //! # Ok::<(), String>(())

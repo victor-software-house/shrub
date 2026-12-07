@@ -53,7 +53,7 @@ const DEFAULT_PROMPT: &str = "shrub> ";
 #[test]
 fn default_backend_plain_starts_promptly() -> anyhow::Result<()> {
     let session = spawn_shell(shrub_command(&[]))?;
-    expect_responsive_shell(session, /* expect_prompt */ true)
+    expect_prompting_shell(session)
 }
 
 /// The shell invoked with an explicit `-i`, as scripts and embedders commonly
@@ -61,7 +61,7 @@ fn default_backend_plain_starts_promptly() -> anyhow::Result<()> {
 #[test]
 fn default_backend_interactive_flag_starts_promptly() -> anyhow::Result<()> {
     let session = spawn_shell(shrub_command(&["-i"]))?;
-    expect_responsive_shell(session, /* expect_prompt */ true)
+    expect_prompting_shell(session)
 }
 
 /// The shell invoked with an explicit `-l`, as terminal emulators configured to
@@ -71,7 +71,7 @@ fn default_backend_interactive_flag_starts_promptly() -> anyhow::Result<()> {
 #[test]
 fn default_backend_login_flag_starts_promptly() -> anyhow::Result<()> {
     let session = spawn_shell(shrub_command(&["-l"]))?;
-    expect_responsive_shell(session, /* expect_prompt */ true)
+    expect_prompting_shell(session)
 }
 
 /// A login shell for a user with no rc/profile files at all (fresh account,
@@ -90,7 +90,7 @@ fn login_flag_with_empty_home_starts_promptly() -> anyhow::Result<()> {
     cmd.env("TERM", "linux");
 
     let session = spawn_shell(cmd)?;
-    expect_responsive_shell(session, /* expect_prompt */ false)
+    expect_responsive_shell(session)
 }
 
 /// The shell started by a wrapper process rather than directly by whatever owns
@@ -118,7 +118,7 @@ fn login_shell_as_grandchild_starts_promptly() -> anyhow::Result<()> {
     cmd.env("TERM", "linux");
 
     let session = spawn_shell(cmd)?;
-    expect_responsive_shell(session, /* expect_prompt */ true)
+    expect_prompting_shell(session)
 }
 
 //
@@ -159,13 +159,18 @@ fn spawn_shell(cmd: Command) -> anyhow::Result<PtySession> {
     Ok(session)
 }
 
-/// Asserts the shell comes up and responds to input within `STARTUP_TIMEOUT`.
-fn expect_responsive_shell(mut session: PtySession, expect_prompt: bool) -> anyhow::Result<()> {
-    if expect_prompt {
-        expect_answering_queries(&mut session, DEFAULT_PROMPT)
-            .context("No prompt appeared within the startup timeout")?;
-    }
+/// Asserts the shell prints `DEFAULT_PROMPT`, then responds to input, within
+/// `STARTUP_TIMEOUT`.
+fn expect_prompting_shell(mut session: PtySession) -> anyhow::Result<()> {
+    expect_answering_queries(&mut session, DEFAULT_PROMPT)
+        .context("No prompt appeared within the startup timeout")?;
 
+    expect_responsive_shell(session)
+}
+
+/// Asserts the shell comes up and responds to input within `STARTUP_TIMEOUT`,
+/// whatever prompt it prints.
+fn expect_responsive_shell(mut session: PtySession) -> anyhow::Result<()> {
     session.send_line("echo marker $((6*7))")?;
     expect_answering_queries(&mut session, "marker 42")
         .context("Shell did not respond to input within the startup timeout")?;

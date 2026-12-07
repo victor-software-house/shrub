@@ -1,25 +1,33 @@
-/// Options for a shell user interface.
-#[derive(Debug, Default, bon::Builder)]
+pub use self::ui::UIOptions;
+
 #[expect(
-    clippy::struct_excessive_bools,
-    reason = "one field per user-interface switch of the shell's command line"
+    clippy::fn_params_excessive_bools,
+    reason = "the builder has one setter per user-interface switch, and each takes the switch's value"
 )]
-pub struct UIOptions {
-    /// Whether to disable bracketed paste mode.
-    #[builder(default)]
-    pub disable_bracketed_paste: bool,
-    /// Whether to disable color.
-    #[builder(default)]
-    pub disable_color: bool,
-    /// Whether to disable syntax highlighting.
-    #[builder(default)]
-    pub disable_highlighting: bool,
-    /// Whether to enable terminal integration.
-    #[builder(default)]
-    pub terminal_shell_integration: bool,
-    /// Whether to enable zsh-style hooks.
-    #[builder(default)]
-    pub zsh_style_hooks: bool,
+mod ui {
+    /// Options for a shell user interface.
+    #[derive(Debug, Default, bon::Builder)]
+    #[expect(
+        clippy::struct_excessive_bools,
+        reason = "one field per user-interface switch of the shell's command line"
+    )]
+    pub struct UIOptions {
+        /// Whether to disable bracketed paste mode.
+        #[builder(default)]
+        pub disable_bracketed_paste: bool,
+        /// Whether to disable color.
+        #[builder(default)]
+        pub disable_color: bool,
+        /// Whether to disable syntax highlighting.
+        #[builder(default)]
+        pub disable_highlighting: bool,
+        /// Whether to enable terminal integration.
+        #[builder(default)]
+        pub terminal_shell_integration: bool,
+        /// Whether to enable zsh-style hooks.
+        #[builder(default)]
+        pub zsh_style_hooks: bool,
+    }
 }
 
 impl From<&UIOptions> for crate::InteractiveOptions {
