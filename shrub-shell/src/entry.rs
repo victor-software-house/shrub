@@ -24,10 +24,11 @@ use tokio::sync::Mutex;
 
 use self::backend::default_input_backend_for;
 use self::instantiate::instantiate_shell;
-use crate::args::{CommandLineArgs, InputBackendName};
-use crate::{bundled, config, error_formatter, events, productinfo};
+use crate::args::{CommandLineArgs, InputBackendName, productinfo};
+use crate::{bundled, config, events};
 
 mod backend;
+mod error_formatter;
 mod instantiate;
 
 static TRACE_EVENT_CONFIG: LazyLock<Arc<Mutex<Option<events::TraceEventConfig>>>> =

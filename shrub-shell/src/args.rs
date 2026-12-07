@@ -8,7 +8,9 @@ use clap::Parser;
 use clap::builder::{Styles, styling};
 use indoc::indoc;
 
-use crate::{events, productinfo};
+use crate::events;
+
+pub(crate) mod productinfo;
 
 const SHORT_DESCRIPTION: &str =
     "Bo[u]rn[e] RUsty SHell 🦀 (https://github.com/victor-software-house/shrub)";

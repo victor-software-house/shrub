@@ -75,7 +75,5 @@ pub mod args;
 pub mod bundled;
 pub mod config;
 pub mod entry;
-mod error_formatter;
 pub mod events;
-mod productinfo;
 mod shrubctl;
