@@ -124,7 +124,11 @@ impl OpenFiles {
             })
     }
 
-    /// Checks if the given file descriptor is in use.
+    /// Checks if this table has an entry for the given file descriptor,
+    /// open or closed.
+    ///
+    /// A closed entry counts, so it hides a descriptor of the same number in
+    /// an outer table.
     #[must_use]
     pub fn contains_fd(&self, fd: ShellFd) -> bool {
         self.files.contains_key(&fd)
