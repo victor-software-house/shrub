@@ -45,6 +45,7 @@ minimal = ["shrub-shell/minimal"]
 reedline = ["shrub-shell/reedline"]
 vt = ["shrub-shell/vt"]
 experimental = [
+  "shrub-shell/experimental",
   "experimental-builtins",
   "experimental-bundled-coreutils",
   "experimental-load",
