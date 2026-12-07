@@ -9,9 +9,15 @@ use shrub_parser::pattern;
 use shrub_parser::pattern::GlobSyntax;
 use shrub_parser::word::MatchScope;
 
-use crate::pathsearch::CaseSensitivity;
-use crate::regex::LineMode;
-use crate::{error, regex, sys, trace_categories};
+use crate::{error, sys, trace_categories};
+
+mod regex;
+mod trim;
+
+pub(crate) use trim::{
+    remove_largest_matching_prefix, remove_largest_matching_suffix,
+    remove_smallest_matching_prefix, remove_smallest_matching_suffix,
+};
 
 /// Represents a piece of a shell pattern.
 #[derive(Clone, Debug)]
@@ -415,95 +421,6 @@ impl Pattern {
 
         Ok(PatternExpansionResult::Expanded(results))
     }
-
-    /// Converts the pattern to a regular expression string.
-    ///
-    /// # Arguments
-    ///
-    /// * `span` - Which part of a string the regular expression must match.
-    pub(crate) fn to_regex_str(&self, span: MatchSpan) -> Result<String, error::Error> {
-        let (anchored_at_start, anchored_at_end) = match span {
-            MatchSpan::WholeString => (true, true),
-            MatchSpan::Prefix => (true, false),
-            MatchSpan::Suffix => (false, true),
-            MatchSpan::Substring => (false, false),
-        };
-        let mut regex_str = String::new();
-
-        if anchored_at_start {
-            regex_str.push('^');
-        }
-
-        let mut current_pattern = String::new();
-        for piece in &self.pieces {
-            match piece {
-                PatternPiece::Pattern(s) => {
-                    current_pattern.push_str(s);
-                }
-                PatternPiece::Literal(s) => {
-                    for c in s.chars() {
-                        if regex::regex_char_is_special(c) {
-                            current_pattern.push('\\');
-                        }
-                        current_pattern.push(c);
-                    }
-                }
-            }
-        }
-
-        let syntax = if self.enable_extended_globbing {
-            GlobSyntax::Extended
-        } else {
-            GlobSyntax::Basic
-        };
-        let regex_piece = pattern_to_regex_str(current_pattern.as_str(), syntax)?;
-        regex_str.push_str(regex_piece.as_str());
-
-        if anchored_at_end {
-            regex_str.push('$');
-        }
-
-        Ok(regex_str)
-    }
-
-    /// Converts the pattern to a regular expression.
-    ///
-    /// # Arguments
-    ///
-    /// * `span` - Which part of a string the regular expression must match.
-    pub(crate) fn to_regex(&self, span: MatchSpan) -> Result<fancy_regex::Regex, error::Error> {
-        let regex_str = self.to_regex_str(span)?;
-
-        tracing::debug!(target: trace_categories::PATTERN, "pattern: '{self:?}' => regex: '{regex_str}'");
-
-        let case = if self.case_insensitive {
-            CaseSensitivity::Insensitive
-        } else {
-            CaseSensitivity::Sensitive
-        };
-        let lines = if self.multiline { LineMode::Multiline } else { LineMode::SingleLine };
-        let re = regex::compile_regex(regex_str, case, lines)?;
-        Ok(re)
-    }
-
-    /// Checks if the pattern exactly matches the given string. An error result
-    /// is returned if the pattern is found to be invalid or malformed
-    /// during processing.
-    ///
-    /// # Arguments
-    ///
-    /// * `value` - The string to check for a match.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the pattern cannot be translated to a regular
-    /// expression (an invalid pattern), if that expression does not compile
-    /// ([`error::Failure::InvalidRegexError`]), or if matching fails
-    /// ([`error::Failure::RegexError`]).
-    pub fn exactly_matches(&self, value: &str) -> Result<bool, error::Error> {
-        let re = self.to_regex(MatchSpan::WholeString)?;
-        Ok(re.is_match(value)?)
-    }
 }
 
 /// Checks whether a string contains glob metacharacters that would trigger
@@ -511,126 +428,6 @@ impl Pattern {
 /// the single source of truth for what constitutes a glob metacharacter.
 fn requires_expansion(s: &str, syntax: GlobSyntax) -> bool {
     pattern::pattern_has_glob_metacharacters(s, syntax)
-}
-
-fn pattern_to_regex_str(pattern: &str, syntax: GlobSyntax) -> Result<String, error::Error> {
-    Ok(pattern::pattern_to_regex_str(pattern, syntax)?)
-}
-
-/// Removes the largest matching prefix from a string that matches the given
-/// pattern.
-///
-/// # Arguments
-///
-/// * `s` - The string to remove the prefix from.
-/// * `pattern` - The pattern to match.
-pub(crate) fn remove_largest_matching_prefix<'a>(
-    s: &'a str,
-    pattern: Option<&Pattern>,
-) -> Result<&'a str, error::Error> {
-    if let Some(pattern) = pattern {
-        let re = pattern.to_regex(MatchSpan::WholeString)?;
-        let indices = s.char_indices().rev();
-        let mut last_idx = s.len();
-
-        #[expect(
-            clippy::string_slice,
-            reason = "because we get the indices from char_indices()"
-        )]
-        for (idx, _) in indices {
-            let prefix = &s[0..last_idx];
-            if re.is_match(prefix)? {
-                return Ok(&s[last_idx..]);
-            }
-
-            last_idx = idx;
-        }
-    }
-    Ok(s)
-}
-
-/// Removes the smallest matching prefix from a string that matches the given
-/// pattern.
-///
-/// # Arguments
-///
-/// * `s` - The string to remove the prefix from.
-/// * `pattern` - The pattern to match.
-pub(crate) fn remove_smallest_matching_prefix<'a>(
-    s: &'a str,
-    pattern: Option<&Pattern>,
-) -> Result<&'a str, error::Error> {
-    if let Some(pattern) = pattern {
-        let re = pattern.to_regex(MatchSpan::WholeString)?;
-        let mut indices = s.char_indices();
-
-        #[expect(
-            clippy::string_slice,
-            reason = "because we get the indices from char_indices()"
-        )]
-        while indices.next().is_some() {
-            let next_index = indices.offset();
-            let prefix = &s[0..next_index];
-            if re.is_match(prefix)? {
-                return Ok(&s[next_index..]);
-            }
-        }
-    }
-    Ok(s)
-}
-
-/// Removes the largest matching suffix from a string that matches the given
-/// pattern.
-///
-/// # Arguments
-///
-/// * `s` - The string to remove the suffix from.
-/// * `pattern` - The pattern to match.
-pub(crate) fn remove_largest_matching_suffix<'a>(
-    s: &'a str,
-    pattern: Option<&Pattern>,
-) -> Result<&'a str, error::Error> {
-    if let Some(pattern) = pattern {
-        let re = pattern.to_regex(MatchSpan::WholeString)?;
-        #[expect(
-            clippy::string_slice,
-            reason = "because we get the indices from char_indices()"
-        )]
-        for (idx, _) in s.char_indices() {
-            let suffix = &s[idx..];
-            if re.is_match(suffix)? {
-                return Ok(&s[..idx]);
-            }
-        }
-    }
-    Ok(s)
-}
-
-/// Removes the smallest matching suffix from a string that matches the given
-/// pattern.
-///
-/// # Arguments
-///
-/// * `s` - The string to remove the suffix from.
-/// * `pattern` - The pattern to match.
-pub(crate) fn remove_smallest_matching_suffix<'a>(
-    s: &'a str,
-    pattern: Option<&Pattern>,
-) -> Result<&'a str, error::Error> {
-    if let Some(pattern) = pattern {
-        let re = pattern.to_regex(MatchSpan::WholeString)?;
-        #[expect(
-            clippy::string_slice,
-            reason = "because we get the indices from char_indices()"
-        )]
-        for (idx, _) in s.char_indices().rev() {
-            let suffix = &s[idx..];
-            if re.is_match(suffix)? {
-                return Ok(&s[..idx]);
-            }
-        }
-    }
-    Ok(s)
 }
 
 #[cfg(test)]
