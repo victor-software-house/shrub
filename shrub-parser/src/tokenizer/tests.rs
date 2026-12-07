@@ -5,6 +5,7 @@ use ctl_fixture::fixture;
 use indoc::{formatdoc, indoc};
 use insta::assert_ron_snapshot;
 use pretty_assertions::assert_eq;
+use rstest::rstest;
 
 use super::*;
 
@@ -70,32 +71,32 @@ fn tokenize_comment() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn tokenize_comment_in_command_substitution() {
+#[rstest]
+fn tokenize_comment_in_command_substitution(
+    #[values("", " ", "  ", "   ", "\t", "\t\t", " \t", "\t ")] prefix: &str,
+) {
     // A comment inside `$( )` is a comment however many blanks precede its
     // `#`, even though blanks are kept in tokens there, so the
     // apostrophe in its text doesn't open a quote. The comment is
     // dropped from the text reconstructed for the substitution, leaving
     // just the blanks that preceded it, as written.
-    for prefix in ["", " ", "  ", "   ", "\t", "\t\t", " \t", "\t "] {
-        let input = formatdoc! {"
-                $({prefix}# it's a comment
-                )
-            "};
-        let tokens = tokenize_str(input.as_str()).unwrap();
-        let token_strs: Vec<_> = tokens.iter().map(Token::to_str).collect();
-        assert_eq!(
-            token_strs,
-            [
-                formatdoc! {"
-                        $({prefix}
-                        )"}
-                .as_str(),
-                "\n",
-            ],
-            "tokenizing {input:?}"
-        );
-    }
+    let input = formatdoc! {"
+            $({prefix}# it's a comment
+            )
+        "};
+    let tokens = tokenize_str(input.as_str()).unwrap();
+    let token_strs: Vec<_> = tokens.iter().map(Token::to_str).collect();
+    assert_eq!(
+        token_strs,
+        [
+            formatdoc! {"
+                    $({prefix}
+                    )"}
+            .as_str(),
+            "\n",
+        ],
+        "tokenizing {input:?}"
+    );
 }
 
 #[test]

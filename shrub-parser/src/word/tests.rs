@@ -4,6 +4,7 @@ use anyhow::Result;
 use indoc::indoc;
 use insta::assert_ron_snapshot;
 use pretty_assertions::assert_matches;
+use rstest::rstest;
 
 use super::*;
 use crate::{WordParseError, tokenizer};
@@ -195,26 +196,23 @@ fn parse_backquoted_command_in_double_quotes() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn parse_backquoted_command_escapes() -> Result<()> {
-    for (input, expected) in [
-        (r"`printf \\2`", r"printf \2"),
-        (r"`printf \\\\2`", r"printf \\2"),
-        (r#"`echo \$x \` \" \a`"#, r#"echo $x ` \" \a"#),
-        // A backslash left ending the command is escaped to keep it
-        // literal.
-        (r"`printf \\`", r"printf \\"),
-        (r"`printf \\\\`", r"printf \\"),
-        (r"`printf \\\\\\`", r"printf \\\\"),
-    ] {
-        let parsed = parse(input, &ParserOptions::default())?;
-        assert_matches!(
-            &parsed[..],
-            [WordPieceWithSource { piece: WordPiece::BackquotedCommandSubstitution(command), start_index: _, end_index: _ }]
-                if command == expected,
-            "parsing {input:?}"
-        );
-    }
+#[rstest]
+#[case::escaped_backslash_before_digit(r"`printf \\2`", r"printf \2")]
+#[case::two_escaped_backslashes_before_digit(r"`printf \\\\2`", r"printf \\2")]
+#[case::escaped_dollar_backquote_and_quote(r#"`echo \$x \` \" \a`"#, r#"echo $x ` \" \a"#)]
+// A backslash left ending the command is escaped to keep it
+// literal.
+#[case::escaped_backslash_at_end(r"`printf \\`", r"printf \\")]
+#[case::two_escaped_backslashes_at_end(r"`printf \\\\`", r"printf \\")]
+#[case::three_escaped_backslashes_at_end(r"`printf \\\\\\`", r"printf \\\\")]
+fn parse_backquoted_command_escapes(#[case] input: &str, #[case] expected: &str) -> Result<()> {
+    let parsed = parse(input, &ParserOptions::default())?;
+    assert_matches!(
+        &parsed[..],
+        [WordPieceWithSource { piece: WordPiece::BackquotedCommandSubstitution(command), start_index: _, end_index: _ }]
+            if command == expected,
+        "parsing {input:?}"
+    );
     Ok(())
 }
 
@@ -236,100 +234,108 @@ fn parse_arithmetic_expansion_with_parens() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn parse_arithmetic_expansion_with_unmatched_brackets() -> Result<()> {
+#[rstest]
+fn parse_arithmetic_expansion_with_unmatched_brackets(
+    #[values("echo unexpected [", "1[", "a[1", "[ [")] expr: &str,
+) -> Result<()> {
     // Invalid arithmetic must stay arithmetic, rather than fall back to
     // executing the expression as a command substitution.
-    for expr in ["echo unexpected [", "1[", "a[1", "[ ["] {
-        let word = std::format!("$(({expr}))");
-        let parsed = parse(&word, &ParserOptions::default())?;
-        assert_matches!(
-            parsed.as_slice(),
-            [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.text == expr,
-            "for {word:?}"
-        );
-    }
+    let word = std::format!("$(({expr}))");
+    let parsed = parse(&word, &ParserOptions::default())?;
+    assert_matches!(
+        parsed.as_slice(),
+        [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.text == expr,
+        "for {word:?}"
+    );
     Ok(())
 }
 
-#[test]
-fn parse_arithmetic_expansion_with_deep_brackets() -> Result<()> {
+#[rstest]
+#[case::arithmetic_expansion("$((", "))")]
+#[case::legacy_arithmetic_expansion("$[", "]")]
+fn parse_arithmetic_expansion_with_deep_brackets(
+    #[case] open: &str,
+    #[case] close: &str,
+) -> Result<()> {
     // Brackets in the expression must not grow the word parser's call
     // stack. Arithmetic evaluation can reject this expression after
     // its boundaries are found.
     let expr = std::format!("{}1{}", "[".repeat(15_000), "]".repeat(15_000));
-    for (open, close) in [("$((", "))"), ("$[", "]")] {
-        let word = std::format!("{open}{expr}{close}");
-        let parsed = parse(&word, &ParserOptions::default())?;
-        assert_matches!(
-            parsed.as_slice(),
-            [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.text == expr
-        );
-    }
-    Ok(())
-}
-
-#[test]
-fn parse_legacy_arithmetic_expansion_with_array_subscripts() -> Result<()> {
-    for (word, expr) in [
-        ("$[a[1]]", "a[1]"),
-        ("$[ a[1] + 1 ]", " a[1] + 1 "),
-        ("$[ a[ a[0] ] ]", " a[ a[0] ] "),
-        ("$[ a[$[1]] + $(printf 2) ]", " a[$[1]] + $(printf 2) "),
-        ("$[ 'é]' ]", " 'é]' "),
-        ("$[ \\] ]", " \\] "),
-    ] {
-        let parsed = parse(word, &ParserOptions::default())?;
-        assert_matches!(
-            parsed.as_slice(),
-            [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.text == expr,
-            "for {word:?}"
-        );
-    }
-    Ok(())
-}
-
-#[test]
-fn parse_malformed_expansions_as_errors() {
-    // As in bash, a `$` before `(` or `[` always starts an expansion; if
-    // none parses, the text is malformed, not literal text.
-    let options = ParserOptions::default();
-    for word in [
-        "a$(echo",
-        r#""$(echo""#,
-        "$((1 +",
-        "$[1 +",
-        r#""a $[1 + b""#,
-    ] {
-        assert!(parse(word, &options).is_err(), "for {word:?}");
-    }
-    for body in [
-        "a $(echo hi\n",
-        "a $(echo 'b) c\n",
-        "a $((1 + b\n",
-        "a $[1 + b\n",
-    ] {
-        assert!(parse_heredoc(body, &options).is_err(), "for {body:?}");
-    }
-}
-
-#[test]
-fn parse_malformed_expansions_nested_in_parameter_expansions_quickly() {
-    // Each `${...}` can match any of ~20 parameter expression forms; unless
-    // its parse is memoized, a failure within (e.g., an
-    // unterminated `$(`) is re-discovered by each form, taking time
-    // exponential in the nesting depth.
-    let options = ParserOptions::default();
-    let nested = |inner: &str| std::format!("{}{inner}{}\n", "${x:-".repeat(30), "}".repeat(30));
-    for body in [nested("$(echo"), nested("$((1 +")] {
-        assert_matches!(
-            parse_heredoc(&body, &options),
-            Err(WordParseError::Word(word, _)) if word == body
-        );
-    }
-    let quoted = std::format!(r#""{}""#, nested("$[1").trim_end());
+    let word = std::format!("{open}{expr}{close}");
+    let parsed = parse(&word, &ParserOptions::default())?;
     assert_matches!(
-        parse(&quoted, &options),
+        parsed.as_slice(),
+        [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.text == expr
+    );
+    Ok(())
+}
+
+#[rstest]
+#[case::subscript("$[a[1]]", "a[1]")]
+#[case::subscript_in_sum("$[ a[1] + 1 ]", " a[1] + 1 ")]
+#[case::nested_subscripts("$[ a[ a[0] ] ]", " a[ a[0] ] ")]
+#[case::expansions_in_subscript_and_sum("$[ a[$[1]] + $(printf 2) ]", " a[$[1]] + $(printf 2) ")]
+#[case::quoted_bracket("$[ 'é]' ]", " 'é]' ")]
+#[case::escaped_bracket("$[ \\] ]", " \\] ")]
+fn parse_legacy_arithmetic_expansion_with_array_subscripts(
+    #[case] word: &str,
+    #[case] expr: &str,
+) -> Result<()> {
+    let parsed = parse(word, &ParserOptions::default())?;
+    assert_matches!(
+        parsed.as_slice(),
+        [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.text == expr,
+        "for {word:?}"
+    );
+    Ok(())
+}
+
+// As in bash, a `$` before `(` or `[` always starts an expansion; if
+// none parses, the text is malformed, not literal text.
+#[rstest]
+fn parse_malformed_expansions_as_errors(
+    #[values("a$(echo", r#""$(echo""#, "$((1 +", "$[1 +", r#""a $[1 + b""#)] word: &str,
+) {
+    assert!(
+        parse(word, &ParserOptions::default()).is_err(),
+        "for {word:?}"
+    );
+}
+
+#[rstest]
+fn parse_malformed_expansions_in_heredoc_as_errors(
+    #[values("a $(echo hi\n", "a $(echo 'b) c\n", "a $((1 + b\n", "a $[1 + b\n")] body: &str,
+) {
+    assert!(
+        parse_heredoc(body, &ParserOptions::default()).is_err(),
+        "for {body:?}"
+    );
+}
+
+fn nested_in_parameter_expansions(inner: &str) -> String {
+    std::format!("{}{inner}{}\n", "${x:-".repeat(30), "}".repeat(30))
+}
+
+// Each `${...}` can match any of ~20 parameter expression forms; unless
+// its parse is memoized, a failure within (e.g., an
+// unterminated `$(`) is re-discovered by each form, taking time
+// exponential in the nesting depth.
+#[rstest]
+#[case::command_substitution("$(echo")]
+#[case::arithmetic_expansion("$((1 +")]
+fn parse_malformed_expansions_nested_in_parameter_expansions_quickly(#[case] inner: &str) {
+    let body = nested_in_parameter_expansions(inner);
+    assert_matches!(
+        parse_heredoc(&body, &ParserOptions::default()),
+        Err(WordParseError::Word(word, _)) if word == body
+    );
+}
+
+#[test]
+fn parse_malformed_expansion_nested_in_quoted_parameter_expansions_quickly() {
+    let quoted = std::format!(r#""{}""#, nested_in_parameter_expansions("$[1").trim_end());
+    assert_matches!(
+        parse(&quoted, &ParserOptions::default()),
         Err(WordParseError::Word(word, _)) if word == quoted
     );
 }
@@ -406,17 +412,19 @@ fn test_arithmetic_word_piece_parsing() {
     assert!(expansion_parser::is_arithmetic_word_piece("((a)", &options).is_err());
 }
 
-#[test]
-fn test_brace_expansion_parsing() -> Result<()> {
+// Each case names its snapshot, since cases of one rstest function
+// would otherwise share the name insta derives from it.
+#[rstest]
+#[case::alternatives_between_text("x{a,b}y", "brace_expansion_parsing")]
+#[case::nested_alternatives("{a,b{1,2}}", "brace_expansion_parsing-2")]
+fn test_brace_expansion_parsing(#[case] input: &str, #[case] snapshot: &str) -> Result<()> {
     let options = ParserOptions::default();
 
-    let inputs = ["x{a,b}y", "{a,b{1,2}}"];
-
-    for input in inputs {
-        assert_ron_snapshot!(parse_brace_expansions(input, &options)?.ok_or_else(
-            || anyhow::anyhow!("Expected brace expansion to be parsed successfully")
-        )?);
-    }
+    assert_ron_snapshot!(
+        snapshot,
+        parse_brace_expansions(input, &options)?
+            .ok_or_else(|| anyhow::anyhow!("Expected brace expansion to be parsed successfully"))?
+    );
 
     Ok(())
 }
