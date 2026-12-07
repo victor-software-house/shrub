@@ -1,12 +1,14 @@
 //! The PEG grammar for words, parameter expressions and brace expansions.
 
-use super::brace::{parse_sequence_bound, zero_padded_width};
+use super::brace::parse_sequence_bound;
 use super::{
     BraceExpression, BraceExpressionMember, BraceExpressionOrText, MatchScope, Parameter,
     ParameterExpr, ParameterTest, ParameterTransformOp, SpecialParameter, TildeExpr, WordPiece,
     WordPieceWithSource,
 };
-use crate::{ParserOptions, SourceSpan, ast, tokenizer};
+use crate::{ParserOptions, ast};
+
+mod actions;
 
 peg::parser! {
     pub(super) grammar expansion_parser(parser_options: &ParserOptions) for str {
@@ -29,14 +31,7 @@ peg::parser! {
         pub(crate) rule unexpanded_word() -> Vec<WordPieceWithSource> = traced(<word(<![_]>)>)
 
         rule word<T>(stop_condition: rule<T>) -> Vec<WordPieceWithSource> =
-            tilde:tilde_expr_prefix_with_source()? pieces:word_piece_with_source(<stop_condition()>)* {
-                let mut all_pieces = Vec::new();
-                if let Some(tilde) = tilde {
-                    all_pieces.push(tilde);
-                }
-                all_pieces.extend(pieces);
-                all_pieces
-            }
+            tilde:tilde_expr_prefix_with_source()? pieces:word_piece_with_source(<stop_condition()>)* { actions::word_pieces(tilde, pieces) }
 
         // Takes a word as input.
         pub(crate) rule brace_expansions() -> Option<Vec<BraceExpressionOrText>> =
@@ -83,14 +78,7 @@ peg::parser! {
             }
 
         pub(crate) rule brace_sequence_expr() -> BraceExpressionMember =
-            start:sequence_bound() ".." end:sequence_bound() increment:(".." n:number() { n })? {
-                BraceExpressionMember::NumberSequence {
-                    start: start.0,
-                    end: end.0,
-                    increment: increment.unwrap_or(1),
-                    zero_padded_width: zero_padded_width(start.1, end.1),
-                }
-            } /
+            start:sequence_bound() ".." end:sequence_bound() increment:(".." n:number() { n })? { actions::number_sequence(start, end, increment) } /
             start:character() ".." end:character() increment:(".." n:number() { n })? {
                 BraceExpressionMember::CharSequence { start, end, increment: increment.unwrap_or(1) }
             }
@@ -153,9 +141,7 @@ peg::parser! {
             arithmetic_word(<[')']>) ")"
 
         rule word_piece_with_source<T>(stop_condition: rule<T>) -> WordPieceWithSource =
-            start_index:position!() piece:word_piece(<stop_condition()>) end_index:position!() {
-                WordPieceWithSource { piece, start_index, end_index }
-            }
+            start_index:position!() piece:word_piece(<stop_condition()>) end_index:position!() { actions::piece_with_source(piece, start_index, end_index) }
 
         rule word_piece<T>(stop_condition: rule<T>) -> WordPiece =
             // Rules that match quoted text.
@@ -193,13 +179,7 @@ peg::parser! {
             r#"$""# i:double_quoted_sequence_inner()* r#"""# { i }
 
         rule double_quoted_sequence_inner() -> WordPieceWithSource =
-            start_index:position!() piece:double_quoted_word_piece() end_index:position!() {
-                WordPieceWithSource {
-                    piece,
-                    start_index,
-                    end_index
-                }
-            }
+            start_index:position!() piece:double_quoted_word_piece() end_index:position!() { actions::piece_with_source(piece, start_index, end_index) }
 
         rule single_quoted_literal_text() -> &'input str =
             "\'" inner:$([^'\'']*) "\'" { inner }
@@ -216,19 +196,7 @@ peg::parser! {
         rule enabled_tilde_expr_after_colon() -> WordPiece =
             tilde_exprs_after_colon_enabled() last_char_is_colon() piece:tilde_expression_piece() { piece }
 
-        rule last_char_is_colon() = #{|input, pos| {
-            if pos == 0 {
-                // No preceding character - can't be preceded by ':'
-                peg::RuleResult::Failed
-            } else {
-                // Check the byte directly (`:` is ASCII, single byte)
-                if input.as_bytes()[pos - 1] == b':' {
-                    peg::RuleResult::Matched(pos, ())
-                } else {
-                    peg::RuleResult::Failed
-                }
-            }
-        }}
+        rule last_char_is_colon() = #{actions::last_char_is_colon}
 
         rule double_quoted_text() -> WordPiece =
             s:double_quote_body_text() { WordPiece::Text(s.to_owned()) }
@@ -244,9 +212,7 @@ peg::parser! {
             pieces:heredoc_word_piece_with_source(<stop_condition()>)* { pieces }
 
         rule heredoc_word_piece_with_source<T>(stop_condition: rule<T>) -> WordPieceWithSource =
-            !stop_condition() start_index:position!() piece:heredoc_word_piece() end_index:position!() {
-                WordPieceWithSource { piece, start_index, end_index }
-            }
+            !stop_condition() start_index:position!() piece:heredoc_word_piece() end_index:position!() { actions::piece_with_source(piece, start_index, end_index) }
 
         rule heredoc_word_piece() -> WordPiece =
             arithmetic_expansion() /
@@ -271,13 +237,7 @@ peg::parser! {
             s:$("\\" ['$' | '`' | '\"' | '\\']) { WordPiece::EscapeSequence(s.to_owned()) }
 
         rule tilde_expr_prefix_with_source() -> WordPieceWithSource =
-            start_index:position!() piece:tilde_expr_prefix() end_index:position!() {
-                WordPieceWithSource {
-                    piece,
-                    start_index,
-                    end_index
-                }
-            }
+            start_index:position!() piece:tilde_expr_prefix() end_index:position!() { actions::piece_with_source(piece, start_index, end_index) }
 
         rule tilde_expr_prefix() -> WordPiece =
             tilde_exprs_at_word_start_enabled() piece:tilde_expression_piece() { piece }
@@ -310,15 +270,9 @@ peg::parser! {
         // at every enclosing level, taking time exponential in the nesting depth.
         #[cache]
         rule parameter_expansion() -> WordPiece =
-            "${" e:parameter_expression() "}" {
-                WordPiece::ParameterExpansion(e)
-            } /
-            "$" parameter:unbraced_parameter() {
-                WordPiece::ParameterExpansion(ParameterExpr::Parameter { parameter, indirect: false })
-            } /
-            !expansion_opener() "$" !['\''] {
-                WordPiece::Text("$".to_owned())
-            }
+            "${" e:parameter_expression() "}" { WordPiece::ParameterExpansion(e) } /
+            "$" parameter:unbraced_parameter() { WordPiece::ParameterExpansion(ParameterExpr::Parameter { parameter, indirect: false }) } /
+            !expansion_opener() "$" !['\''] { WordPiece::Text("$".to_owned()) }
 
         // As in bash, these always start an expansion, whose end the tokenizer finds (so it
         // always does, in a word the tokenizer accepted). If none parses, the text is malformed
@@ -327,47 +281,21 @@ peg::parser! {
         rule expansion_opener() = "$" ['(' | '[']
 
         rule parameter_expression() -> ParameterExpr =
-            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "-" word:parameter_expression_word()? {
-                ParameterExpr::UseDefaultValues { parameter, indirect, test, word }
-            } /
-            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "=" word:parameter_expression_word()? {
-                ParameterExpr::AssignDefaultValues { parameter, indirect, test, word }
-            } /
-            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "?" error_message:parameter_expression_word()? {
-                ParameterExpr::IndicateErrorIfNullOrUnset { parameter, indirect, test, error_message }
-            } /
-            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "+" word:parameter_expression_word()? {
-                ParameterExpr::UseAlternativeValue { parameter, indirect, test, word }
-            } /
-            "#" parameter:parameter() {
-                ParameterExpr::ParameterLength { parameter, indirect: false }
-            } /
-            indirect:parameter_indirection() parameter:parameter() "%%" pattern:parameter_expression_word()? {
-                ParameterExpr::RemoveLargestSuffixPattern { parameter, indirect, pattern }
-            } /
-            indirect:parameter_indirection() parameter:parameter() "%" pattern:parameter_expression_word()? {
-                ParameterExpr::RemoveSmallestSuffixPattern { parameter, indirect, pattern }
-            } /
-            indirect:parameter_indirection() parameter:parameter() "##" pattern:parameter_expression_word()? {
-                ParameterExpr::RemoveLargestPrefixPattern { parameter, indirect, pattern }
-            } /
-            indirect:parameter_indirection() parameter:parameter() "#" pattern:parameter_expression_word()? {
-                ParameterExpr::RemoveSmallestPrefixPattern { parameter, indirect, pattern }
-            } /
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "-" word:parameter_expression_word()? { ParameterExpr::UseDefaultValues { parameter, indirect, test, word } } /
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "=" word:parameter_expression_word()? { ParameterExpr::AssignDefaultValues { parameter, indirect, test, word } } /
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "?" error_message:parameter_expression_word()? { ParameterExpr::IndicateErrorIfNullOrUnset { parameter, indirect, test, error_message } } /
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "+" word:parameter_expression_word()? { ParameterExpr::UseAlternativeValue { parameter, indirect, test, word } } /
+            "#" parameter:parameter() { ParameterExpr::ParameterLength { parameter, indirect: false } } /
+            indirect:parameter_indirection() parameter:parameter() "%%" pattern:parameter_expression_word()? { ParameterExpr::RemoveLargestSuffixPattern { parameter, indirect, pattern } } /
+            indirect:parameter_indirection() parameter:parameter() "%" pattern:parameter_expression_word()? { ParameterExpr::RemoveSmallestSuffixPattern { parameter, indirect, pattern } } /
+            indirect:parameter_indirection() parameter:parameter() "##" pattern:parameter_expression_word()? { ParameterExpr::RemoveLargestPrefixPattern { parameter, indirect, pattern } } /
+            indirect:parameter_indirection() parameter:parameter() "#" pattern:parameter_expression_word()? { ParameterExpr::RemoveSmallestPrefixPattern { parameter, indirect, pattern } } /
             // N.B. The following case is for non-sh extensions.
             non_posix_extensions_enabled() e:non_posix_parameter_expression() { e } /
-            indirect:parameter_indirection() parameter:parameter() {
-                ParameterExpr::Parameter { parameter, indirect }
-            }
+            indirect:parameter_indirection() parameter:parameter() { ParameterExpr::Parameter { parameter, indirect } }
 
         rule parameter_test() -> ParameterTest =
-            colon:":"? {
-                if colon.is_some() {
-                    ParameterTest::UnsetOrNull
-                } else {
-                    ParameterTest::Unset
-                }
-            }
+            colon:":"? { actions::parameter_test(colon) }
 
         rule non_posix_parameter_expression() -> ParameterExpr =
             "!" variable_name:variable_name() "[*]" {
@@ -471,22 +399,10 @@ peg::parser! {
         // The tokenizer already has the logic to find where the command ends (e.g., skipping
         // over here-doc bodies), so we leverage it here. `pos` and `body.len()` are both
         // byte offsets.
-        rule command_substitution_body() -> &'input str = #{|input, pos| {
-            let rest = input.split_at(pos).1;
-            tokenizer::command_substitution_body(rest, &parser_options.tokenizer_options())
-                .map_or(peg::RuleResult::Failed, |body| peg::RuleResult::Matched(pos + body.len(), body))
-        }}
+        rule command_substitution_body() -> &'input str = #{|input, pos| actions::command_substitution_body(input, pos, parser_options)}
 
         rule backquoted_command() -> String =
-            chars:(backquoted_char()*) {
-                let mut command: String = chars.into_iter().collect();
-                // TODO(tokenizer): A backslash ending the input is reported as an unterminated
-                // escape, where bash takes it literally; escape it so it stays literal.
-                if command.chars().rev().take_while(|c| *c == '\\').count() % 2 == 1 {
-                    command.push('\\');
-                }
-                command
-            }
+            chars:(backquoted_char()*) { actions::backquoted_command(chars) }
 
         // As in bash, a backslash is removed only before `$`, `` ` ``, or `\`. (The tokenizer
         // already removed line continuations.)
@@ -502,11 +418,7 @@ peg::parser! {
 
         // Reuse the tokenizer's iterative bracket counting rather than recursively parsing
         // each bracket in the expression. As with command substitutions, preserve the source.
-        rule legacy_arithmetic_expansion_body() -> &'input str = #{|input, pos| {
-            let rest = input.split_at(pos).1;
-            tokenizer::legacy_arithmetic_expansion_body(rest, &parser_options.tokenizer_options())
-                .map_or(peg::RuleResult::Failed, |body| peg::RuleResult::Matched(pos + body.len(), body))
-        }}
+        rule legacy_arithmetic_expansion_body() -> &'input str = #{|input, pos| actions::legacy_arithmetic_expansion_body(input, pos, parser_options)}
 
         rule substring_offset() -> ast::UnexpandedArithmeticExpr =
             s:$(arithmetic_word(<[':' | '}']>)) { ast::UnexpandedArithmeticExpr { text: s.to_owned() } }
@@ -538,10 +450,7 @@ peg::parser! {
         // Assignment rules.
 
         pub(crate) rule name_equals_scalar_value() -> ast::Assignment =
-            nae:name_equals() value:assigned_scalar_value() {
-                let (name, append) = nae;
-                ast::Assignment { name, value, append, loc: SourceSpan::default() }
-            }
+            nae:name_equals() value:assigned_scalar_value() { actions::scalar_assignment(nae, value) }
 
         pub(crate) rule name_equals() -> (ast::AssignmentName, bool) =
             name:assignment_name() append:("+"?) "=" {
@@ -557,10 +466,7 @@ peg::parser! {
             }
 
         rule assignment_name() -> ast::AssignmentName =
-            aen:array_element_name() {
-                let (name, index) = aen;
-                ast::AssignmentName::ArrayElementName(name.to_owned(), index.to_owned())
-            } /
+            aen:array_element_name() { actions::array_element_assignment_name(aen) } /
             name:assigned_scalar_name() {
                 ast::AssignmentName::VariableName(name.to_owned())
             }
