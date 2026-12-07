@@ -9,6 +9,7 @@ license.workspace = true
 readme.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+autotests = false
 
 # `all-features` would also build the bundled coreutils (about 80 uutils
 # crates) and the unfinished `experimental-parser`, only to show two more
@@ -28,8 +29,8 @@ bench = false
 # The `shrub` binary and its end-to-end tests live in the `shrub` crate. The
 # completion tests here run the completion engine in process.
 [[test]]
-name = "shrub-completion-tests"
-path = "tests/completion_tests.rs"
+name = "it"
+path = "tests/it/main.rs"
 
 # Generates man pages, markdown help, completion scripts, and the config
 # schema. Lives here so that xtask doesn't have to depend on shrub-shell;
