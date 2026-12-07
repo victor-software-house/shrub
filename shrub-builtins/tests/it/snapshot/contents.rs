@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::Result;
 use ctl_fixture::suite;
 use pretty_assertions::assert_eq;
+use rstest::rstest;
 use shrub_core::ShellVariable;
 use shrub_core::snapshot::{NotKept, SnapshotOptions, UncopiedResource};
 
@@ -67,14 +68,25 @@ async fn the_baseline_and_excluded_names_stay_out() -> Result<()> {
         snapshot.unset_variables,
         BTreeSet::from(["GONE".to_owned()])
     );
-    for name in ["PWD", "OLDPWD", "_", "BASHPID", "PPID", "UID", "SHLVL"] {
-        assert!(!snapshot.variables.contains_key(name), "{name}");
-    }
 
     let mut fresh = new_shell(dir.path()).await?;
     fresh.set_env_global("GONE", ShellVariable::new("base"))?;
     fresh.restore_snapshot(snapshot)?;
     assert_eq!(fresh.env_str("GONE"), None);
     assert_eq!(fresh.env_str("CHANGED").as_deref(), Some("new"));
+    Ok(())
+}
+
+#[rstest]
+#[tokio::test]
+async fn the_shells_own_variables_stay_out(
+    #[values("PWD", "OLDPWD", "_", "BASHPID", "PPID", "UID", "SHLVL")] name: &str,
+) -> Result<()> {
+    let suite = suite!();
+    let dir = suite.scenario("shell");
+    let shell = new_shell(dir.path()).await?;
+
+    let snapshot = shell.snapshot(&SnapshotOptions::default())?;
+    assert!(!snapshot.variables.contains_key(name), "{name}");
     Ok(())
 }
