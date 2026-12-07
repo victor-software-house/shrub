@@ -1,5 +1,15 @@
 # Changelog
 
+## shrub [0.8.0-rc.10](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.9...v0.8.0-rc.10) - 2026-12-07
+
+- A negative index into an indexed array with gaps now counts back from one past the highest index, as bash does, so `a[5]=x; echo "${a[-1]}"` prints `x`. Reading, assigning and `unset` all follow this rule ([`9e6e47e`](https://github.com/victor-software-house/shrub/commit/9e6e47ece43642c9100ec66223840cfc3ce0e3c1)).
+
+  `declare -c` no longer panics when a value starts with a character of more than one byte, such as `élan`; the character is capitalized.
+
+  A process substitution argument such as `<(echo hi)` is displayed with one pair of parentheses instead of two.
+
+  A binary `test` expression such as `1 -eq 2` is displayed with its operator between the operands instead of before them.
+
 ## shrub [0.8.0-rc.9](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.8...v0.8.0-rc.9) - 2026-12-07
 
 - The `debug-tracing` feature of `shrub-parser` is gone. To print each rule the `peg` parsers try, build with `RUSTFLAGS="--cfg shrub_peg_trace"` instead ([`50643dd`](https://github.com/victor-software-house/shrub/commit/50643dd62b7cfea79228e8054a9081e3bbe1f0bc)).
