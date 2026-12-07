@@ -15,7 +15,10 @@ use crate::{BuiltinError, CommandArg, commands, error, extensions, results};
 ///
 /// * The context in which the command is being executed.
 /// * The arguments to the command.
-#[expect(type_alias_bounds)]
+#[expect(
+    type_alias_bounds,
+    reason = "the bound names the trait that every use of the alias needs"
+)]
 pub type CommandExecuteFunc<SE: extensions::ShellExtensions> =
     fn(
         commands::ExecutionContext<'_, SE>,
@@ -156,6 +159,7 @@ pub trait DeclarationCommand: Command {
 }
 
 /// Type of help content, typically associated with a built-in command.
+#[derive(Debug)]
 pub enum ContentType {
     /// Detailed help content for the command.
     DetailedHelp,
@@ -168,14 +172,14 @@ pub enum ContentType {
 }
 
 /// Options for retrieving built-in command content.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct ContentOptions {
     /// Whether or not the content should be colorized.
     pub colorized: bool,
 }
 
 /// Encapsulates a registration for a built-in command.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Registration<SE: extensions::ShellExtensions> {
     /// Function to execute the builtin.
     pub execute_func: CommandExecuteFunc<SE>,
@@ -458,13 +462,13 @@ pub fn decl_builtin<B: DeclarationCommand + Send + Sync, SE: extensions::ShellEx
     }
 }
 
-#[expect(clippy::too_long_first_doc_paragraph)]
 /// Returns a built-in command registration, given an implementation of the
-/// `DeclarationCommand` trait that can be default-constructed. The command
-/// implementation is expected to implement clap's `Parser` trait solely
-/// for help/usage information. Arguments are passed directly to the command
-/// via `set_declarations`. This is primarily only expected to be used with
-/// select builtin commands that wrap other builtins (e.g., "builtin").
+/// `DeclarationCommand` trait that can be default-constructed.
+///
+/// The command implementation is expected to implement clap's `Parser` trait
+/// solely for help/usage information. Arguments are passed directly to the
+/// command via `set_declarations`. This is primarily only expected to be used
+/// with select builtin commands that wrap other builtins (e.g., "builtin").
 #[must_use]
 pub fn raw_arg_builtin<
     B: DeclarationCommand + Default + Send + Sync,
@@ -491,14 +495,10 @@ fn exec_simple_builtin<T: SimpleCommand + Send + Sync, SE: extensions::ShellExte
     context: commands::ExecutionContext<'_, SE>,
     args: Vec<CommandArg>,
 ) -> BoxFuture<'_, Result<results::ExecutionResult, error::Error>> {
-    Box::pin(async move { exec_simple_builtin_impl::<T, SE>(context, args).await })
+    Box::pin(async move { exec_simple_builtin_impl::<T, SE>(context, args) })
 }
 
-#[expect(clippy::unused_async)]
-async fn exec_simple_builtin_impl<
-    T: SimpleCommand + Send + Sync,
-    SE: extensions::ShellExtensions,
->(
+fn exec_simple_builtin_impl<T: SimpleCommand + Send + Sync, SE: extensions::ShellExtensions>(
     context: commands::ExecutionContext<'_, SE>,
     args: Vec<CommandArg>,
 ) -> Result<results::ExecutionResult, error::Error> {
@@ -565,7 +565,7 @@ async fn exec_declaration_builtin_impl<
             {
                 options.push(s);
             }
-            _ => declarations.push(arg),
+            CommandArg::String(_) | CommandArg::Assignment(_) => declarations.push(arg),
         }
     }
 

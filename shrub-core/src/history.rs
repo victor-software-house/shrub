@@ -1,6 +1,7 @@
 //! Facilities for tracking and persisting the shell's command history.
 
 use std::collections::BTreeSet;
+use std::fmt::{self, Debug, Formatter};
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, ErrorKind, IntoInnerError, Read, Write};
 use std::ops::Range;
@@ -24,6 +25,15 @@ pub struct History {
     /// map from IDs to items.
     items: rpds::VectorSync<Item>,
     next_id: ItemId,
+}
+
+impl Debug for History {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.debug_struct("History")
+            .field("items", &self.items.len())
+            .field("next_id", &self.next_id)
+            .finish()
+    }
 }
 
 impl History {
@@ -398,7 +408,7 @@ impl HistoryControl {
 pub type ItemTimestamp = Timestamp;
 
 /// Represents an item in the history.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Item {
     /// The unique identifier of the history item.
@@ -429,7 +439,7 @@ impl Item {
 }
 
 /// Encapsulates query parameters for searching through history.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Query {
     /// Whether to search forward or backward
     pub direction: Direction,
@@ -520,7 +530,7 @@ impl Query {
 }
 
 /// Represents the direction of a search operation.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub enum Direction {
     /// Search forward from the oldest part of history.
     #[default]
@@ -530,6 +540,7 @@ pub enum Direction {
 }
 
 /// Filter criteria for command lines.
+#[derive(Debug)]
 pub enum CommandLineFilter {
     /// The command line must start with this string.
     Prefix(String),
@@ -542,6 +553,7 @@ pub enum CommandLineFilter {
 }
 
 /// Represents a search operation.
+#[derive(Debug)]
 pub struct Search<'a> {
     /// The history to search through.
     history: &'a History,
@@ -599,13 +611,9 @@ impl<'a> Iterator for Search<'a> {
 
     fn next(&mut self) -> Option<Self::Item> {
         // Once we hit the limit, we stop searching.
-        #[expect(clippy::cast_possible_truncation)]
-        #[expect(clippy::cast_sign_loss)]
-        if self
-            .query
-            .max_items
-            .is_some_and(|max_items| self.count >= max_items as usize)
-        {
+        if self.query.max_items.is_some_and(|max_items| {
+            usize::try_from(max_items).is_ok_and(|max_items| self.count >= max_items)
+        }) {
             return None;
         }
 

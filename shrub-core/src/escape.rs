@@ -7,7 +7,7 @@ use itertools::Itertools;
 use crate::{error, int_utils};
 
 /// Escape expansion mode.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum EscapeExpansionMode {
     /// echo builtin mode.
     EchoBuiltin,
@@ -26,7 +26,7 @@ pub enum EscapeExpansionMode {
 ///
 /// Returns [`error::ErrorKind::IntParseError`] if an octal or hexadecimal
 /// escape digit sequence cannot be parsed into a value of its width.
-#[expect(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one arm per backslash escape")]
 pub fn expand_backslash_escapes(
     s: &str,
     mode: EscapeExpansionMode,
@@ -180,7 +180,7 @@ pub fn expand_backslash_escapes(
                     }
                 } else {
                     let value32 = int_utils::parse::<u32>(hex_chars.as_str(), 16)?;
-                    let value8: u8 = (value32 & 0xff) as u8;
+                    let [value8, ..] = value32.to_le_bytes();
                     result.push(value8);
                 }
             }
@@ -297,6 +297,10 @@ pub enum QuoteMode {
 /// the mode to [`QuoteMode::SingleQuote`]), which is what [`quote_if_needed`]
 /// uses.
 #[derive(Clone, Debug, Default, bon::Builder)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per quoting rule, each set on its own through the builder"
+)]
 pub struct QuoteOptions {
     /// Whether to quote the input even if nothing in it needs quoting.
     #[builder(default)]
@@ -483,7 +487,7 @@ fn ansi_c_quote(s: &str) -> String {
             '\\' => result.push_str("\\\\"),
             '\'' => result.push_str("\\'"),
             c if needs_ansi_c_quoting(c) => {
-                result.push_str(std::format!("\\{:03o}", c as u8).as_str());
+                result.push_str(std::format!("\\{:03o}", u32::from(c)).as_str());
             }
             _ => result.push(c),
         }

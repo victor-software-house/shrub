@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::fmt;
-use std::fmt::{Display, Formatter};
+use std::fmt::{Debug, Display, Formatter};
 
 use futures::FutureExt;
 
@@ -12,7 +12,7 @@ use crate::{ExecutionResult, error, processes, sys, tasks, trace_categories, tra
 pub(crate) type JobResult = (Job, Result<ExecutionResult, error::Error>);
 
 /// Manages the jobs that are currently managed by the shell.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct JobManager {
     /// The jobs that are currently managed by the shell.
     pub jobs: Vec<Job>,
@@ -26,12 +26,30 @@ pub enum JobTask {
     Internal(tasks::TaskHandle<Result<ExecutionResult, error::Error>>),
 }
 
+impl Debug for JobTask {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::External(_) => f.debug_tuple("External").finish_non_exhaustive(),
+            Self::Internal(_) => f.debug_tuple("Internal").finish_non_exhaustive(),
+        }
+    }
+}
+
 /// Represents the result of waiting on a job task.
 pub enum JobTaskWaitResult {
     /// The task has completed.
     Completed(ExecutionResult),
     /// The task was stopped.
     Stopped,
+}
+
+impl Debug for JobTaskWaitResult {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Completed(_) => f.debug_tuple("Completed").finish_non_exhaustive(),
+            Self::Stopped => f.write_str("Stopped"),
+        }
+    }
 }
 
 impl JobTask {
@@ -224,7 +242,7 @@ impl JobManager {
 }
 
 /// Represents the current execution state of a job.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum JobState {
     /// Unknown state.
     Unknown,
@@ -248,7 +266,7 @@ impl Display for JobState {
 }
 
 /// Represents an annotation for a job.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum JobAnnotation {
     /// No annotation.
     None,
@@ -269,6 +287,7 @@ impl Display for JobAnnotation {
 }
 
 /// Encapsulates a set of processes managed by the shell as a single unit.
+#[derive(Debug)]
 pub struct Job {
     /// The tasks that make up the job.
     tasks: VecDeque<JobTask>,
@@ -465,13 +484,15 @@ impl Job {
     /// Continues the job's stopped processes: all of its process group, if it
     /// has one.
     fn continue_processes(&self) -> Result<(), error::Error> {
-        if let Some(pgid) = self.own_process_group() {
-            sys::signal::continue_process_group(pgid)
-        } else if let Some(pid) = self.representative_pid() {
-            sys::signal::continue_process(pid)
-        } else {
-            Err(error::ErrorKind::FailedToSendSignal.into())
-        }
+        self.own_process_group().map_or_else(
+            || {
+                self.representative_pid().map_or_else(
+                    || Err(error::ErrorKind::FailedToSendSignal.into()),
+                    sys::signal::continue_process,
+                )
+            },
+            sys::signal::continue_process_group,
+        )
     }
 
     /// Checks whether the job can be signaled.
@@ -484,13 +505,15 @@ impl Job {
     /// [`error::ErrorKind::PermissionDenied`] if the process or group cannot be
     /// signaled.
     pub fn check_signalable(&self) -> Result<(), error::Error> {
-        if let Some(pgid) = self.own_process_group() {
-            sys::signal::check_process_group_signalable(pgid)
-        } else if let Some(pid) = self.representative_pid() {
-            sys::signal::check_signalable(pid)
-        } else {
-            Err(error::ErrorKind::FailedToSendSignal.into())
-        }
+        self.own_process_group().map_or_else(
+            || {
+                self.representative_pid().map_or_else(
+                    || Err(error::ErrorKind::FailedToSendSignal.into()),
+                    sys::signal::check_signalable,
+                )
+            },
+            sys::signal::check_process_group_signalable,
+        )
     }
 
     /// Kills the job: sends the signal to all of its process group, if it has

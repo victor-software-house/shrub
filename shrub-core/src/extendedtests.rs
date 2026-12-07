@@ -75,7 +75,7 @@ async fn apply_unary_predicate(
     apply_unary_predicate_to_str(op, expanded_operand.as_str(), shell, params)
 }
 
-#[expect(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one arm per unary test operator")]
 pub(crate) fn apply_unary_predicate_to_str(
     op: &ast::UnaryPredicate,
     operand: &str,
@@ -127,23 +127,15 @@ pub(crate) fn apply_unary_predicate_to_str(
         }
         ast::UnaryPredicate::FileExistsAndIsNotZeroLength => {
             let path = shell.absolute_path(Path::new(operand));
-            if let Ok(metadata) = path.metadata() {
-                Ok(metadata.len() > 0)
-            } else {
-                Ok(false)
-            }
+            Ok(path.metadata().is_ok_and(|metadata| metadata.len() > 0))
         }
         ast::UnaryPredicate::FdIsOpenTerminal => {
             // Trim whitespace before parsing, matching bash behavior.
-            if let Ok(fd) = operand.trim().parse::<ShellFd>() {
-                if let Some(open_file) = params.try_fd(shell, fd) {
-                    Ok(open_file.is_terminal())
-                } else {
-                    Ok(false)
-                }
-            } else {
-                Ok(false)
-            }
+            Ok(operand.trim().parse::<ShellFd>().is_ok_and(|fd| {
+                params
+                    .try_fd(shell, fd)
+                    .is_some_and(|open_file| open_file.is_terminal())
+            }))
         }
         ast::UnaryPredicate::FileExistsAndIsSetuid => {
             let path = shell.absolute_path(Path::new(operand));
@@ -184,13 +176,9 @@ pub(crate) fn apply_unary_predicate_to_str(
         }
         ast::UnaryPredicate::ShellOptionEnabled => {
             let shopt_name = operand;
-            if let Some(option) =
-                namedoptions::options(namedoptions::ShellOptionKind::SetO).get(shopt_name)
-            {
-                Ok(option.get(shell.options()))
-            } else {
-                Ok(false)
-            }
+            Ok(namedoptions::options(namedoptions::ShellOptionKind::SetO)
+                .get(shopt_name)
+                .is_some_and(|option| option.get(shell.options())))
         }
         ast::UnaryPredicate::ShellVariableIsSetAndAssigned => Ok(shell.env().is_set(operand)),
         ast::UnaryPredicate::ShellVariableIsSetAndNameRef => match shell.env().get(operand) {
@@ -200,7 +188,7 @@ pub(crate) fn apply_unary_predicate_to_str(
     }
 }
 
-#[expect(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one arm per binary test operator")]
 async fn apply_binary_predicate(
     op: &ast::BinaryPredicate,
     left: &ast::Word,
@@ -563,7 +551,10 @@ pub(crate) fn apply_binary_predicate_to_strs(
         }
         ast::BinaryPredicate::StringExactlyMatchesString => Ok(left == right),
         ast::BinaryPredicate::StringDoesNotExactlyMatchString => Ok(left != right),
-        _ => error::unimp("unsupported test binary predicate"),
+        ast::BinaryPredicate::StringMatchesRegex
+        | ast::BinaryPredicate::StringContainsSubstring => {
+            error::unimp("unsupported test binary predicate")
+        }
     }
 }
 

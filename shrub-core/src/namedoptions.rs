@@ -9,6 +9,7 @@ type OptionGetter = fn(shell: &RuntimeOptions) -> bool;
 type OptionSetter = fn(shell: &mut RuntimeOptions, value: bool) -> ();
 
 /// Defines an option.
+#[derive(Debug)]
 pub struct ShellOptionDef {
     /// Getter function that retrieves the current value of the option.
     getter: OptionGetter,
@@ -50,6 +51,7 @@ impl ShellOptionDef {
 }
 
 /// Describes a shell option.
+#[derive(Debug)]
 pub struct ShellOption {
     /// The name of the option.
     pub name: &'static str,
@@ -58,12 +60,13 @@ pub struct ShellOption {
 }
 
 /// Describes a set of shell options.
+#[derive(Debug)]
 pub struct ShellOptionSet {
     inner: &'static HashMap<&'static str, ShellOptionDef>,
 }
 
 /// Kind of shell option.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum ShellOptionKind {
     /// `set` option.
     Set,

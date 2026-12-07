@@ -9,7 +9,7 @@ use crate::variables::{self, ShellValue, ShellValueUnsetType, ShellVariable};
 use crate::{Shell, error, extensions};
 
 /// Represents the policy for looking up variables in a shell environment.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum EnvironmentLookup {
     /// Look anywhere.
     Anywhere,

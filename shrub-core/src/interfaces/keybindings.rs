@@ -46,7 +46,10 @@ impl Display for KeyAction {
     strum_macros::IntoStaticStr,
 )]
 #[strum(serialize_all = "kebab-case")]
-#[expect(missing_docs)]
+#[expect(
+    missing_docs,
+    reason = "each variant is the readline function of the same name"
+)]
 pub enum InputFunction {
     Abort,
     AcceptLine,
@@ -251,12 +254,12 @@ impl Display for KeySequence {
             Self::Bytes(bytes) => {
                 for byte in bytes.iter().flatten() {
                     if !byte.is_ascii_control() {
-                        write!(f, "{}", *byte as char)?;
+                        write!(f, "{}", char::from(*byte))?;
                     } else if *byte == b'\x1b' {
                         write!(f, r"\e")?;
                     } else if *byte >= 0x01 && *byte <= 0x1a {
                         // Control characters: display as \C-<letter>
-                        let letter = (b'a' + (*byte - 1)) as char;
+                        let letter = char::from(b'a' + (*byte - 1));
                         write!(f, r"\C-{letter}")?;
                     } else {
                         write!(f, r"\x{byte:02x}")?;

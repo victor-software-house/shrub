@@ -28,7 +28,6 @@ fn expand_brace_expr_or_text(beot: BraceExpressionOrText) -> Box<dyn Iterator<It
     }
 }
 
-#[expect(clippy::cast_possible_truncation)]
 fn expand_brace_expr_member(bem: word::BraceExpressionMember) -> Box<dyn Iterator<Item = String>> {
     match bem {
         word::BraceExpressionMember::NumberSequence {
@@ -37,25 +36,21 @@ fn expand_brace_expr_member(bem: word::BraceExpressionMember) -> Box<dyn Iterato
             increment,
             zero_padded_width,
         } => {
-            let mut increment = increment.unsigned_abs() as usize;
-            if increment == 0 {
-                increment = 1;
-            }
+            let increment = increment.unsigned_abs().max(1);
 
             // A bound written with a leading zero asks for every member to be
             // padded out to the width of the longer bound, so
             // `{01..10}` counts `01 02 ...` and not `1 2 ...`. The
             // sign takes one of those columns.
-            let format = move |n: i64| match zero_padded_width {
-                Some(width) => std::format!("{n:0width$}"),
-                None => n.to_string(),
+            let format = move |n: i64| {
+                zero_padded_width.map_or_else(|| n.to_string(), |width| std::format!("{n:0width$}"))
             };
 
             if start <= end {
-                Box::new((start..=end).step_by(increment).map(format))
+                let step = usize::try_from(increment).unwrap_or(usize::MAX);
+                Box::new((start..=end).step_by(step).map(format))
             } else {
                 // Iterate from start down to end by decrementing.
-                let increment = increment as u64;
                 Box::new(
                     iter::successors(Some(start), move |&n| {
                         let next = n.checked_sub_unsigned(increment)?;
@@ -71,19 +66,17 @@ fn expand_brace_expr_member(bem: word::BraceExpressionMember) -> Box<dyn Iterato
             end,
             increment,
         } => {
-            let mut increment = increment.unsigned_abs() as usize;
-            if increment == 0 {
-                increment = 1;
-            }
+            let increment = increment.unsigned_abs().max(1);
 
             if start <= end {
-                Box::new((start..=end).step_by(increment).map(|c| c.to_string()))
+                let step = usize::try_from(increment).unwrap_or(usize::MAX);
+                Box::new((start..=end).step_by(step).map(|c| c.to_string()))
             } else {
                 // Iterate from start down to end by decrementing.
                 let increment = u32::try_from(increment).unwrap_or(u32::MAX);
                 Box::new(
                     iter::successors(Some(start), move |&c| {
-                        let next = char::from_u32((c as u32).checked_sub(increment)?)?;
+                        let next = char::from_u32(u32::from(c).checked_sub(increment)?)?;
                         (next >= end).then_some(next)
                     })
                     .map(|c| c.to_string()),

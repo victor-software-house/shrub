@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::collections::VecDeque;
+use std::fmt::{self, Debug, Formatter};
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -41,6 +42,15 @@ pub struct ExecutionParameters {
     /// Whether `errexit` (exit on error) behavior should be
     /// suppressed in this execution context. Defaults to `false`.
     pub suppress_errexit: bool,
+}
+
+impl Debug for ExecutionParameters {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ExecutionParameters")
+            .field("process_group_policy", &self.process_group_policy)
+            .field("suppress_errexit", &self.suppress_errexit)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ExecutionParameters {
@@ -158,7 +168,10 @@ impl ExecutionParameters {
             .iter_fds()
             .filter(|(fd, _)| !self.open_files.contains_fd(*fd));
 
-        #[expect(clippy::needless_collect)]
+        #[expect(
+            clippy::needless_collect,
+            reason = "the returned iterator must not borrow the shell"
+        )]
         let all_fds: Vec<_> = our_fds
             .chain(shell_fds)
             .map(|(fd, file)| (fd, file.clone()))
@@ -1174,7 +1187,10 @@ impl Execute for ast::FunctionDefinition {
 }
 
 #[async_trait::async_trait]
-#[expect(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the steps of running a simple command share their locals"
+)]
 impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleCommand {
     async fn execute_in_pipeline(
         &self,
@@ -1560,7 +1576,10 @@ async fn expand_assignment_value(
     Ok(expanded)
 }
 
-#[expect(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one branch per kind of assignment target and value"
+)]
 async fn apply_assignment(
     assignment: &ast::Assignment,
     shell: &mut Shell<impl extensions::ShellExtensions>,
@@ -1753,7 +1772,7 @@ async fn apply_assignment(
     shell.env_mut().add(variable_name, new_var, creation_scope)
 }
 
-#[expect(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one arm per kind of redirection")]
 pub(crate) async fn setup_redirect(
     shell: &mut Shell<impl extensions::ShellExtensions>,
     params: &'_ mut ExecutionParameters,
@@ -1788,7 +1807,7 @@ pub(crate) async fn setup_redirect(
 
                     let default_fd_if_unspecified = get_default_fd_for_redirect_kind(kind);
                     match kind {
-                        ast::IoFileRedirectKind::Read => {
+                        ast::IoFileRedirectKind::Read | ast::IoFileRedirectKind::DuplicateInput => {
                             options.read(true);
                         }
                         ast::IoFileRedirectKind::Write => {
@@ -1825,9 +1844,6 @@ pub(crate) async fn setup_redirect(
                             options.write(true);
                             options.truncate(true);
                         }
-                        ast::IoFileRedirectKind::DuplicateInput => {
-                            options.read(true);
-                        }
                         ast::IoFileRedirectKind::DuplicateOutput => {
                             options.create(true);
                             options.write(true);
@@ -1852,7 +1868,11 @@ pub(crate) async fn setup_redirect(
                     let default_fd_if_unspecified = match kind {
                         ast::IoFileRedirectKind::DuplicateInput => 0,
                         ast::IoFileRedirectKind::DuplicateOutput => 1,
-                        _ => {
+                        ast::IoFileRedirectKind::Read
+                        | ast::IoFileRedirectKind::Write
+                        | ast::IoFileRedirectKind::Append
+                        | ast::IoFileRedirectKind::ReadAndWrite
+                        | ast::IoFileRedirectKind::Clobber => {
                             return error::unimp("unexpected redirect kind");
                         }
                     };
@@ -1870,7 +1890,11 @@ pub(crate) async fn setup_redirect(
                     let default_fd_if_unspecified = match kind {
                         ast::IoFileRedirectKind::DuplicateInput => 0,
                         ast::IoFileRedirectKind::DuplicateOutput => 1,
-                        _ => {
+                        ast::IoFileRedirectKind::Read
+                        | ast::IoFileRedirectKind::Write
+                        | ast::IoFileRedirectKind::Append
+                        | ast::IoFileRedirectKind::ReadAndWrite
+                        | ast::IoFileRedirectKind::Clobber => {
                             return error::unimp("unexpected redirect kind");
                         }
                     };
@@ -1950,7 +1974,10 @@ pub(crate) async fn setup_redirect(
 
                             params.open_files.set_fd(fd_num, target_file);
                         }
-                        _ => return error::unimp("invalid process substitution"),
+                        ast::IoFileRedirectKind::DuplicateInput
+                        | ast::IoFileRedirectKind::DuplicateOutput => {
+                            return error::unimp("invalid process substitution");
+                        }
                     }
                 }
             }
@@ -2031,13 +2058,13 @@ fn setup_redirect_output_and_error_to(
 
 const fn get_default_fd_for_redirect_kind(kind: &ast::IoFileRedirectKind) -> ShellFd {
     match kind {
-        ast::IoFileRedirectKind::Read => 0,
-        ast::IoFileRedirectKind::Write => 1,
-        ast::IoFileRedirectKind::Append => 1,
-        ast::IoFileRedirectKind::ReadAndWrite => 0,
-        ast::IoFileRedirectKind::Clobber => 1,
-        ast::IoFileRedirectKind::DuplicateInput => 0,
-        ast::IoFileRedirectKind::DuplicateOutput => 1,
+        ast::IoFileRedirectKind::Read
+        | ast::IoFileRedirectKind::ReadAndWrite
+        | ast::IoFileRedirectKind::DuplicateInput => 0,
+        ast::IoFileRedirectKind::Write
+        | ast::IoFileRedirectKind::Append
+        | ast::IoFileRedirectKind::Clobber
+        | ast::IoFileRedirectKind::DuplicateOutput => 1,
     }
 }
 

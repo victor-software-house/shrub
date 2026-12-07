@@ -6,7 +6,7 @@ use std::sync::Arc;
 use shrub_parser::ast::FunctionDefinition;
 
 /// An environment for defined, named functions.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FunctionEnv {
     functions: HashMap<String, Registration>,

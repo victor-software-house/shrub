@@ -303,19 +303,34 @@ fn apply_binary_op(
             let right = eval_expr_impl(right, shell, depth)?;
             return Ok(bool_to_i64(right != 0));
         }
-        _ => (),
+        ast::BinaryOperator::Power
+        | ast::BinaryOperator::Multiply
+        | ast::BinaryOperator::Divide
+        | ast::BinaryOperator::Modulo
+        | ast::BinaryOperator::Comma
+        | ast::BinaryOperator::Add
+        | ast::BinaryOperator::Subtract
+        | ast::BinaryOperator::ShiftLeft
+        | ast::BinaryOperator::ShiftRight
+        | ast::BinaryOperator::LessThan
+        | ast::BinaryOperator::LessThanOrEqualTo
+        | ast::BinaryOperator::GreaterThan
+        | ast::BinaryOperator::GreaterThanOrEqualTo
+        | ast::BinaryOperator::Equals
+        | ast::BinaryOperator::NotEquals
+        | ast::BinaryOperator::BitwiseAnd
+        | ast::BinaryOperator::BitwiseXor
+        | ast::BinaryOperator::BitwiseOr => (),
     }
 
     // The remaining operators unconditionally operate both operands.
     let left = eval_expr_impl(left, shell, depth)?;
     let right = eval_expr_impl(right, shell, depth)?;
 
-    #[expect(clippy::cast_possible_truncation)]
-    #[expect(clippy::cast_sign_loss)]
     match op {
         ast::BinaryOperator::Power => {
             if right >= 0 {
-                Ok(wrapping_pow_u64(left, right as u64))
+                Ok(wrapping_pow_u64(left, right.cast_unsigned()))
             } else {
                 Err(EvalError::NegativeExponent)
             }
@@ -338,7 +353,19 @@ fn apply_binary_op(
         ast::BinaryOperator::Comma => Ok(right),
         ast::BinaryOperator::Add => Ok(left.wrapping_add(right)),
         ast::BinaryOperator::Subtract => Ok(left.wrapping_sub(right)),
+        #[expect(
+            clippy::as_conversions,
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the shift count wraps to the operand width"
+        )]
         ast::BinaryOperator::ShiftLeft => Ok(left.wrapping_shl(right as u32)),
+        #[expect(
+            clippy::as_conversions,
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the shift count wraps to the operand width"
+        )]
         ast::BinaryOperator::ShiftRight => Ok(left.wrapping_shr(right as u32)),
         ast::BinaryOperator::LessThan => Ok(bool_to_i64(left < right)),
         ast::BinaryOperator::LessThanOrEqualTo => Ok(bool_to_i64(left <= right)),

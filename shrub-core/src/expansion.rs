@@ -46,6 +46,11 @@ pub(crate) enum UnquotedBackslashHandling {
 }
 
 /// Options to customize the behavior of the word expander.
+#[derive(Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per expansion step that a caller can turn off"
+)]
 pub(crate) struct ExpanderOptions {
     /// Whether to perform tilde-expansion.
     pub tilde_expand: bool,
@@ -131,7 +136,7 @@ impl ExpansionKind {
             Self::IndexedArray(subscripts) => subscripts.last().map_or(0, |&last| {
                 i64::try_from(last).unwrap_or(i64::MAX).saturating_add(1)
             }),
-            _ => len,
+            Self::String | Self::ScalarAsArray | Self::ElementList => len,
         }
     }
 
@@ -159,7 +164,7 @@ impl ExpansionKind {
                     subscripts.partition_point(|&s| i64::try_from(s).is_ok_and(|s| s < offset));
                 i64::try_from(position).unwrap_or(i64::MAX)
             }
-            _ => offset,
+            Self::String | Self::ScalarAsArray | Self::ElementList => offset,
         }
     }
 }
@@ -495,7 +500,7 @@ pub(crate) async fn basic_expand_pattern(
         unquoted_backslash_handling: UnquotedBackslashHandling::Preserve,
         ..Default::default()
     };
-    let mut expander = WordExpander::new_from_options(shell, params, &options);
+    let mut expander = WordExpander::new_from_options(shell, params, options);
 
     expander.basic_expand_pattern(word_str.as_ref()).await
 }
@@ -515,7 +520,7 @@ pub(crate) async fn basic_expand_regex(
     let mut expander = WordExpander::new(shell, params);
 
     // Brace expansion does not appear to be used in regexes.
-    expander.disable_brace_expansion = true;
+    expander.options.brace_expand = false;
 
     expander.basic_expand_regex(word_str.as_ref()).await
 }
@@ -534,7 +539,7 @@ pub(crate) async fn basic_expand_word(
 ) -> Result<String, error::Error> {
     let mut expander = WordExpander::new(shell, params);
     // Bash performs no brace expansion in this context.
-    expander.disable_brace_expansion = true;
+    expander.options.brace_expand = false;
     expander.basic_expand_to_str(word_str.as_ref()).await
 }
 
@@ -557,7 +562,7 @@ pub(crate) async fn basic_expand_heredoc_word(
 ) -> Result<String, error::Error> {
     let mut expander = WordExpander::new(shell, params);
     expander.heredoc_mode = true;
-    expander.disable_brace_expansion = true;
+    expander.options.brace_expand = false;
     expander.basic_expand_to_str(word_str.as_ref()).await
 }
 
@@ -575,7 +580,7 @@ pub(crate) async fn basic_expand_word_with_options(
     word_str: impl AsRef<str>,
     options: &ExpanderOptions,
 ) -> Result<String, error::Error> {
-    let mut expander = WordExpander::new_from_options(shell, params, options);
+    let mut expander = WordExpander::new_from_options(shell, params, *options);
     expander.basic_expand_to_str(word_str.as_ref()).await
 }
 
@@ -613,7 +618,7 @@ pub(crate) async fn full_expand_and_split_word_with_options(
     word_str: impl AsRef<str>,
     options: &ExpanderOptions,
 ) -> Result<Vec<String>, error::Error> {
-    let mut expander = WordExpander::new_from_options(shell, params, options);
+    let mut expander = WordExpander::new_from_options(shell, params, *options);
     expander.full_expand_with_splitting(word_str.as_ref()).await
 }
 
@@ -631,7 +636,7 @@ pub(crate) async fn basic_expand_assignment_word(
 ) -> Result<String, error::Error> {
     let mut expander = WordExpander::new(shell, params);
     // Bash performs no brace expansion in this context.
-    expander.disable_brace_expansion = true;
+    expander.options.brace_expand = false;
     expander.parser_options.tilde_expansion_after_colon = true;
     expander.basic_expand_to_str(word_str.as_ref()).await
 }
@@ -673,15 +678,9 @@ struct WordExpander<'a, SE: extensions::ShellExtensions> {
     params: &'a ExecutionParameters,
     /// The parser options to use during expansion.
     parser_options: shrub_parser::ParserOptions,
-    /// Whether to disable brace expansion.
-    disable_brace_expansion: bool,
-    /// Whether to disable command substitutions.
-    disable_command_substitutions: bool,
-    /// Whether to disable pathname expansion (globbing).
-    disable_pathname_expansion: bool,
-    /// How to handle backslash-escape sequences encountered outside of any
-    /// explicit quoting. See [`UnquotedBackslashHandling`] for details.
-    unquoted_backslash_handling: UnquotedBackslashHandling,
+    /// The expansion steps to perform, and how to handle unquoted backslashes.
+    /// Tilde expansion is applied through `parser_options` instead.
+    options: ExpanderOptions,
     /// Whether we are currently expanding inside a double-quoted context.
     in_double_quotes: bool,
     /// Whether to use heredoc expansion semantics (literal quotes, no brace
@@ -696,10 +695,13 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
             shell,
             params,
             parser_options,
-            disable_brace_expansion: false,
-            disable_command_substitutions: false,
-            disable_pathname_expansion: false,
-            unquoted_backslash_handling: UnquotedBackslashHandling::Strip,
+            options: ExpanderOptions {
+                tilde_expand: true,
+                brace_expand: true,
+                execute_command_substitutions: true,
+                pathname_expand: true,
+                unquoted_backslash_handling: UnquotedBackslashHandling::Strip,
+            },
             in_double_quotes: false,
             heredoc_mode: false,
         }
@@ -708,7 +710,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
     pub(crate) const fn new_from_options(
         shell: &'a mut Shell<SE>,
         params: &'a ExecutionParameters,
-        options: &ExpanderOptions,
+        options: ExpanderOptions,
     ) -> Self {
         let mut parser_options = shell.parser_options();
 
@@ -721,10 +723,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
             shell,
             params,
             parser_options,
-            disable_brace_expansion: !options.brace_expand,
-            disable_command_substitutions: !options.execute_command_substitutions,
-            disable_pathname_expansion: !options.pathname_expand,
-            unquoted_backslash_handling: options.unquoted_backslash_handling,
+            options,
             in_double_quotes: false,
             heredoc_mode: false,
         }
@@ -787,7 +786,10 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         let expansion = self.basic_expand(word).await?;
 
         // TODO(IFS): Use IFS instead for separator?
-        #[expect(unstable_name_collisions)]
+        #[expect(
+            unstable_name_collisions,
+            reason = "itertools' intersperse shares its name with an unstable std method"
+        )]
         let pattern_pieces: Vec<_> = expansion
             .fields
             .into_iter()
@@ -811,7 +813,10 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         let expansion = self.basic_expand(word).await?;
 
         // TODO(IFS): Use IFS instead for separator?
-        #[expect(unstable_name_collisions)]
+        #[expect(
+            unstable_name_collisions,
+            reason = "itertools' intersperse shares its name with an unstable std method"
+        )]
         let regex_pieces: Vec<_> = expansion
             .fields
             .into_iter()
@@ -963,7 +968,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         // We perform a non-authoritative check to see if the string *may*
         // contain braces to expand. There may be false positives, but
         // must be no false negatives.
-        if self.disable_brace_expansion
+        if !self.options.brace_expand
             || !self.shell.options().perform_brace_expansion
             || !may_contain_braces_to_expand(word)
         {
@@ -1016,7 +1021,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         // minimally.
         let mut result = Vec::with_capacity(fields.len());
         for field in fields {
-            if self.disable_pathname_expansion || self.shell.options().disable_filename_globbing {
+            if !self.options.pathname_expand || self.shell.options().disable_filename_globbing {
                 result.push(String::from(field));
             } else {
                 result.extend(self.expand_pathnames_in_field(field)?);
@@ -1119,11 +1124,11 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
             )),
             WordPiece::ParameterExpansion(p) => self.expand_parameter_expr(p).await?,
             WordPiece::BackquotedCommandSubstitution(s) | WordPiece::CommandSubstitution(s) => {
-                let mut cmd_output = if self.disable_command_substitutions {
-                    String::new()
-                } else {
+                let mut cmd_output = if self.options.execute_command_substitutions {
                     commands::invoke_command_in_subshell_and_get_output(self.shell, self.params, s)
                         .await?
+                } else {
+                    String::new()
                 };
 
                 // Strips null bytes from command substitution output for
@@ -1159,7 +1164,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                     )));
                 }
 
-                match self.unquoted_backslash_handling {
+                match self.options.unquoted_backslash_handling {
                     UnquotedBackslashHandling::Strip => {
                         // Default unquoted semantics: consume the backslash.
                         Expansion::from(ExpansionPiece::Unsplittable(escaped.to_owned()))
@@ -1196,13 +1201,10 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         tilde_expr: &TildeExpr,
     ) -> Result<Cow<'_, str>, error::Error> {
         match tilde_expr {
-            TildeExpr::Home => {
-                if let Some(home_dir) = self.shell.home_dir() {
-                    Ok(Cow::Owned(home_dir.to_string_lossy().to_string()))
-                } else {
-                    Err(error::ErrorKind::TildeWithoutValidHome.into())
-                }
-            }
+            TildeExpr::Home => self.shell.home_dir().map_or_else(
+                || Err(error::ErrorKind::TildeWithoutValidHome.into()),
+                |home_dir| Ok(Cow::Owned(home_dir.to_string_lossy().to_string())),
+            ),
             TildeExpr::UserHome(username) => Ok(sys::users::get_user_home_dir(username)
                 .map_or_else(
                     || Cow::Owned(std::format!("~{username}")),
@@ -1210,22 +1212,21 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 )),
             TildeExpr::WorkingDir => Ok(self.shell.working_dir().to_string_lossy()),
             TildeExpr::OldWorkingDir => {
-                if let Some(old_pwd) = self.shell.env_str("OLDPWD") {
-                    Ok(old_pwd)
-                } else {
-                    Ok(Cow::Borrowed("~-"))
-                }
+                Ok(self.shell.env_str("OLDPWD").unwrap_or(Cow::Borrowed("~-")))
             }
             TildeExpr::NthDirFromBottomOfDirStack { n } => {
                 let dir_stack_count = self.shell.directory_stack().len();
 
-                if let Some(dir) = self.shell.directory_stack().get(*n) {
-                    Ok(dir.to_string_lossy())
-                } else if *n == dir_stack_count {
-                    Ok(self.shell.working_dir().to_string_lossy())
-                } else {
-                    Ok(Cow::Owned(std::format!("~-{n}")))
-                }
+                Ok(self.shell.directory_stack().get(*n).map_or_else(
+                    || {
+                        if *n == dir_stack_count {
+                            self.shell.working_dir().to_string_lossy()
+                        } else {
+                            Cow::Owned(std::format!("~-{n}"))
+                        }
+                    },
+                    |dir| dir.to_string_lossy(),
+                ))
             }
             TildeExpr::NthDirFromTopOfDirStack { n, plus_used } => {
                 if *n == 0 {
@@ -1263,7 +1264,10 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
             } = self.expand_word_piece(piece.piece).await?;
 
             let fields_to_append = if concatenate {
-                #[expect(unstable_name_collisions)]
+                #[expect(
+                    unstable_name_collisions,
+                    reason = "itertools' intersperse shares its name with an unstable std method"
+                )]
                 let mut concatenated: Vec<ExpansionPiece> = this_fields
                     .into_iter()
                     .map(|WordField(pieces)| {
@@ -1310,12 +1314,14 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         Ok(fields)
     }
 
-    #[expect(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per form of parameter expansion"
+    )]
     async fn expand_parameter_expr(
         &mut self,
         expr: ParameterExpr,
     ) -> Result<Expansion, error::Error> {
-        #[expect(clippy::cast_possible_truncation)]
         match expr {
             ParameterExpr::Parameter {
                 parameter,
@@ -1424,7 +1430,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                         name,
                         concatenate: _,
                     } => self.shell.env().get(name).is_some(),
-                    _ => false,
+                    Parameter::Positional(_) | Parameter::Special(_) | Parameter::Named(_) => false,
                 };
                 let expansion = if allow_unset {
                     self.expand_parameter_allowing_unset(&parameter, indirect)
@@ -1512,8 +1518,8 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                     );
                 }
 
-                #[expect(clippy::cast_possible_wrap)]
-                let expanded_parameter_len = expanded_parameter.slice_len() as i64;
+                let expanded_parameter_len =
+                    i64::try_from(expanded_parameter.slice_len()).unwrap_or(i64::MAX);
 
                 // bash has nothing to slice when the parameter is unset, or
                 // when it expanded to no fields at all -- an
@@ -1578,9 +1584,10 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                     expanded_parameter_len
                 };
 
-                #[expect(clippy::cast_sign_loss)]
-                Ok(expanded_parameter
-                    .polymorphic_subslice(expanded_offset as usize, end_offset as usize))
+                Ok(expanded_parameter.polymorphic_subslice(
+                    usize::try_from(expanded_offset)?,
+                    usize::try_from(end_offset)?,
+                ))
             }
             ParameterExpr::Transform {
                 parameter,
@@ -1966,8 +1973,10 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
             Parameter::Positional(p) => {
                 if *p == 0 {
                     Ok(self.expand_special_parameter(&SpecialParameter::ShellName))
-                } else if let Some(parameter) =
-                    self.shell.current_shell_args().get((p - 1) as usize)
+                } else if let Some(parameter) = self
+                    .shell
+                    .current_shell_args()
+                    .get(usize::try_from(p - 1).unwrap_or(usize::MAX))
                 {
                     Ok(Expansion::from(parameter.to_owned()))
                 } else {
@@ -1983,11 +1992,10 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                         self.undefined_expansion(parameter, allow_unset_vars)
                     } else {
                         let value = var.value().try_get_cow_str(self.shell);
-                        if let Some(value) = value {
-                            Ok(Expansion::from(value.to_string()))
-                        } else {
-                            self.undefined_expansion(parameter, allow_unset_vars)
-                        }
+                        value.map_or_else(
+                            || self.undefined_expansion(parameter, allow_unset_vars),
+                            |value| Ok(Expansion::from(value.to_string())),
+                        )
                     }
                 } else {
                     self.undefined_expansion(parameter, allow_unset_vars)
@@ -2030,7 +2038,10 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                             resolved = getter(self.shell);
                             &resolved
                         }
-                        other => other,
+                        other @ (ShellValue::Unset(_)
+                        | ShellValue::String(_)
+                        | ShellValue::AssociativeArray(_)
+                        | ShellValue::IndexedArray(_)) => other,
                     };
                     let fields =
                         list_element_fields(value.element_values(self.shell), value.is_array());
@@ -2053,7 +2064,12 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                             // results -- it selects from an offset of 1 rather
                             // than 0 -- so we deliberately address them like
                             // any other element list.
-                            _ => ExpansionKind::ElementList,
+                            ShellValue::AssociativeArray(_)
+                            | ShellValue::Unset(_)
+                            | ShellValue::Dynamic {
+                                getter: _,
+                                setter: _,
+                            } => ExpansionKind::ElementList,
                         },
                         undefined: false,
                     })
@@ -2346,7 +2362,7 @@ fn may_contain_braces_to_expand(s: &str) -> bool {
     saw_opening_brace && saw_closing_brace
 }
 
-#[expect(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
 #[cfg(test)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {

@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
-use std::fmt::{Display, Formatter, Write as _};
+use std::fmt::{Debug, Display, Formatter, Write as _};
 use std::io::{Read, Write};
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
@@ -32,6 +32,15 @@ pub enum CommandWaitResult {
     CommandStopped(ExecutionResult, processes::ChildProcess),
 }
 
+impl Debug for CommandWaitResult {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CommandCompleted(_) => f.debug_tuple("CommandCompleted").finish_non_exhaustive(),
+            Self::CommandStopped(..) => f.debug_tuple("CommandStopped").finish_non_exhaustive(),
+        }
+    }
+}
+
 /// Represents the context for executing a command.
 pub struct ExecutionContext<'a, SE: ShellExtensions = extensions::DefaultShellExtensions> {
     /// The shell in which the command is being executed.
@@ -40,6 +49,15 @@ pub struct ExecutionContext<'a, SE: ShellExtensions = extensions::DefaultShellEx
     pub command_name: String,
     /// The parameters for the execution.
     pub params: ExecutionParameters,
+}
+
+impl<SE: ShellExtensions> Debug for ExecutionContext<'_, SE> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ExecutionContext")
+            .field("command_name", &self.command_name)
+            .field("params", &self.params)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<SE: ShellExtensions> ExecutionContext<'_, SE> {
@@ -146,6 +164,18 @@ pub enum ShellForCommand<'a, SE: ShellExtensions> {
         /// The parent shell.
         parent: &'a mut Shell<SE>,
     },
+}
+
+impl<SE: ShellExtensions> Debug for ShellForCommand<'_, SE> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ParentShell(_) => f.debug_tuple("ParentShell").finish_non_exhaustive(),
+            Self::OwnedShell {
+                target: _,
+                parent: _,
+            } => f.debug_struct("OwnedShell").finish_non_exhaustive(),
+        }
+    }
 }
 
 impl<SE: ShellExtensions> Deref for ShellForCommand<'_, SE> {
@@ -333,6 +363,7 @@ fn format_command_args(args: &[CommandArg]) -> String {
 }
 
 /// Represents a simple command to be executed.
+#[derive(Debug)]
 pub struct SimpleCommand<'a, SE: ShellExtensions> {
     /// The shell to run the command in.
     shell: ShellForCommand<'a, SE>,
@@ -883,7 +914,7 @@ pub(crate) async fn invoke_shell_function(
             // It's now been handled.
             result.next_control_flow = ExecutionControlFlow::Normal;
         }
-        _ => {}
+        ExecutionControlFlow::Normal | ExecutionControlFlow::ExitShell => {}
     }
 
     Ok(result.into())
@@ -1011,6 +1042,9 @@ fn try_unwrap_bare_input_redir_program(program: &ast::Program) -> Option<&ast::I
             ast::IoFileRedirectKind::Read,
             ast::IoFileRedirectTarget::Filename(..),
         ) if fd.is_none_or(|fd| fd == OpenFiles::STDIN_FD) => Some(redir),
-        _ => None,
+        ast::IoRedirect::File(..)
+        | ast::IoRedirect::HereDocument(..)
+        | ast::IoRedirect::HereString(..)
+        | ast::IoRedirect::OutputAndError(..) => None,
     }
 }

@@ -199,7 +199,7 @@ pub enum CompleteOption {
 }
 
 /// Encapsulates the shell's programmable command completion configuration.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Config {
     /// The specs for completing commands' arguments, by command name.
