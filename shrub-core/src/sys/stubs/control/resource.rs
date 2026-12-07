@@ -13,7 +13,7 @@ use crate::error;
 /// This stub implementation always succeeds.
 #[expect(
     clippy::unnecessary_wraps,
-    reason = "the Unix twin in `sys/unix/resource.rs` returns an error when `getrusage` fails"
+    reason = "the Unix twin in `sys/unix/control/resource.rs` returns an error when `getrusage` fails"
 )]
 pub fn get_self_user_and_system_time() -> Result<(Duration, Duration), error::Error> {
     Ok((Duration::ZERO, Duration::ZERO))
@@ -28,7 +28,7 @@ pub fn get_self_user_and_system_time() -> Result<(Duration, Duration), error::Er
 /// This stub implementation always succeeds.
 #[expect(
     clippy::unnecessary_wraps,
-    reason = "the Unix twin in `sys/unix/resource.rs` returns an error when `getrusage` fails"
+    reason = "the Unix twin in `sys/unix/control/resource.rs` returns an error when `getrusage` fails"
 )]
 pub fn get_children_user_and_system_time() -> Result<(Duration, Duration), error::Error> {
     Ok((Duration::ZERO, Duration::ZERO))

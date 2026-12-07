@@ -1,21 +1,18 @@
-pub mod async_pipe;
-pub mod commands;
-pub(crate) mod env;
-pub mod fd;
-pub(crate) mod fs;
-pub mod input;
+mod control;
+mod host;
+mod io;
+
+pub use control::{commands, resource, signal};
+pub use host::terminal;
+pub(crate) use host::{env, network, users};
+pub(crate) use io::fs;
+pub use io::{async_pipe, fd, input, poll};
 use nix::errno::Errno;
 
-pub(crate) use crate::sys::os_pipes as pipes;
-pub(crate) mod network;
-pub mod poll;
 use crate::error;
+pub(crate) use crate::sys::os_pipes as pipes;
+pub(crate) use crate::sys::runtime::tokio_tasks as tasks;
 pub use crate::sys::tokio_process as process;
-pub mod resource;
-pub mod signal;
-pub(crate) use crate::sys::tokio_tasks as tasks;
-pub mod terminal;
-pub(crate) mod users;
 
 /// Platform-specific errors.
 #[derive(Debug, thiserror::Error)]
