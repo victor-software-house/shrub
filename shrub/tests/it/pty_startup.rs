@@ -8,7 +8,7 @@
 //! (the shell as the direct pty-attached child vs. a descendant of another
 //! pty-attached process).
 //!
-//! They complement `interactive_tests.rs`, which exercises interactive
+//! They complement `interactive.rs`, which exercises interactive
 //! *behavior* (job control, suspension, pipelines) using the simplified `basic`
 //! input backend and argv0-based login detection. This file instead focuses on
 //! *startup*, uses the default input backend (the one real terminal sessions
@@ -25,7 +25,6 @@
     target_os = "macos",
     target_os = "freebsd"
 ))]
-#![cfg(test)]
 
 use std::io;
 use std::io::Stdout;
@@ -67,7 +66,7 @@ fn default_backend_interactive_flag_starts_promptly() -> anyhow::Result<()> {
 /// The shell invoked with an explicit `-l`, as terminal emulators configured to
 /// start login shells do. This is a distinct code path from argv0-based login
 /// detection, which `login_shell_via_argv0_shows_prompt` in
-/// `interactive_tests.rs` covers.
+/// `interactive.rs` covers.
 #[test]
 fn default_backend_login_flag_starts_promptly() -> anyhow::Result<()> {
     let session = spawn_shell(shrub_command(&["-l"]))?;
@@ -97,7 +96,7 @@ fn login_flag_with_empty_home_starts_promptly() -> anyhow::Result<()> {
 /// the pty — as happens under `script(1)`, `su`, terminal multiplexers, and
 /// nested-shell setups. The shell is then not the pty's session leader and must
 /// take terminal ownership from another process group; spawning it directly (as
-/// the other tests here and all of `interactive_tests.rs` do) never exercises
+/// the other tests here and all of `interactive.rs` do) never exercises
 /// that transition, since the direct child *is* the session leader and already
 /// owns the terminal.
 #[test]
@@ -128,7 +127,7 @@ fn login_shell_as_grandchild_starts_promptly() -> anyhow::Result<()> {
 type PtySession = Session<UnixProcess, LogStream<PtyStream, Stdout>>;
 
 /// Builds a hermetic shrub invocation that, unlike the sessions in
-/// `interactive_tests.rs`, leaves the input backend at its default
+/// `interactive.rs`, leaves the input backend at its default
 /// (reedline/crossterm) — the backend real terminal sessions use.
 fn shrub_command(extra_args: &[&str]) -> Command {
     let shell_path = assert_cmd::cargo::cargo_bin!("shrub");

@@ -1,8 +1,8 @@
 //! Interactive behavior tests for the reedline input backend, run over a
 //! real pseudo-terminal.
 //!
-//! `pty_startup_tests.rs` covers *startup* on the default backend and
-//! `interactive_tests.rs` covers job control on the `basic` backend; this file
+//! `pty_startup.rs` covers *startup* on the default backend and
+//! `interactive.rs` covers job control on the `basic` backend; this file
 //! is for behavior specific to reedline's line editing (key bindings, its
 //! interaction with the terminal).
 //!
@@ -20,7 +20,6 @@
     target_os = "netbsd",
     target_os = "openbsd"
 ))]
-#![cfg(test)]
 
 use std::io;
 use std::io::Stdout;
