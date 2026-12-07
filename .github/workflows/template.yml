@@ -81,6 +81,7 @@ jobs:
         lefthook.yml
         mise-tasks/**
         mise.ci.toml
+        mise.coverage.toml
         mise.dev.toml
         mise.hooks.toml
         mise.toml
