@@ -6,7 +6,6 @@
 //! external program and the working directory is changed through the API.
 
 #![cfg(unix)]
-#![cfg(test)]
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use anyhow::Result;

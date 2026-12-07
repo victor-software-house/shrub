@@ -9,7 +9,6 @@
 //! the `Child`, where `kill_on_drop` takes effect.
 
 #![cfg(unix)]
-#![cfg(test)]
 #![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -27,6 +26,10 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 /// A killed-but-unreaped process lingers as a zombie, and `kill -0` reports
 /// success for one, so this inspects the process *state* and treats `Z` as not
 /// running.
+#[expect(
+    clippy::expect_used,
+    reason = "a test helper that fails the test by panicking"
+)]
 fn is_running(pid: u32) -> bool {
     let output = Command::new("ps")
         .args(["-o", "state=", "-p", pid.to_string().as_str()])
