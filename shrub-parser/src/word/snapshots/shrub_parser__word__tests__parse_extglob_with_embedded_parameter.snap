@@ -1,5 +1,5 @@
 ---
-source: shrub-parser/src/word.rs
+source: shrub-parser/src/word/tests.rs
 expression: "test_parse(\"+([$var])\")?"
 ---
 ParseTestResults(

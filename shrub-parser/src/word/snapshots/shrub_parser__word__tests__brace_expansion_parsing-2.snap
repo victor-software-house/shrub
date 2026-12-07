@@ -1,16 +1,22 @@
 ---
-source: shrub-parser/src/word.rs
+source: shrub-parser/src/word/tests.rs
 expression: "parse_brace_expansions(input,\n&options)?.ok_or_else(||\nanyhow::anyhow!(\"Expected brace expansion to be parsed successfully\"))?"
 ---
 [
-  Text("x"),
   Expr([
     Child([
       Text("a"),
     ]),
     Child([
       Text("b"),
+      Expr([
+        Child([
+          Text("1"),
+        ]),
+        Child([
+          Text("2"),
+        ]),
+      ]),
     ]),
   ]),
-  Text("y"),
 ]

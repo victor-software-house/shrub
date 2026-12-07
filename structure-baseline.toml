@@ -6,7 +6,6 @@
 
 [files]
 "shrub-parser/src/parser/peg.rs" = 846
-"shrub-parser/src/word.rs" = 1349
 "xtask/src/e2e.rs" = 1239
 
 [directories]
