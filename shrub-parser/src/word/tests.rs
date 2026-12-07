@@ -340,22 +340,17 @@ fn parse_malformed_expansion_nested_in_quoted_parameter_expansions_quickly() {
     );
 }
 
+#[rstest]
+fn parse_lone_dollar_signs_as_text(
+    #[values("$", "a$", "$ b", "$%", r#""$""#, r#""a$ b""#, r#""$'x'""#, "${x}$")] word: &str,
+) -> Result<()> {
+    parse(word, &ParserOptions::default())?;
+    Ok(())
+}
+
 #[test]
-fn parse_lone_dollar_signs_as_text() -> Result<()> {
-    let options = ParserOptions::default();
-    for word in [
-        "$",
-        "a$",
-        "$ b",
-        "$%",
-        r#""$""#,
-        r#""a$ b""#,
-        r#""$'x'""#,
-        "${x}$",
-    ] {
-        parse(word, &options)?;
-    }
-    parse_heredoc("cost: $5 $ $% \"$'x'\" a$\n", &options)?;
+fn parse_lone_dollar_signs_in_heredoc_as_text() -> Result<()> {
+    parse_heredoc("cost: $5 $ $% \"$'x'\" a$\n", &ParserOptions::default())?;
     Ok(())
 }
 
