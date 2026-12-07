@@ -1,5 +1,6 @@
 use pretty_assertions::{assert_eq, assert_matches};
 
+use super::keys::BindableReadlineTarget;
 use super::*;
 
 #[test]
