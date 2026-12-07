@@ -4,7 +4,8 @@ use ctl_fixture::suite;
 use tokio::time;
 
 use super::*;
-use crate::variables::DeclaredShape;
+use crate::error;
+use crate::variables::{DeclaredShape, ShellVariable};
 
 /// `$_` round-trips through a snapshot, unset included, so an embedder that
 /// saves before running commands of its own gets back exactly what was

@@ -4,4 +4,5 @@ mod execution;
 mod expansion;
 mod job_control;
 pub(super) mod parsing;
+pub(super) mod status;
 mod traps;
