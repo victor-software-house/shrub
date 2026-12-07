@@ -74,3 +74,39 @@ rule:
             field: trait
             regex: '.+'
           stopBy: end
+    - not:
+        all:
+          - regex: '^(?:CaseItem)$'
+          - inside:
+              kind: struct_item
+              field: name
+    - not:
+        all:
+          - regex: '^(?:AssignmentValue|SavedValue|ShellValue)$'
+          - inside:
+              kind: enum_item
+              field: name
+    - not:
+        all:
+          - regex: '^(?:comp_type|value)$'
+          - inside:
+              kind: field_declaration
+              field: name
+    - not:
+        all:
+          - regex: |
+              (?x)^(?:
+                AssignDefaultValues|
+                UnconditionallyExecuteNextCaseItem|
+                UseAlternativeValue|
+                UseDefaultValues
+              )$
+          - inside:
+              kind: enum_variant
+              field: name
+    - not:
+        all:
+          - regex: '^(?:value)$'
+          - inside:
+              kind: function_item
+              field: name

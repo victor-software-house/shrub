@@ -92,7 +92,29 @@ rust_insta: true
 rust_nightly: nightly-2026-09-29
 rust_no_escaped_quote: true
 rust_perf: false
-rust_placeholder_name_allow: []
+rust_placeholder_name_allow:
+-   item: enum
+    name: ShellValue
+-   item: enum
+    name: SavedValue
+-   item: enum
+    name: AssignmentValue
+-   item: field
+    name: value
+-   item: fn
+    name: value
+-   item: field
+    name: comp_type
+-   item: struct
+    name: CaseItem
+-   item: variant
+    name: UnconditionallyExecuteNextCaseItem
+-   item: variant
+    name: UseDefaultValues
+-   item: variant
+    name: AssignDefaultValues
+-   item: variant
+    name: UseAlternativeValue
 rust_placeholder_names: true
 rust_single_integration_binary: true
 rust_structure_max_dir_files: 12
