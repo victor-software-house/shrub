@@ -30,7 +30,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         params
     }
 
-    pub(super) async fn source_if_exists(
+    pub(in crate::shell) async fn source_if_exists(
         &mut self,
         path: impl AsRef<Path>,
         params: &ExecutionParameters,
