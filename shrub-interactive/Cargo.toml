@@ -55,5 +55,6 @@ radix_trie = { version = "0.3.0", optional = true }
 reedline = { version = "0.53.0", optional = true }
 
 [dev-dependencies]
+indoc = { workspace = true }
 pretty_assertions = { workspace = true, features = ["unstable"] }
 vt100 = "0.16.2"

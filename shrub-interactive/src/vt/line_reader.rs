@@ -290,6 +290,7 @@ mod tests {
     use std::io::ErrorKind;
     use std::time::Duration;
 
+    use indoc::indoc;
     use shrub_core::completion::{Spec, SpecName};
     use shrub_core::history::Event;
     use shrub_core::interfaces::{Key, KeyAction, KeyBindings as _, KeySequence, KeyStroke};
@@ -537,8 +538,14 @@ mod tests {
     #[tokio::test]
     async fn reads_lines_until_the_program_is_complete() {
         let (outcome, drawn) = read(&mut reader(), &shell().await, b"if true\rthen :\rfi\r").await;
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(outcome, input("if true\nthen :\nfi\n"));
+        assert_eq!(
+            outcome,
+            input(indoc! {"
+                if true
+                then :
+                fi
+            "})
+        );
         assert_eq!(shown(&drawn).0, ["$ if true", "> then :", "> fi"]);
     }
 
@@ -569,8 +576,9 @@ mod tests {
 
     #[tokio::test]
     async fn shows_the_earlier_lines_of_a_prompt_once() {
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        let prompt = "\x01\x1b[1m\x02info\x01\x1b[0m\x02\n$ ";
+        let prompt = indoc! {"
+            \x01\x1b[1m\x02info\x01\x1b[0m\x02
+            $ "};
         let (outcome, drawn) =
             read_with(&mut reader(), &shell().await, prompt, vec![bytes(b"ab\r")]).await;
         assert_eq!(outcome, input("ab\n"));
@@ -583,8 +591,9 @@ mod tests {
     #[tokio::test]
     async fn shows_all_of_a_prompt_when_drawing_the_line_afresh() {
         let shell = shell_completing("alpha1 alpha2").await;
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        let prompt = "info\n$ ";
+        let prompt = indoc! {"
+            info
+            $ "};
 
         // After listing candidates.
         let (_, drawn) = read_with(
@@ -611,14 +620,24 @@ mod tests {
         let (_, drawn) =
             read_with(&mut basic_reader(), &shell, prompt, vec![bytes(b"x\x0c\r")]).await;
         assert!(!drawn.contains('\x1b'), "{drawn:?}");
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(drawn, "info\n$ x\ninfo\n$ x\n");
+        assert_eq!(
+            drawn,
+            indoc! {"
+                info
+                $ x
+                info
+                $ x
+            "}
+        );
     }
 
     #[tokio::test]
     async fn shows_control_characters_in_caret_notation() {
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        let shell = shell_with_history(&["for i in 1 2\ndo echo $i\ndone"]).await;
+        let shell = shell_with_history(&[indoc! {"
+            for i in 1 2
+            do echo $i
+            done"}])
+        .await;
 
         // A multi-line history entry takes the row it's measured to.
         let (outcome, drawn) = read_with(&mut reader(), &shell, "$ ", vec![bytes(b"\x1b[A")]).await;
@@ -634,8 +653,14 @@ mod tests {
         assert_eq!(outcome, input("x\n"));
         assert_eq!(shown(&drawn), (strings(&["$ x"]), (1, 0)));
         let (outcome, _) = read_with(&mut reader(), &shell, "$ ", vec![bytes(b"\x1b[A\r")]).await;
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(outcome, input("for i in 1 2\ndo echo $i\ndone\n"));
+        assert_eq!(
+            outcome,
+            input(indoc! {"
+                for i in 1 2
+                do echo $i
+                done
+            "})
+        );
 
         // Escape sequences in the line are shown, not acted on by the terminal.
         let mut reader = reader();
@@ -729,8 +754,9 @@ mod tests {
     #[tokio::test]
     async fn redraws_the_line_in_place_after_a_bound_command() {
         let shell = shell().await;
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        let prompt = "info\n$ ";
+        let prompt = indoc! {"
+            info
+            $ "};
 
         // The line's erased while the command runs, then drawn again where it
         // was, below what the command wrote, if anything, and the rest
@@ -762,8 +788,15 @@ mod tests {
         reader.next_line = reader.bound_line.take();
         let (_, redrawn) = read_with(&mut reader, &shell, prompt, vec![bytes(b"\r")]).await;
         drawn.push_str(&redrawn);
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(drawn, "info\n$ ab\ninfo\n$ ab\n");
+        assert_eq!(
+            drawn,
+            indoc! {"
+                info
+                $ ab
+                info
+                $ ab
+            "}
+        );
     }
 
     #[tokio::test]
@@ -781,8 +814,13 @@ mod tests {
         reader.next_line = Some(("fi".to_owned(), 2));
         let (outcome, redrawn) = read(&mut reader, &shell, b"\r").await;
         drawn.push_str(&redrawn);
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(outcome, input("if true; then\nfi\n"));
+        assert_eq!(
+            outcome,
+            input(indoc! {"
+                if true; then
+                fi
+            "})
+        );
         assert_eq!(shown(&drawn).0, ["$ if true; then", "> fi"]);
 
         // What follows is a new program.
@@ -982,8 +1020,15 @@ mod tests {
         let shell = shell_completing("alpha1 alpha2 beta").await;
         let (outcome, drawn) = read(&mut basic_reader(), &shell, b"cmd a\t\r").await;
         assert_eq!(outcome, input("cmd a\n"));
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(drawn, "$ cmd a\nalpha1\nalpha2\n$ cmd a\n");
+        assert_eq!(
+            drawn,
+            indoc! {"
+                $ cmd a
+                alpha1
+                alpha2
+                $ cmd a
+            "}
+        );
     }
 
     #[tokio::test]

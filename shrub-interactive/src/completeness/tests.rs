@@ -1,3 +1,4 @@
+use indoc::indoc;
 use shrub_core::extensions::DefaultShellExtensions;
 
 use super::*;
@@ -30,8 +31,14 @@ async fn treats_input_ending_before_here_tag_as_incomplete() {
     assert!(needs_more_input_locked(&shell, "cat <<\\\n"));
     // A line continuation after what would be a here-document's end tag
     // joins the next line onto it, so the body hasn't ended.
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert!(needs_more_input_locked(&shell, "cat <<E\nabc\nE\\\n"));
+    assert!(needs_more_input_locked(
+        &shell,
+        indoc! {r"
+            cat <<E
+            abc
+            E\
+        "}
+    ));
     // A newline where the tag belongs is an error, though, not a reason to
     // wait.
     assert!(!needs_more_input_locked(&shell, "cat <<\n"));
@@ -46,12 +53,28 @@ async fn treats_here_doc_with_empty_tag_as_incomplete_until_empty_line() {
     // body) at the tag's newline.
     assert!(needs_more_input_locked(&shell, "cat <<''\n"));
     assert!(needs_more_input_locked(&shell, "cat <<\"\"\n"));
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert!(needs_more_input_locked(&shell, "cat <<''\nbody\n"));
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert!(!needs_more_input_locked(&shell, "cat <<''\n\n"));
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert!(!needs_more_input_locked(&shell, "cat <<''\nbody\n\n"));
+    assert!(needs_more_input_locked(
+        &shell,
+        indoc! {"
+            cat <<''
+            body
+        "}
+    ));
+    assert!(!needs_more_input_locked(
+        &shell,
+        indoc! {"
+            cat <<''
+
+        "}
+    ));
+    assert!(!needs_more_input_locked(
+        &shell,
+        indoc! {"
+            cat <<''
+            body
+
+        "}
+    ));
 }
 
 #[tokio::test]
@@ -64,8 +87,13 @@ async fn treats_complete_programs_as_complete() {
     // newline.
     assert!(!needs_more_input_locked(&shell, "echo a\\\\\n"));
     // A continuation that isn't at the end has already been joined.
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert!(!needs_more_input_locked(&shell, "echo a\\\nb\n"));
+    assert!(!needs_more_input_locked(
+        &shell,
+        indoc! {r"
+            echo a\
+            b
+        "}
+    ));
     // A backslash followed by a space escapes the space, not the newline.
     assert!(!needs_more_input_locked(&shell, "echo a\\ \n"));
     assert!(!needs_more_input_locked(&shell, "echo a\\\t\n"));

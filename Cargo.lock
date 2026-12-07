@@ -3755,6 +3755,7 @@ version = "0.8.0-rc.8"
 dependencies = [
  "bon",
  "indexmap",
+ "indoc",
  "nu-ansi-term",
  "pretty_assertions",
  "radix_trie",

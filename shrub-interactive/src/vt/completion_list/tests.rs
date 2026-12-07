@@ -1,3 +1,5 @@
+use indoc::indoc;
+
 use super::*;
 
 fn strings(items: &[&str]) -> Vec<String> {
@@ -16,24 +18,48 @@ fn finds_common_prefixes() {
 #[test]
 fn lays_out_candidates_in_columns() {
     let names = strings(&["a", "bb", "ccc", "d", "e"]);
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert_eq!(format_in_columns(&names, 12), "a    d\nbb   e\nccc\n");
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert_eq!(format_in_columns(&names, 4), "a\nbb\nccc\nd\ne\n");
+    assert_eq!(
+        format_in_columns(&names, 12),
+        indoc! {"
+            a    d
+            bb   e
+            ccc
+        "}
+    );
+    assert_eq!(
+        format_in_columns(&names, 4),
+        indoc! {"
+            a
+            bb
+            ccc
+            d
+            e
+        "}
+    );
 }
 
 #[test]
 fn lays_out_names_wider_than_the_terminal_one_per_row() {
     let names = strings(&["abcdef", "ghijkl"]);
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert_eq!(format_in_columns(&names, 4), "abcdef\nghijkl\n");
+    assert_eq!(
+        format_in_columns(&names, 4),
+        indoc! {"
+            abcdef
+            ghijkl
+        "}
+    );
 }
 
 #[test]
 fn lays_out_wide_names_by_the_cells_they_take() {
     let names = strings(&["日本", "ab", "c"]);
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert_eq!(format_in_columns(&names, 12), "日本  c\nab\n");
+    assert_eq!(
+        format_in_columns(&names, 12),
+        indoc! {"
+            日本  c
+            ab
+        "}
+    );
 }
 
 #[test]

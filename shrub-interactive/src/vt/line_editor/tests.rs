@@ -1,4 +1,5 @@
 use InputFunction as F;
+use indoc::indoc;
 
 use super::*;
 
@@ -366,7 +367,12 @@ fn clears_the_screen() -> io::Result<()> {
         &mut out,
         80,
     )?;
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert_eq!(out, b"$ x\nabove\n");
+    assert_eq!(
+        out,
+        indoc! {b"
+            $ x
+            above
+        "}
+    );
     Ok(())
 }
