@@ -17,7 +17,7 @@ use std::io::Cursor;
 use std::os::unix::process::ExitStatusExt;
 #[cfg(unix)]
 use std::os::unix::{fs::PermissionsExt, process::CommandExt};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, ExitStatus};
 use std::time::{Duration, Instant};
 use std::{env, fs};
@@ -162,26 +162,14 @@ impl TestCase {
         shell_config: &ShellConfig,
         working_dir: &assert_fs::TempDir,
     ) -> Command {
-        let (mut test_cmd, coverage_target_dir) = match self.invocation {
+        let mut test_cmd = match self.invocation {
             ShellInvocation::ExecShellBinary => match &shell_config.which {
                 WhichShell::ShellUnderTest(name) => {
-                    let cli_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-                    #[expect(
-                        clippy::unwrap_used,
-                        reason = "the crate's manifest directory sits inside the workspace"
-                    )]
-                    let default_target_dir = || cli_dir.parent().unwrap().join("target");
-                    let target_dir = env::var("CARGO_TARGET_DIR")
-                        .ok()
-                        .map_or_else(default_target_dir, PathBuf::from);
-                    (
-                        Self::new_shell_command(name, shell_config.launcher.as_deref()),
-                        Some(target_dir),
-                    )
+                    Self::new_shell_command(name, shell_config.launcher.as_deref())
                 }
                 // Launcher only applies to the shell under test; the oracle is
                 // invoked directly.
-                WhichShell::NamedShell(name) => (Self::new_shell_command(name, None), None),
+                WhichShell::NamedShell(name) => Self::new_shell_command(name, None),
             },
         };
 
@@ -209,13 +197,14 @@ impl TestCase {
         // Compute a PATH that contains what we need.
         test_cmd.env("PATH", shell_config.compute_test_path_var());
 
-        // Set up any env vars needed for collecting coverage data.
-        if let Some(coverage_target_dir) = &coverage_target_dir {
-            test_cmd.env("CARGO_LLVM_COV_TARGET_DIR", coverage_target_dir);
-            test_cmd.env(
-                "LLVM_PROFILE_FILE",
-                coverage_target_dir.join("shrub-%p-%40m.profraw"),
-            );
+        // Under cargo-llvm-cov, the shell under test writes its coverage
+        // profiles where the tool told this test process to write its own.
+        if matches!(shell_config.which, WhichShell::ShellUnderTest(_)) {
+            for name in ["CARGO_LLVM_COV_TARGET_DIR", "LLVM_PROFILE_FILE"] {
+                if let Some(value) = env::var_os(name) {
+                    test_cmd.env(name, value);
+                }
+            }
         }
 
         for (k, v) in &self.env {
