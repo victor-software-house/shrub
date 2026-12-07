@@ -1,3 +1,5 @@
+use rstest::rstest;
+
 use super::*;
 
 /// Returns a buffer for `marked`, with the cursor where `|` is.
@@ -70,16 +72,15 @@ fn kills_whitespace_before_words() {
     assert_eq!(marked(&b), "|");
 }
 
-#[test]
-fn transposes_only_when_there_are_two_characters() {
-    for marked_text in ["a|", "|a", "|"] {
-        let mut b = buffer(marked_text);
-        b.transpose();
-        assert_eq!(marked(&b), marked_text);
-    }
-    let mut b = buffer("|ab");
+#[rstest]
+#[case::cursor_after_one_character("a|")]
+#[case::cursor_before_one_character("|a")]
+#[case::empty("|")]
+#[case::cursor_at_start("|ab")]
+fn transposes_only_when_there_are_two_characters(#[case] marked_text: &str) {
+    let mut b = buffer(marked_text);
     b.transpose();
-    assert_eq!(marked(&b), "|ab");
+    assert_eq!(marked(&b), marked_text);
 }
 
 #[test]
