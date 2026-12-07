@@ -1,5 +1,9 @@
 # Changelog
 
+## shrub [0.8.0-rc.6](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.5...v0.8.0-rc.6) - 2026-12-07
+
+- No function takes a `bool` whose meaning a call does not show, so several public signatures change. In `shrub-parser`, `pattern_to_regex_str` and `pattern_has_glob_metacharacters` take a `GlobSyntax`, and `ParseError::to_pretty_error` is now `into_pretty_error`. In `shrub-core`, `ShellVariable::assign` and `assign_at_index` take an `AssignmentMode`, `History::flush` takes `FlushOptions`, `compose_spawn` takes a `CommandEnvironment`, `Shell::find_executables_in_path_with_prefix` takes a `CaseSensitivity`, `Frame::frame_type` is now `Frame::origin`, and `ExecutionExitCode::is_success` takes `self` by value. These no longer return a `Result`, because they could not fail: `History::add`, `get_by_id`, `delete_item_by_id`, `clear` and `search`, `Shell::start_interactive_session`, `Shell::add_to_history`, `Job::poll_done` and `JobManager::poll`. In `shrub-interactive`, `ShellError::ShellError` is now `ShellError::Shell`, and `ReedlineInputBackend::new` returns `Self`. In `shrub-shell`, `load_config` takes a `ConfigLoadBehavior` ([`f0e9996`](https://github.com/victor-software-house/shrub/commit/f0e999675996dff6fc7f5971272e8369fa2a4309)).
+
 ## shrub [0.8.0-rc.5](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.4...v0.8.0-rc.5) - 2026-12-07
 
 - The exported macro `minus_or_plus_flag_arg!` takes the `+` form of its flag as a fourth argument. On Windows and WebAssembly, `shrub_core::sys` exports only the functions those targets use: the stubs that nothing called are gone, and the WebAssembly filesystem functions sit in the wasm module ([`8a1066f`](https://github.com/victor-software-house/shrub/commit/8a1066fd51e42f822b055db7df4c823428a19310)).
