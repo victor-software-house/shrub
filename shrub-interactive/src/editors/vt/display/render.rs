@@ -16,7 +16,7 @@ pub(crate) enum Renderer {
 }
 
 impl Renderer {
-    pub(super) fn new(style: Style) -> Self {
+    pub(in crate::editors::vt) fn new(style: Style) -> Self {
         match style {
             Style::Vt => Self::Vt(VtRenderer::default()),
             Style::Basic => Self::Backspace(BackspaceRenderer::default()),
@@ -34,7 +34,7 @@ impl Renderer {
     /// * `text` - The line being edited.
     /// * `cursor` - The cursor's byte offset in `text`.
     /// * `columns` - The terminal's width.
-    pub(super) fn draw(
+    pub(in crate::editors::vt) fn draw(
         &mut self,
         out: &mut impl Write,
         prompt: &str,
@@ -51,7 +51,7 @@ impl Renderer {
 
     /// Redraws the line with the cursor at its end, then moves to the start of
     /// the next row, leaving the line in place for whatever comes next.
-    pub(super) fn finish(
+    pub(in crate::editors::vt) fn finish(
         &mut self,
         out: &mut impl Write,
         prompt: &str,
@@ -74,7 +74,11 @@ impl Renderer {
     ///
     /// * `out` - The terminal.
     /// * `columns` - The terminal's width.
-    pub(super) fn start_on_own_row(&self, out: &mut impl Write, columns: usize) -> io::Result<()> {
+    pub(in crate::editors::vt) fn start_on_own_row(
+        &self,
+        out: &mut impl Write,
+        columns: usize,
+    ) -> io::Result<()> {
         match self {
             Self::Vt(_) => VtRenderer::start_on_own_row(out, columns),
             Self::Backspace(_) => Ok(()),
@@ -82,7 +86,7 @@ impl Renderer {
     }
 
     /// Forgets what was drawn; the next draw starts afresh where the cursor is.
-    pub(super) fn reset(&mut self) {
+    pub(in crate::editors::vt) fn reset(&mut self) {
         match self {
             Self::Vt(r) => r.reset(),
             Self::Backspace(r) => r.reset(),
@@ -190,7 +194,7 @@ impl VtRenderer {
 
     /// Erases what was drawn, leaving the cursor where the prompt started, for
     /// the next draw to start from.
-    pub(super) fn erase(&mut self, out: &mut impl Write) -> io::Result<()> {
+    pub(in crate::editors::vt) fn erase(&mut self, out: &mut impl Write) -> io::Result<()> {
         let mut seq = String::new();
         move_up(&mut seq, self.cursor_row);
         seq.push_str("\r\x1b[J");

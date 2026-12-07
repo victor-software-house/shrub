@@ -5,9 +5,9 @@ use std::io::Write;
 
 use shrub_core::interfaces::InputFunction;
 
+use super::display::render::Renderer;
+use super::display::style::Style;
 use super::line_buffer::LineBuffer;
-use super::render::Renderer;
-use super::style::Style;
 
 mod history;
 mod search;

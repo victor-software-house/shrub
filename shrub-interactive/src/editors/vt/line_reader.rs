@@ -7,12 +7,12 @@ use std::{io, mem};
 use shrub_core::interfaces::InputFunction;
 use tokio::sync::Mutex;
 
-use super::completion_list;
+use super::display::completion_list;
+use super::display::render::printable;
+use super::display::style::Style;
 use super::keymap::{Binding, VtKeyBindings};
 use super::keys::{self, KEYSEQ_TIMEOUT, KeyReader, Keypress};
 use super::line_editor::{Action, KillBuffer, LineEditor, SearchStep, is_kill};
-use super::render::printable;
-use super::style::Style;
 use super::terminal::Terminal;
 use crate::ShellError;
 use crate::editing::completeness;

@@ -1,6 +1,6 @@
-//! How a [`super::VtInputBackend`] draws and responds to Tab.
+//! How a [`crate::VtInputBackend`] draws and responds to Tab.
 
-/// How a [`super::VtInputBackend`] shows the line being edited and responds to
+/// How a [`crate::VtInputBackend`] shows the line being edited and responds to
 /// Tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Style {
