@@ -1,5 +1,10 @@
 # Changelog
 
+## shrub [0.8.0-rc.9](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.8...v0.8.0-rc.9) - 2026-12-07
+
+- The `debug-tracing` feature of `shrub-parser` is gone. To print each rule the `peg` parsers try, build with `RUSTFLAGS="--cfg shrub_peg_trace"` instead ([`50643dd`](https://github.com/victor-software-house/shrub/commit/50643dd62b7cfea79228e8054a9081e3bbe1f0bc)).
+- The stub `winnow` parser is removed: it failed on every input, so no working behaviour changes. Gone with it are the `winnow-parser` feature and the `winnow_str` module of `shrub-parser`, and the `experimental-parser` feature of `shrub-core`, `shrub-shell` and `shrub`. The `--experimental-parser` flag is gone too. With one parser left there is nothing to choose, so `ParserImpl`, `ParserOptions::parser_impl`, the `parser_impl` setting of `Parser::builder` and the `parser` field and setting of the shell builder's `CreateOptions` are removed ([`d042261`](https://github.com/victor-software-house/shrub/commit/d0422612b493a40b2ea8ad31d41349340c871b41)).
+
 ## shrub [0.8.0-rc.8](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.7...v0.8.0-rc.8) - 2026-12-07
 
 - Three fields of the syntax tree in `shrub-parser` that were named `value` now say what they hold. `Word::value` and `UnexpandedArithmeticExpr::value` are `text`: each holds the text as written. `CaseClauseCommand::value` is `word`, the word of `case word in`. The serialized names follow the Rust names ([`7f4d9ef`](https://github.com/victor-software-house/shrub/commit/7f4d9ef1c8af2a38cdd3ba06de26a0e3bdd18982)).
