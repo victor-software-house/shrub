@@ -118,22 +118,20 @@ use shrub_core::extensions::ShellExtensions;
 /// Returns the set of experimental built-in commands.
 #[must_use]
 pub fn experimental_builtins<SE: ShellExtensions>() -> HashMap<String, builtins::Registration<SE>> {
-    let mut m = HashMap::<String, builtins::Registration<SE>>::new();
-
-    #[cfg(feature = "builtin.save")]
-    m.insert("save".into(), builtin::<save::SaveCommand, SE>());
-    #[cfg(feature = "builtin.ls")]
-    m.insert("ls".into(), builtin::<ls::LsCommand, SE>());
-    #[cfg(feature = "builtin.tree")]
-    m.insert("tree".into(), builtin::<tree::TreeCommand, SE>());
-    #[cfg(feature = "builtin.cat")]
-    m.insert("cat".into(), builtin::<window::WindowCommand, SE>());
-    #[cfg(feature = "builtin.head")]
-    m.insert("head".into(), builtin::<window::WindowCommand, SE>());
-    #[cfg(feature = "builtin.tail")]
-    m.insert("tail".into(), builtin::<window::WindowCommand, SE>());
-
-    m
+    HashMap::from([
+        #[cfg(feature = "builtin.save")]
+        ("save".into(), builtin::<save::SaveCommand, SE>()),
+        #[cfg(feature = "builtin.ls")]
+        ("ls".into(), builtin::<ls::LsCommand, SE>()),
+        #[cfg(feature = "builtin.tree")]
+        ("tree".into(), builtin::<tree::TreeCommand, SE>()),
+        #[cfg(feature = "builtin.cat")]
+        ("cat".into(), builtin::<window::WindowCommand, SE>()),
+        #[cfg(feature = "builtin.head")]
+        ("head".into(), builtin::<window::WindowCommand, SE>()),
+        #[cfg(feature = "builtin.tail")]
+        ("tail".into(), builtin::<window::WindowCommand, SE>()),
+    ])
 }
 
 /// Extension trait that simplifies adding experimental builtins to a shell

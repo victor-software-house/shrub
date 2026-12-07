@@ -4,28 +4,6 @@ use std::path::PathBuf;
 use clap::Parser;
 use shrub_core::{ExecutionResult, builtins};
 
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum DirError {
-    /// Directory stack is empty.
-    #[error("directory stack is empty")]
-    DirStackEmpty,
-
-    /// A shell error occurred.
-    #[error(transparent)]
-    ShellError(#[from] shrub_core::Error),
-}
-
-impl From<&DirError> for shrub_core::ExecutionExitCode {
-    fn from(value: &DirError) -> Self {
-        match value {
-            DirError::DirStackEmpty => Self::GeneralError,
-            DirError::ShellError(e) => e.into(),
-        }
-    }
-}
-
-impl shrub_core::BuiltinError for DirError {}
-
 /// Manage the current directory stack.
 #[derive(Default, Parser)]
 #[expect(
