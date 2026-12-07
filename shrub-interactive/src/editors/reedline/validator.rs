@@ -1,4 +1,4 @@
-use crate::{completeness, refs};
+use crate::editing::{completeness, refs};
 
 pub(crate) struct ReedlineValidator<SE: shrub_core::ShellExtensions> {
     pub shell: refs::ShellRef<SE>,

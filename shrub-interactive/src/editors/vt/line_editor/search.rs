@@ -3,7 +3,7 @@
 use shrub_core::interfaces::InputFunction;
 
 use super::{Action, History, LineEditor};
-use crate::vt::line_buffer::LineBuffer;
+use crate::editors::vt::line_buffer::LineBuffer;
 
 /// The state of an incremental history search (Ctrl-R).
 pub(super) struct Search {
@@ -29,7 +29,7 @@ pub(crate) enum SearchStep {
 }
 
 impl LineEditor<'_> {
-    pub(in crate::vt) const fn searching(&self) -> bool {
+    pub(in crate::editors::vt) const fn searching(&self) -> bool {
         self.search.is_some()
     }
 
@@ -55,7 +55,7 @@ impl LineEditor<'_> {
     /// typing extends the query, Backspace shortens it, Ctrl-R finds an older
     /// match, Ctrl-G cancels the search, and Escape ends it. Anything else ends
     /// the search, and is then to take effect as usual.
-    pub(in crate::vt) fn search_step(
+    pub(in crate::editors::vt) fn search_step(
         &mut self,
         action: &Action,
         history: &(impl History + ?Sized),

@@ -7,8 +7,9 @@ use tokio::runtime::Handle;
 use tokio::task;
 
 use super::{completer, edit_mode, highlighter, history, validator};
+use crate::editing::refs;
 use crate::input_backend::InteractivePrompt;
-use crate::{InputBackend, ReadResult, ShellError, refs};
+use crate::{InputBackend, ReadResult, ShellError};
 
 /// Represents an interactive shell capable of taking commands from standard
 /// input and reporting results to standard output and standard error streams.

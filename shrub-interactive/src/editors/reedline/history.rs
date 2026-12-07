@@ -5,7 +5,7 @@ use tokio::runtime::Handle;
 use tokio::sync::MutexGuard;
 use tokio::task;
 
-use crate::refs;
+use crate::editing::refs;
 
 pub(crate) struct ReedlineHistory<SE: shrub_core::ShellExtensions> {
     pub shell: refs::ShellRef<SE>,

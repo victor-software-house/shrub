@@ -8,7 +8,8 @@ use shrub_core::sys::fs;
 use super::line_editor::LineEditor;
 use super::render::display_width;
 use super::style::Style;
-use crate::{ShellError, completion};
+use crate::ShellError;
+use crate::editing::completion;
 
 /// Completes the word at the cursor, as readline's `complete` does: a single
 /// candidate replaces the word, and several are handled as `style` has them be.

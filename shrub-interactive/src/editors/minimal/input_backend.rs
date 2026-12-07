@@ -1,8 +1,9 @@
 use std::io;
 use std::io::{BufRead, IsTerminal, Write};
 
+use crate::editing::completeness;
 use crate::input_backend::{InteractivePrompt, ReadResult};
-use crate::{InputBackend, ShellError, completeness};
+use crate::{InputBackend, ShellError};
 
 /// Represents a minimal shell input backend, capable of taking commands from
 /// standard input.

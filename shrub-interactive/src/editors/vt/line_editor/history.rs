@@ -6,7 +6,7 @@ use std::io::Write;
 use shrub_core::history;
 
 use super::LineEditor;
-use crate::vt::line_buffer::LineBuffer;
+use crate::editors::vt::line_buffer::LineBuffer;
 
 /// The history a [`LineEditor`] browses and searches: entries numbered from 0,
 /// the oldest. It's consulted only as history is browsed or searched, an entry

@@ -4,7 +4,7 @@ use std::io;
 use std::io::Write as _;
 use std::path::Path;
 
-use crate::term_detection;
+use crate::terminal::term_detection;
 
 /// Utility for integrating with terminal emulators.
 pub(crate) struct TerminalIntegration {
