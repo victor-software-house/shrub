@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::{fmt, io};
 
+use super::display::style::Style;
 use super::line_reader::LineReader;
-use super::style::Style;
 use super::terminal::{RawMode, StdTerminal, Terminal};
 use crate::input_backend::{InteractivePrompt, ReadResult};
 use crate::{InputBackend, ShellError};

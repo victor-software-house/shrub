@@ -5,7 +5,7 @@ use std::io::Write;
 use shrub_core::completion::ProcessingOptions;
 use shrub_core::sys::fs;
 
-use super::line_editor::LineEditor;
+use super::super::line_editor::LineEditor;
 use super::render::display_width;
 use super::style::Style;
 use crate::ShellError;
