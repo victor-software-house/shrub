@@ -1,5 +1,9 @@
 # Changelog
 
+## shrub [0.8.0-rc.3](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.2...v0.8.0-rc.3) - 2026-12-07
+
+- Functions whose result is the point of the call are marked `#[must_use]`, so a caller that drops one gets a compiler warning. The code follows more of the shared lint table; behaviour does not change ([`8640a4a`](https://github.com/victor-software-house/shrub/commit/8640a4aea397ee793ab8d0fba67a852c572db755)).
+
 ## shrub [0.8.0-rc.2](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.1...v0.8.0-rc.2) - 2026-12-07
 
 - `shrub-interactive` takes `indexmap` only with the `completion` feature and `radix_trie` only with `reedline`, the features whose code uses them. Both were required for every build, so the crate failed its own package check with the default features, where neither is used ([`e9c08e1`](https://github.com/victor-software-house/shrub/commit/e9c08e15badc2f59d09fe29e65a50a3ecedf5aac)).
