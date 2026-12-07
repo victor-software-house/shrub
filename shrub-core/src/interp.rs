@@ -2108,6 +2108,6 @@ fn setup_open_file_with_contents(contents: &str) -> Result<OpenFile, error::Erro
 // Sizes depend on the platform's types, so they're only checked where they were
 // measured.
 #[cfg(test)]
-#[cfg(target_os = "linux")] // ast-grep-ignore: platform-cfg-outside-sys
+#[cfg(target_os = "linux")] // ast-grep-ignore: platform-cfg-outside-sys -- sizes measured on Linux
 #[expect(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
 mod tests;

@@ -2,10 +2,10 @@
 
 use std::io;
 use std::io::{Read, Write};
-#[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+#[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys -- std::os::fd is Unix-only
 use std::os::fd::{BorrowedFd, OwnedFd};
 
-#[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+#[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys -- used by Unix methods only
 use crate::error::{self, Failure};
 use crate::openfiles;
 
@@ -49,12 +49,12 @@ impl openfiles::Stream for FailingReaderWriter {
         Box::new(self.clone())
     }
 
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys -- OwnedFd is Unix-only
     fn try_clone_to_owned(&self) -> Result<OwnedFd, error::Error> {
         Err(Failure::CannotConvertToNativeFd.into())
     }
 
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys -- BorrowedFd is Unix-only
     fn try_borrow_as_fd(&self) -> Result<BorrowedFd<'_>, error::Error> {
         Err(Failure::CannotConvertToNativeFd.into())
     }
