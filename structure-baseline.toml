@@ -10,7 +10,7 @@
 "shrub-core/src/expansion.rs" = 2367
 "shrub-core/src/interp.rs" = 2153
 "shrub-core/src/namedoptions.rs" = 885
-"shrub-core/src/variables.rs" = 1228
+"shrub-core/src/variables.rs" = 1231
 "shrub-parser/src/ast.rs" = 2417
 "shrub-parser/src/parser/peg.rs" = 846
 "shrub-parser/src/tokenizer.rs" = 2008
