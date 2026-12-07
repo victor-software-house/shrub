@@ -77,15 +77,6 @@ this way overrides non-UI command-line options. Useful for tooling
 built on top of `shrub-core` that wants to snapshot or transfer shell
 state.
 
-### `experimental-parser`
-
-Switches on the in-development [`winnow`](https://crates.io/crates/winnow)-based
-parser scaffolding in `shrub-parser`, and adds an `--experimental-parser`
-command-line flag that selects it at runtime. This parser is not yet the
-production parser; the existing PEG parser remains the default. Enable
-this only if you're contributing to or experimenting with the parser
-work.
-
 ---
 
 ## Run-time experiments (configuration)

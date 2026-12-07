@@ -65,6 +65,7 @@ libc = "0.2.184"
 miette = { version = "7.6.0", default-features = false }
 nix = "0.31.2"
 os-release = "0.1.0"
+peg = "0.8.6"
 pretty_assertions = "1.4.1"
 proptest = "1.12.0"
 regex = "1.12.3"
@@ -101,6 +102,9 @@ trivial_numeric_casts = "deny"
 unused_import_braces = "deny"
 unused_lifetimes = "deny"
 unused_qualifications = "deny"
+# shrub-parser reads cfg(shrub_peg_trace), which a developer sets through
+# RUSTFLAGS to print the rules peg tries.
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(shrub_peg_trace)"] }
 
 [workspace.lints.rustdoc]
 broken_intra_doc_links = "deny"

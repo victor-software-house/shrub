@@ -767,12 +767,12 @@ peg::parser! {
         // Helper rule that enables pegviz to be used to visualize debug peg traces.
         rule traced<T>(e: rule<T>) -> T =
             &(input:$([_]*) {
-                #[cfg(feature = "debug-tracing")]
+                #[cfg(shrub_peg_trace)]
                 // ast-grep-ignore: no-escaped-newline -- TODO(#111)
                 println!("[PEG_INPUT_START]\n{input}\n[PEG_TRACE_START]");
             })
             e:e()? {?
-                #[cfg(feature = "debug-tracing")]
+                #[cfg(shrub_peg_trace)]
                 println!("[PEG_TRACE_STOP]");
                 e.ok_or("")
             }

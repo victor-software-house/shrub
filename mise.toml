@@ -87,10 +87,8 @@ depends = [
 ]
 
 # Replaces the shared test task, which runs cargo test with --all-features.
-# shrub tests its default features, as upstream does:
-# `experimental` bundles the uutils coreutils as builtins, which turns the
-# compatibility suite's `command -v cat` and `wc` away from bash, and
-# shrub-parser's `winnow-parser` is a stub whose tests fail by design.
+# shrub tests its default features, because that is the build that ships, and
+# the compatibility cases tagged `bundled-coreutils` run only there.
 # `schema` adds only the derive that the committed-schema test needs. nextest
 # runs each compatibility case as its own test, so .config/nextest.toml
 # retries only the terminal cases that time out on a loaded runner.

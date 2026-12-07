@@ -1,9 +1,5 @@
-//! Benchmarks for the shrub-parser crate.
-//!
-//! Compares parsing approaches:
-//! 1. PEG parser (tokenize + peg parse)
-//! 2. `Winnow_str` parser (direct string parse) - when winnow-parser feature
-//!    enabled
+//! Benchmarks for the shrub-parser crate: the tokenizer, the PEG parser on
+//! tokens, and the two together.
 
 #![cfg_attr(
     unix,
@@ -38,13 +34,6 @@ mod unix {
         shrub_parser::parse_tokens(tokens, &shrub_parser::ParserOptions::default()).unwrap()
     }
 
-    #[cfg(feature = "winnow-parser")]
-    fn parse_winnow_str(content: &str) -> Program {
-        use shrub_parser::{ParserOptions, SourceName, winnow_str};
-        winnow_str::parse_program(content, &ParserOptions::default(), &SourceName::default())
-            .unwrap()
-    }
-
     // Combined tokenize + parse functions for full pipeline comparison
     fn tokenize_and_parse_peg(content: &str) -> Program {
         let tokens = uncached_tokenize(content);
@@ -73,23 +62,6 @@ mod unix {
         backtick=`echo (nested parens)`
     "};
 
-    // Extended test expression benchmarks - various patterns
-    #[cfg(feature = "winnow-parser")]
-    const EXTENDED_TEST_SIMPLE: &str = "[[ -f file.txt ]]";
-    #[cfg(feature = "winnow-parser")]
-    const EXTENDED_TEST_BINARY: &str = "[[ $a == $b ]]";
-    #[cfg(feature = "winnow-parser")]
-    const EXTENDED_TEST_REGEX: &str = "[[ $str =~ ^[0-9]+$ ]]";
-    #[cfg(feature = "winnow-parser")]
-    const EXTENDED_TEST_COMPLEX_REGEX: &str = "[[ $input =~ ^(foo|bar)[0-9]+(baz|qux)$ ]]";
-    #[cfg(feature = "winnow-parser")]
-    const EXTENDED_TEST_LOGICAL: &str = "[[ -f file.txt && -r file.txt || -w other.txt ]]";
-    #[cfg(feature = "winnow-parser")]
-    const EXTENDED_TEST_NESTED: &str = "[[ ( -f $file && -r $file ) || ( -d $dir && -x $dir ) ]]";
-    #[cfg(feature = "winnow-parser")]
-    const EXTENDED_TEST_COMPLEX: &str =
-        "[[ ! ( $a -eq 5 && $b -gt 10 ) || ( $c =~ pattern && -f $file ) ]]";
-
     fn benchmark_parsing_script_using_caches(c: &mut Criterion, script_path: &Path) {
         let contents = fs::read_to_string(script_path).unwrap();
         let filename = script_path.file_name().unwrap().to_string_lossy();
@@ -105,7 +77,7 @@ mod unix {
 
         let complex_script = fixture!("benches/complex_script.sh").text();
 
-        // Tokenization benchmark (applies to both parsers)
+        // Tokenization benchmark
         c.bench_function("tokenize_sample_script", |b| {
             b.iter(|| uncached_tokenize(SAMPLE_SCRIPT));
         });
@@ -113,19 +85,11 @@ mod unix {
         // Simple script benchmarks
         let simple_tokens = uncached_tokenize(SIMPLE_SCRIPT);
         c.bench_function("parse_peg_simple", |b| b.iter(|| parse_peg(&simple_tokens)));
-        #[cfg(feature = "winnow-parser")]
-        c.bench_function("parse_winnow_str_simple", |b| {
-            b.iter(|| parse_winnow_str(SIMPLE_SCRIPT));
-        });
 
         // Pipeline script benchmarks
         let pipeline_tokens = uncached_tokenize(PIPELINE_SCRIPT);
         c.bench_function("parse_peg_pipeline", |b| {
             b.iter(|| parse_peg(&pipeline_tokens));
-        });
-        #[cfg(feature = "winnow-parser")]
-        c.bench_function("parse_winnow_str_pipeline", |b| {
-            b.iter(|| parse_winnow_str(PIPELINE_SCRIPT));
         });
 
         // Sample script (for loop) benchmarks
@@ -133,19 +97,11 @@ mod unix {
         c.bench_function("parse_peg_for_loop", |b| {
             b.iter(|| parse_peg(&for_loop_tokens));
         });
-        #[cfg(feature = "winnow-parser")]
-        c.bench_function("parse_winnow_str_for_loop", |b| {
-            b.iter(|| parse_winnow_str(SAMPLE_SCRIPT));
-        });
 
         // Complex script benchmarks
         let complex_tokens = uncached_tokenize(&complex_script);
         c.bench_function("parse_peg_complex", |b| {
             b.iter(|| parse_peg(&complex_tokens));
-        });
-        #[cfg(feature = "winnow-parser")]
-        c.bench_function("parse_winnow_str_complex", |b| {
-            b.iter(|| parse_winnow_str(&complex_script));
         });
 
         // Real-world bash completion script (if available)
@@ -159,92 +115,32 @@ mod unix {
         // FULL PIPELINE BENCHMARKS (tokenize + parse)
         // ========================================================================
         // These benchmarks measure the complete parsing pipeline from string to
-        // AST, allowing fair comparison between different approaches:
-        // - tokenize_and_parse_peg: Legacy tokenizer + PEG parser
-        // - parse_winnow_str: Direct string parsing (no separate tokenization)
+        // AST: the tokenizer, then the PEG parser.
 
         // Simple script full pipeline
         c.bench_function("full_peg_simple", |b| {
             b.iter(|| tokenize_and_parse_peg(SIMPLE_SCRIPT));
-        });
-        #[cfg(feature = "winnow-parser")]
-        c.bench_function("full_winnow_str_simple", |b| {
-            b.iter(|| parse_winnow_str(SIMPLE_SCRIPT));
         });
 
         // Pipeline script full pipeline
         c.bench_function("full_peg_pipeline", |b| {
             b.iter(|| tokenize_and_parse_peg(PIPELINE_SCRIPT));
         });
-        #[cfg(feature = "winnow-parser")]
-        c.bench_function("full_winnow_str_pipeline", |b| {
-            b.iter(|| parse_winnow_str(PIPELINE_SCRIPT));
-        });
 
         // For loop full pipeline
         c.bench_function("full_peg_for_loop", |b| {
             b.iter(|| tokenize_and_parse_peg(SAMPLE_SCRIPT));
-        });
-        #[cfg(feature = "winnow-parser")]
-        c.bench_function("full_winnow_str_for_loop", |b| {
-            b.iter(|| parse_winnow_str(SAMPLE_SCRIPT));
         });
 
         // Complex script full pipeline
         c.bench_function("full_peg_complex", |b| {
             b.iter(|| tokenize_and_parse_peg(&complex_script));
         });
-        #[cfg(feature = "winnow-parser")]
-        c.bench_function("full_winnow_str_complex", |b| {
-            b.iter(|| parse_winnow_str(&complex_script));
-        });
 
         // Nested expansions (balanced delimiter parsing stress test)
         c.bench_function("full_peg_nested_expansions", |b| {
             b.iter(|| tokenize_and_parse_peg(NESTED_EXPANSIONS_SCRIPT));
         });
-        #[cfg(feature = "winnow-parser")]
-        c.bench_function("full_winnow_str_nested_expansions", |b| {
-            b.iter(|| parse_winnow_str(NESTED_EXPANSIONS_SCRIPT));
-        });
-
-        // ========================================================================
-        // EXTENDED TEST EXPRESSION BENCHMARKS
-        // ========================================================================
-        // Benchmarks for the refactored extended test ([[ ]]) parser
-        // Tests various patterns: simple, binary, regex, logical operators,
-        // nesting
-
-        #[cfg(feature = "winnow-parser")]
-        {
-            c.bench_function("extended_test_simple", |b| {
-                b.iter(|| parse_winnow_str(EXTENDED_TEST_SIMPLE));
-            });
-
-            c.bench_function("extended_test_binary", |b| {
-                b.iter(|| parse_winnow_str(EXTENDED_TEST_BINARY));
-            });
-
-            c.bench_function("extended_test_regex", |b| {
-                b.iter(|| parse_winnow_str(EXTENDED_TEST_REGEX));
-            });
-
-            c.bench_function("extended_test_complex_regex", |b| {
-                b.iter(|| parse_winnow_str(EXTENDED_TEST_COMPLEX_REGEX));
-            });
-
-            c.bench_function("extended_test_logical", |b| {
-                b.iter(|| parse_winnow_str(EXTENDED_TEST_LOGICAL));
-            });
-
-            c.bench_function("extended_test_nested", |b| {
-                b.iter(|| parse_winnow_str(EXTENDED_TEST_NESTED));
-            });
-
-            c.bench_function("extended_test_complex", |b| {
-                b.iter(|| parse_winnow_str(EXTENDED_TEST_COMPLEX));
-            });
-        }
     }
 }
 

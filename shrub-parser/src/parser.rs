@@ -1,33 +1,16 @@
 use std::fmt::{self, Debug};
 use std::io::BufRead;
-#[cfg(feature = "winnow-parser")]
-use std::io::Read;
 use std::path::PathBuf;
 
 use ::peg::error::ParseError as PegParseError;
 
 use crate::error::ParseError;
-#[cfg(feature = "winnow-parser")]
-use crate::tokenizer::TokenizerError;
 use crate::tokenizer::{Token, TokenEndReason, Tokenizer, TokenizerOptions, Tokens};
 use crate::{ast, error};
 
 pub(crate) mod peg;
-#[cfg(feature = "winnow-parser")]
-pub mod winnow_str;
 
 pub use construction::ParserBuilder;
-
-/// Parser implementation to use
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
-pub enum ParserImpl {
-    /// PEG-based parser (token-based)
-    #[default]
-    Peg,
-    /// Winnow-based parser (string-based, direct)
-    #[cfg(feature = "winnow-parser")]
-    Winnow,
-}
 
 /// Options used to control the behavior of the parser.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -47,8 +30,6 @@ pub struct ParserOptions {
     pub tilde_expansion_at_word_start: bool,
     /// Whether or not to perform tilde expansion for tildes after colons.
     pub tilde_expansion_after_colon: bool,
-    /// Select the parser internal implementation
-    pub parser_impl: ParserImpl,
 }
 
 impl Default for ParserOptions {
@@ -59,7 +40,6 @@ impl Default for ParserOptions {
             sh_mode: false,
             tilde_expansion_at_word_start: true,
             tilde_expansion_after_colon: false,
-            parser_impl: ParserImpl::default(),
         }
     }
 }
@@ -116,7 +96,7 @@ mod construction {
 
     use bon::bon;
 
-    use super::{Parser, ParserImpl, ParserOptions};
+    use super::{Parser, ParserOptions};
 
     #[bon]
     impl<R: BufRead> Parser<R> {
@@ -149,9 +129,6 @@ mod construction {
             /// Whether or not to perform tilde expansion for tildes after
             /// colons.
             tilde_expansion_after_colon: bool,
-            #[builder(default)]
-            /// Select the parser internal implementation
-            parser_impl: ParserImpl,
         ) -> Self {
             let options = ParserOptions {
                 enable_extended_globbing,
@@ -159,7 +136,6 @@ mod construction {
                 sh_mode,
                 tilde_expansion_at_word_start,
                 tilde_expansion_after_colon,
-                parser_impl,
             };
             Self { reader, options }
         }
@@ -189,11 +165,6 @@ impl<R: BufRead> Parser<R> {
     ///   error; it carries the position of the offending token.
     /// - [`crate::ParseError::ParsingAtEndOfInput`] if the input ends before
     ///   the program is complete.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the parser was built with the `winnow` implementation (the
-    /// `winnow-parser` feature), because that parser is not yet implemented.
     pub fn parse_program(&mut self) -> Result<ast::Program, ParseError> {
         //
         // References:
@@ -202,30 +173,8 @@ impl<R: BufRead> Parser<R> {
         //   * https://aosabook.org/en/v1/bash.html
         //   * https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html
         //
-        match self.options.parser_impl {
-            ParserImpl::Peg => {
-                let tokens = self.tokenize()?;
-                parse_tokens(&tokens, &self.options)
-            }
-            #[cfg(feature = "winnow-parser")]
-            ParserImpl::Winnow => {
-                // Read entire input to string for winnow_str parser
-                let mut input_str = String::new();
-                Read::read_to_string(&mut self.reader, &mut input_str).map_err(|e| {
-                    ParseError::Tokenizing {
-                        inner: TokenizerError::from(e),
-                        position: None,
-                    }
-                })?;
-
-                winnow_str::parse_program(&input_str, &self.options, &SourceName::default())
-                    .map_err(|_e| {
-                        // Convert winnow error to ParseError
-                        // TODO: Extract position information from winnow error
-                        ParseError::ParsingAtEndOfInput
-                    })
-            }
-        }
+        let tokens = self.tokenize()?;
+        parse_tokens(&tokens, &self.options)
     }
 
     /// Parses a function definition body from the input. The body is expected

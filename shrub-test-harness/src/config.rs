@@ -108,9 +108,10 @@ pub struct RunnerConfig {
     pub snapshot_dir_name: String,
     /// Host OS ID (for filtering incompatible tests).
     pub host_os_id: Option<String>,
-    /// Active runtime platform tags (e.g., "wasi", "wasm", or for a native
-    /// build, the host's OS: "linux", "macos", "windows"). Tests that declare
-    /// any of these in `incompatible_platforms` will be skipped.
+    /// Active runtime platform tags (e.g., "wasi", "wasm", "bundled-coreutils",
+    /// or for a native build, the host's OS: "linux", "macos", "windows").
+    /// Tests that declare any of these in `incompatible_platforms` will be
+    /// skipped.
     pub platform_tags: HashSet<String>,
 }
 
@@ -254,7 +255,10 @@ pub struct TestOptions {
     /// declare any of these tags in `incompatible_platforms` will be
     /// skipped. May be specified multiple times on the CLI or as a
     /// space-separated value in the environment variable. When none are
-    /// given, shrub runs natively, and its platform is the host's OS.
+    /// given, shrub runs natively, and its platform is the host's OS. The
+    /// compatibility tests also add "bundled-coreutils" when shrub is built
+    /// with `experimental-bundled-coreutils`, which registers the coreutils as
+    /// builtins.
     #[clap(
         long = "shrub-platform-tags",
         value_delimiter = ' ',

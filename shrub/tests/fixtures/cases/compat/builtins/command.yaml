@@ -62,6 +62,7 @@ cases:
       command -v -p cat
 
   - name: "command -v with full paths"
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: |
       echo "[cat]"
       command -v cat
@@ -92,6 +93,7 @@ cases:
       command -V non-existent || echo "not found"
 
   - name: "command -V"
+    incompatible_platforms: ["bundled-coreutils"]
     ignore_stderr: true
     stdin: |
       command -V echo
@@ -388,6 +390,7 @@ cases:
       command -V f; echo "rc=$?"
 
   - name: "command -p -v/-V still honors the hash table"
+    incompatible_platforms: ["bundled-coreutils"]
     stdin: |
       hash -p /nonexistent/cat cat
       command -v cat; echo "rc=$?"

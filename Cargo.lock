@@ -3790,7 +3790,6 @@ dependencies = [
  "tracing",
  "utf8-chars",
  "uuid",
- "winnow",
  "yaml_serde",
 ]
 

@@ -32,7 +32,6 @@ workspace = true
 [features]
 default = []
 serde = ["dep:serde", "shrub-parser/serde", "rpds/serde", "jiff/serde"]
-experimental-parser = ["shrub-parser/winnow-parser"]
 
 [dependencies]
 async-recursion = "1.1.1"

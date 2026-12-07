@@ -109,8 +109,10 @@ fn resume_suspended_pipeline_in_foreground() -> anyhow::Result<()> {
     session.expect_prompt()?;
 
     // `fg` must continue every process of the pipeline, and give the terminal
-    // to their group, or Ctrl+C can't end the pipeline.
-    session.send_line("sleep 30 | sh -c 'echo ready-$((1 + 1)); exec sleep 31'")?;
+    // to their group, or Ctrl+C can't end the pipeline. Each stage runs
+    // through `sh -c`, so that it is a program even when shrub has a builtin
+    // of that name.
+    session.send_line("sh -c 'exec sleep 30' | sh -c 'echo ready-$((1 + 1)); exec sleep 31'")?;
     session.expect("ready-2")?;
     session.suspend()?;
     session
@@ -172,7 +174,8 @@ fn kill_suspended_pipeline() -> anyhow::Result<()> {
     let mut session = start_shell_session()?;
     session.expect_prompt()?;
 
-    session.send_line("sleep 1017 | sh -c 'echo ready-$((1 + 1)); exec sleep 1018'")?;
+    session
+        .send_line("sh -c 'exec sleep 1017' | sh -c 'echo ready-$((1 + 1)); exec sleep 1018'")?;
     session.expect("ready-2")?;
     session.suspend()?;
     session
@@ -197,7 +200,8 @@ fn terminate_suspended_pipeline() -> anyhow::Result<()> {
     let mut session = start_shell_session()?;
     session.expect_prompt()?;
 
-    session.send_line("sleep 1027 | sh -c 'echo ready-$((1 + 1)); exec sleep 1028'")?;
+    session
+        .send_line("sh -c 'exec sleep 1027' | sh -c 'echo ready-$((1 + 1)); exec sleep 1028'")?;
     session.expect("ready-2")?;
     session.suspend()?;
     session
@@ -226,7 +230,7 @@ fn resume_pipeline_stopped_in_background() -> anyhow::Result<()> {
     // In the background, `head` reads from the terminal, which stops the
     // pipeline; `fg` must give it the terminal, and continue it, without
     // its stopping again.
-    session.send_line("sh -c 'echo ready-$((1 + 1)) >&2; exec head -n 2' | sort")?;
+    session.send_line("sh -c 'echo ready-$((1 + 1)) >&2; exec head -n 2' | sh -c 'exec sort'")?;
     session.expect("ready-2")?;
     session.suspend()?;
     session

@@ -4,7 +4,6 @@ use std::collections::HashMap;
 use std::mem;
 use std::path::PathBuf;
 
-use crate::parser::ParserImpl;
 use crate::shell::{SharedKeyBindings, Shell};
 use crate::{
     ProfileLoadBehavior, RcLoadBehavior, ShellFd, ShellVariable, builtins, error, extensions,
@@ -248,9 +247,6 @@ pub struct CreateOptions<SE: extensions::ShellExtensions = extensions::DefaultSh
     /// Whether to print verbose output.
     #[builder(default)]
     pub verbose: bool,
-    /// Parser implementation to use.
-    #[builder(default)]
-    pub parser: ParserImpl,
     /// Whether the shell is in command string mode (-c).
     #[builder(default)]
     pub command_string_mode: bool,

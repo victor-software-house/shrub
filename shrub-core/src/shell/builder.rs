@@ -9,7 +9,6 @@ use self::creation::shell_builder;
 pub use self::creation::shell_builder::State as ShellBuilderState;
 pub use self::creation::{CreateOptions, ShellBuilder};
 use super::Shell;
-use crate::parser::ParserImpl;
 use crate::tasks::ShellTasks;
 use crate::{
     callstack, completion, env, extensions, functions, jobs, openfiles, options, pathcache, traps,
@@ -75,7 +74,6 @@ impl<SE: extensions::ShellExtensions> fmt::Debug for CreateOptions<SE> {
                 &self.disable_pathname_expansion,
             )
             .field("verbose", &self.verbose)
-            .field("parser", &self.parser)
             .field("command_string_mode", &self.command_string_mode)
             .field("max_function_call_depth", &self.max_function_call_depth)
             .field("max_kept_descriptors", &self.max_kept_descriptors)
@@ -112,7 +110,6 @@ impl<SE: extensions::ShellExtensions> Default for Shell<SE> {
             program_location_cache: pathcache::PathCache::default(),
             last_stopwatch_time: SystemTime::now(),
             last_stopwatch_offset: 0,
-            parser_impl: ParserImpl::default(),
             key_bindings: None,
             history: None,
         }

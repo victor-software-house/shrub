@@ -69,10 +69,11 @@
 //! | Feature | Effect |
 //! |---|---|
 //! | `arbitrary` | Implements `arbitrary::Arbitrary` for the syntax tree and tokens, for fuzzing. |
-//! | `debug-tracing` | Turns on the `peg` crate's rule tracing. |
 //! | `diagnostics` | Adds `PrettyError` and `ParseError::into_pretty_error`, which render a parse error with `miette`. |
 //! | `serde` | Implements `Serialize` and `Deserialize` for the syntax tree and tokens. |
-//! | `winnow-parser` | Adds the `winnow`-based parser, selected with `ParserImpl::Winnow`. |
+//!
+//! To print each rule the `peg` parsers try, build with
+//! `RUSTFLAGS="--cfg shrub_peg_trace"`.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
@@ -97,9 +98,7 @@ pub use error::miette::PrettyError;
 pub use error::{
     BindingParseError, ParseError, ParseErrorLocation, TestCommandParseError, WordParseError,
 };
-#[cfg(feature = "winnow-parser")]
-pub use parser::winnow_str;
-pub use parser::{Parser, ParserBuilder, ParserImpl, ParserOptions, SourceName, parse_tokens};
+pub use parser::{Parser, ParserBuilder, ParserOptions, SourceName, parse_tokens};
 pub use source::{SourcePosition, SourcePositionOffset, SourceSpan};
 pub use tokenizer::{
     Token, TokenLocation, TokenizerError, TokenizerOptions, tokenize_str,

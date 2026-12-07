@@ -24,7 +24,6 @@ use shrub_builtins::ShellBuilderExt as _;
 use shrub_core::builtins::try_parse_known;
 use shrub_core::extensions::ShellExtensionsImpl;
 use shrub_core::openfiles::OpenFile;
-use shrub_core::parser::ParserImpl;
 use shrub_core::sys::fd;
 #[cfg(feature = "experimental-builtins")]
 use shrub_experimental_builtins::ShellBuilderExt as _;
@@ -518,13 +517,6 @@ async fn instantiate_shell_from_args(
         .filter_map(|&fd| fd::try_get_file_for_open_fd(fd).map(|file| (fd, file)))
         .collect();
 
-    // Select parser implementation to use.
-    #[cfg(feature = "experimental-parser")]
-    let parser_impl = if args.experimental_parser { ParserImpl::Winnow } else { ParserImpl::Peg };
-
-    #[cfg(not(feature = "experimental-parser"))]
-    let parser_impl = ParserImpl::Peg;
-
     // Set up the shell builder with the requested options.
     // NOTE: We skip loading profile and rc files here; that will be handled
     // later after we've fully instantiated everything we want set before
@@ -558,7 +550,6 @@ async fn instantiate_shell_from_args(
         .exit_on_nonzero_command_exit(args.exit_on_nonzero_command_exit)
         .disable_pathname_expansion(args.disable_pathname_expansion)
         .verbose(args.verbose)
-        .parser(parser_impl)
         .error_formatter(new_error_behavior(args))
         .shell_version(env!("CARGO_PKG_VERSION").to_string());
 
