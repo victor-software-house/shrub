@@ -5,7 +5,6 @@
 # `mise run check:structure -- --write-baseline`.
 
 [files]
-"shrub-core/src/namedoptions.rs" = 885
 "shrub-parser/src/parser/peg.rs" = 846
 "shrub-parser/src/word.rs" = 1349
 "xtask/src/e2e.rs" = 1239
