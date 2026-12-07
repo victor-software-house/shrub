@@ -218,7 +218,7 @@ impl Frame {
                     },
                 }))
             } else {
-                Some(existing_start.clone())
+                Some(Arc::clone(existing_start))
             }
         } else {
             pos.cloned()

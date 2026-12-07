@@ -38,6 +38,10 @@ impl builtins::Command for PrintfCommand {
             format(self.format_and_args.as_slice(), &mut result)?;
 
             // Convert to a string.
+            #[expect(
+                clippy::map_err_ignore,
+                reason = "`ErrorKind::PrintfInvalidUsage` holds a message, not a source"
+            )]
             let result_str = String::from_utf8(result)
                 .map_err(|_| ErrorKind::PrintfInvalidUsage("invalid UTF-8 output".into()))?;
 

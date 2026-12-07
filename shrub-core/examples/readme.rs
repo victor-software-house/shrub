@@ -17,7 +17,7 @@ async fn run() -> Result<()> {
         )
         .await?;
 
-    assert!(result.is_success());
+    assert!(result.is_success(), "the script exits with status 0");
     // readme:end
     Ok(())
 }

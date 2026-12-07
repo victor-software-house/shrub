@@ -109,20 +109,17 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
             if let Some(system_profile) = fs::get_system_profile_path() {
                 self.source_if_exists(system_profile, &params).await?;
             }
-            if let Some(home_path) = self.home_dir() {
-                if self.options.sh_mode {
-                    self.source_if_exists(home_path.join(".profile").as_path(), &params)
-                        .await?;
-                } else if !self
-                    .source_if_exists(home_path.join(".bash_profile").as_path(), &params)
-                    .await?
-                    && !self
-                        .source_if_exists(home_path.join(".bash_login").as_path(), &params)
+            if let Some(home_path) = self.home_dir()
+                && (self.options.sh_mode
+                    || (!self
+                        .source_if_exists(home_path.join(".bash_profile").as_path(), &params)
                         .await?
-                {
-                    self.source_if_exists(home_path.join(".profile").as_path(), &params)
-                        .await?;
-                }
+                        && !self
+                            .source_if_exists(home_path.join(".bash_login").as_path(), &params)
+                            .await?))
+            {
+                self.source_if_exists(home_path.join(".profile").as_path(), &params)
+                    .await?;
             }
         } else if self.options.interactive {
             match rc_behavior {

@@ -628,7 +628,6 @@ impl<'a> Iterator for Search<'a> {
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::fs;
-    use std::fs::File;
 
     use super::*;
 

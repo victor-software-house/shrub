@@ -114,7 +114,6 @@ fn normalize_source_span(value: &mut Value) {
 
 /// Convert a Program to a normalized JSON value with locations redacted
 #[cfg(feature = "winnow-parser")]
-#[expect(clippy::expect_used)]
 fn normalize_ast(program: &Program) -> Value {
     let mut value = serde_json::to_value(program).expect("Failed to serialize Program to JSON");
     redact_locations(&mut value);
@@ -132,7 +131,10 @@ pub(super) struct ParserConfig {
 /// - Without `winnow-parser`: returns only Peg
 /// - With `winnow-parser`: returns both Peg and Winnow
 pub(super) fn parser_configs() -> Vec<ParserConfig> {
-    #[expect(unused_mut)]
+    #[cfg_attr(
+        not(feature = "winnow-parser"),
+        expect(unused_mut, reason = "only the winnow parser configuration is pushed")
+    )]
     let mut configs = vec![ParserConfig {
         name: "peg",
         parser_impl: ParserImpl::Peg,

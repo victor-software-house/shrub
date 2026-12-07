@@ -284,11 +284,9 @@ fn columns(terminal: &impl Terminal) -> usize {
 }
 
 #[cfg(test)]
-#[expect(clippy::panic_in_result_fn, reason = "assertions in tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::collections::VecDeque;
-    use std::io;
     use std::io::ErrorKind;
     use std::time::Duration;
 

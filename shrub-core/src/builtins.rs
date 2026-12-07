@@ -1,10 +1,8 @@
 //! Facilities for implementing and managing builtins
 
 use std::ffi::OsString;
-use std::future::Future;
 use std::io::Write;
 use std::iter;
-use std::marker::Send;
 
 use clap::builder::{Styles, styling};
 pub use futures::future::BoxFuture;

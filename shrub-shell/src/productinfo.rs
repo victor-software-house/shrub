@@ -7,7 +7,6 @@ const PRODUCT_HOMEPAGE: &str = env!("CARGO_PKG_HOMEPAGE");
 const PRODUCT_REPO: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// The URI to display as the product's homepage.
-#[expect(clippy::const_is_empty)]
 pub(crate) const PRODUCT_DISPLAY_URI: &str = if PRODUCT_HOMEPAGE.is_empty() {
     PRODUCT_REPO
 } else {

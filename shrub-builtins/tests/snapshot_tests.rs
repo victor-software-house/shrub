@@ -16,7 +16,7 @@ use std::path::Path;
 use anyhow::{Result, anyhow};
 use pretty_assertions::assert_eq;
 use proptest::prelude::*;
-use proptest::test_runner::{Config, TestCaseError, TestRunner};
+use proptest::test_runner::{Config, TestRunner};
 use shrub_builtins::{BuiltinSet, ShellBuilderExt as _};
 use shrub_core::env::EnvironmentScope;
 use shrub_core::snapshot::{

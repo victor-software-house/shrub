@@ -17,8 +17,8 @@ use nix::sys::signal;
 pub(crate) use nix::sys::signal::Signal;
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet};
 use nix::sys::wait::{WaitPidFlag, WaitStatus};
+use nix::unistd;
 use nix::unistd::Pid;
-use nix::{libc, unistd};
 use tokio::signal::unix;
 use tokio::signal::unix::SignalKind;
 

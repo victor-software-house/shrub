@@ -20,7 +20,7 @@ let result = shell
     )
     .await?;
 
-assert!(result.is_success());
+assert!(result.is_success(), "the script exits with status 0");
 ```
 
 The [examples guide](docs/reference/examples.md) covers custom builtins, calling shell functions from Rust, and serializing a syntax tree.

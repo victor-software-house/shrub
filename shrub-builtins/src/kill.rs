@@ -110,38 +110,38 @@ impl builtins::Command for KillCommand {
 
         if self.list_signals {
             return print_signals(&context, self.args.as_ref());
-        } else {
-            let Some(pid_or_job_spec) = pid_or_job_spec else {
-                writeln!(context.stderr(), "{}: invalid usage", context.command_name)?;
-                return Ok(ExecutionExitCode::InvalidUsage.into());
-            };
+        }
 
-            if pid_or_job_spec.starts_with('%') {
-                // It's a job spec.
-                if let Some(job) = context.shell.jobs_mut().resolve_job_spec(pid_or_job_spec) {
-                    if signal_zero {
-                        job.check_signalable()?;
-                    } else {
-                        job.kill(trap_signal)?;
-                    }
+        let Some(pid_or_job_spec) = pid_or_job_spec else {
+            writeln!(context.stderr(), "{}: invalid usage", context.command_name)?;
+            return Ok(ExecutionExitCode::InvalidUsage.into());
+        };
+
+        if pid_or_job_spec.starts_with('%') {
+            // It's a job spec.
+            if let Some(job) = context.shell.jobs_mut().resolve_job_spec(pid_or_job_spec) {
+                if signal_zero {
+                    job.check_signalable()?;
                 } else {
-                    writeln!(
-                        context.stderr(),
-                        "{}: {}: no such job",
-                        context.command_name,
-                        pid_or_job_spec
-                    )?;
-                    return Ok(ExecutionResult::general_error());
+                    job.kill(trap_signal)?;
                 }
             } else {
-                let pid = int_utils::parse(pid_or_job_spec.as_str(), 10)?;
+                writeln!(
+                    context.stderr(),
+                    "{}: {}: no such job",
+                    context.command_name,
+                    pid_or_job_spec
+                )?;
+                return Ok(ExecutionResult::general_error());
+            }
+        } else {
+            let pid = int_utils::parse(pid_or_job_spec.as_str(), 10)?;
 
-                // It's a pid.
-                if signal_zero {
-                    sys::signal::check_signalable(pid)?;
-                } else {
-                    sys::signal::kill_process(pid, trap_signal)?;
-                }
+            // It's a pid.
+            if signal_zero {
+                sys::signal::check_signalable(pid)?;
+            } else {
+                sys::signal::kill_process(pid, trap_signal)?;
             }
         }
         Ok(ExecutionResult::success())

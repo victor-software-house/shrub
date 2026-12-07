@@ -73,7 +73,6 @@ impl ParserOptions {
 
 /// Information about the source of tokens.
 #[derive(Clone, Debug, Default)]
-#[expect(dead_code)]
 pub struct SourceInfo {
     /// The source of the tokens.
     pub source: String,

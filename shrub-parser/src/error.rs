@@ -25,8 +25,6 @@ pub enum ParseError {
 }
 
 #[cfg(feature = "diagnostics")]
-#[expect(clippy::cast_sign_loss)]
-#[expect(unused)] // Workaround unused warnings in nightly versions of the compiler
 pub(crate) mod miette {
     use miette::SourceOffset;
 

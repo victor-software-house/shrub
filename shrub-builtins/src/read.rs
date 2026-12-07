@@ -736,7 +736,6 @@ fn split_line_by_ifs(ifs: &str, line: &str, max_fields: Option<usize>) -> VecDeq
 #[cfg(test)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::io;
 
     use itertools::assert_equal;
 

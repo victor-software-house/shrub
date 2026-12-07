@@ -433,11 +433,7 @@ impl DeclareCommand {
                 // array[index]`. In such case, we ignore the
                 // index and treat it as a declaration of
                 // the array.
-                #[expect(
-                    clippy::unwrap_in_result,
-                    clippy::unwrap_used,
-                    reason = "regex is valid and should not fail"
-                )]
+                #[expect(clippy::unwrap_used, reason = "regex is valid and should not fail")]
                 static ARRAY_AND_INDEX_RE: LazyLock<fancy_regex::Regex> =
                     LazyLock::new(|| fancy_regex::Regex::new(r"^(.*?)\[(.*?)\]$").unwrap());
 

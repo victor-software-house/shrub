@@ -143,9 +143,9 @@ impl HelpCommand {
             colorized: stdout.is_terminal(),
         };
 
-        let content = (registration.content_func)(name, content_type, &options)?;
+        let help_text = (registration.content_func)(name, content_type, &options)?;
 
-        write!(stdout, "{content}")?;
+        write!(stdout, "{help_text}")?;
         stdout.flush()?;
 
         Ok(())

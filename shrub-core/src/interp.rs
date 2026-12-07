@@ -618,28 +618,28 @@ async fn wait_for_pipeline_processes_and_update_status(
 impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
     async fn execute_in_pipeline(
         &self,
-        mut pipeline_context: PipelineExecutionContext<'_, SE>,
+        mut context: PipelineExecutionContext<'_, SE>,
         mut params: ExecutionParameters,
     ) -> Result<ExecutionSpawnResult, error::Error> {
-        if pipeline_context.shell.options().do_not_execute_commands {
+        if context.shell.options().do_not_execute_commands {
             return Ok(ExecutionSpawnResult::Completed(ExecutionResult::success()));
         }
 
         // Updates the shell with information about the currently executing
         // command.
-        pipeline_context.shell.set_current_cmd(self);
+        context.shell.set_current_cmd(self);
 
         match self {
-            Self::Simple(simple) => simple.execute_in_pipeline(pipeline_context, params).await,
+            Self::Simple(simple) => simple.execute_in_pipeline(context, params).await,
             Self::Compound(compound, redirects) => {
                 // Set up any additional redirects.
                 if let Some(redirects) = redirects {
                     for redirect in &redirects.0 {
-                        setup_redirect(&mut pipeline_context.shell, &mut params, redirect).await?;
+                        setup_redirect(&mut context.shell, &mut params, redirect).await?;
                     }
                 }
 
-                match pipeline_context.shell {
+                match context.shell {
                     // An owned shell is a discarded clone, so this stage can
                     // run asynchronously. That lets the pipeline start readers
                     // before writers fill the pipe.
@@ -662,10 +662,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
                     }
                 }
             }
-            Self::Function(func) => Ok(func
-                .execute(&mut pipeline_context.shell, &params)
-                .await?
-                .into()),
+            Self::Function(func) => Ok(func.execute(&mut context.shell, &params).await?.into()),
         }
     }
 }
@@ -1899,6 +1896,10 @@ pub(crate) async fn setup_redirect(
                     if expanded.is_empty() {
                         // Nothing to do
                     } else if expanded.chars().all(|c: char| c.is_ascii_digit()) {
+                        #[expect(
+                            clippy::map_err_ignore,
+                            reason = "`ErrorKind::InvalidRedirection` has no place for a source"
+                        )]
                         let source_fd_num = expanded
                             .parse::<ShellFd>()
                             .map_err(|_| error::ErrorKind::InvalidRedirection)?;

@@ -176,6 +176,10 @@ impl EventsCommand {
     ) -> Result<ExecutionResult, shrub_core::Error> {
         let event_config = entry::get_event_config();
 
+        #[expect(
+            clippy::map_err_ignore,
+            reason = "`ErrorKind::Unimplemented` holds a message, not a source"
+        )]
         let mut event_config = event_config.try_lock().map_err(|_| {
             shrub_core::Error::from(shrub_core::ErrorKind::Unimplemented(
                 "Failed to acquire lock on event configuration",

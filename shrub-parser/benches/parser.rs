@@ -100,19 +100,12 @@ backtick=`echo (nested parens)`
 ";
 
     // Extended test expression benchmarks - various patterns
-    #[expect(dead_code)]
     const EXTENDED_TEST_SIMPLE: &str = "[[ -f file.txt ]]";
-    #[expect(dead_code)]
     const EXTENDED_TEST_BINARY: &str = "[[ $a == $b ]]";
-    #[expect(dead_code)]
     const EXTENDED_TEST_REGEX: &str = "[[ $str =~ ^[0-9]+$ ]]";
-    #[expect(dead_code)]
     const EXTENDED_TEST_COMPLEX_REGEX: &str = "[[ $input =~ ^(foo|bar)[0-9]+(baz|qux)$ ]]";
-    #[expect(dead_code)]
     const EXTENDED_TEST_LOGICAL: &str = "[[ -f file.txt && -r file.txt || -w other.txt ]]";
-    #[expect(dead_code)]
     const EXTENDED_TEST_NESTED: &str = "[[ ( -f $file && -r $file ) || ( -d $dir && -x $dir ) ]]";
-    #[expect(dead_code)]
     const EXTENDED_TEST_COMPLEX: &str =
         "[[ ! ( $a -eq 5 && $b -gt 10 ) || ( $c =~ pattern && -f $file ) ]]";
 
@@ -153,9 +146,9 @@ backtick=`echo (nested parens)`
         });
 
         // Sample script (for loop) benchmarks
-        let sample_tokens = uncached_tokenize(SAMPLE_SCRIPT);
+        let for_loop_tokens = uncached_tokenize(SAMPLE_SCRIPT);
         c.bench_function("parse_peg_for_loop", |b| {
-            b.iter(|| parse_peg(&sample_tokens));
+            b.iter(|| parse_peg(&for_loop_tokens));
         });
         #[cfg(feature = "winnow-parser")]
         c.bench_function("parse_winnow_str_for_loop", |b| {

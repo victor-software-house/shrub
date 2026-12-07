@@ -22,8 +22,8 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     ///
     /// # Arguments
     ///
-    /// * `item` - The history item to save.
-    fn save(&mut self, item: reedline::HistoryItem) -> reedline::Result<reedline::HistoryItem> {
+    /// * `h` - The history item to save.
+    fn save(&mut self, h: reedline::HistoryItem) -> reedline::Result<reedline::HistoryItem> {
         //
         // TODO(history): Evaluate a way to rationalize between this and the
         // shared history saving. For now, we need to do nothing here to
@@ -45,7 +45,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
         //     item.id = Some(reedline::HistoryItemId(id));
         // }
 
-        Ok(item)
+        Ok(h)
     }
 
     /// Loads a history item by its ID.
@@ -144,12 +144,12 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     ///
     /// # Arguments
     ///
-    /// * `id` - The ID of the history item to delete.
-    fn delete(&mut self, id: reedline::HistoryItemId) -> reedline::Result<()> {
+    /// * `h` - The ID of the history item to delete.
+    fn delete(&mut self, h: reedline::HistoryItemId) -> reedline::Result<()> {
         let mut shell = self.lock_shell();
 
         get_shell_history_mut(&mut shell)?
-            .delete_item_by_id(id.0)
+            .delete_item_by_id(h.0)
             .map_err(shrub_error_to_reedline)
     }
 
@@ -292,7 +292,6 @@ mod tests {
     use std::sync::Arc;
 
     use reedline::History as _;
-    use shrub_core::history::Item;
     use tokio::sync::Mutex;
 
     use super::*;

@@ -25,7 +25,6 @@ use std::ptr;
 use std::{env, io};
 
 #[cfg(not(target_os = "android"))]
-use nix::libc;
 use nix::unistd;
 use nix::unistd::AccessFlags;
 
@@ -157,7 +156,13 @@ pub fn get_default_standard_utils_paths() -> Vec<PathBuf> {
     }
 }
 
-#[expect(clippy::unnecessary_wraps)]
+#[cfg_attr(
+    target_os = "android",
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "the Android path is a constant and cannot fail"
+    )
+)]
 fn confstr_cs_path() -> Result<Option<PathBuf>, io::Error> {
     #[cfg(target_os = "android")]
     {
@@ -354,7 +359,6 @@ pub const fn normalize_path_separators(s: &str) -> Cow<'_, str> {
 /// possibly-different `PathBuf`.
 #[must_use]
 pub fn resolve_executable(path: PathBuf) -> Option<PathBuf> {
-    use crate::sys::fs::PathExt;
     path.as_path().executable().then_some(path)
 }
 

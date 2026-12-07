@@ -11,8 +11,6 @@ pub enum ShellInvocation {
     /// Execute the shell binary directly.
     #[default]
     ExecShellBinary,
-    /// Execute a script file.
-    ExecScript(String),
 }
 
 /// A file to create in the test's temporary directory.

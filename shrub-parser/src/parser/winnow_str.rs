@@ -1,6 +1,6 @@
 //! String-based winnow parser
 
-use winnow::error::{ContextError, ErrMode};
+use winnow::error::{ContextError, ErrMode, StrContext};
 
 use crate::ast;
 use crate::parser::{ParserOptions, SourceInfo};
@@ -14,15 +14,16 @@ type PError = ErrMode<ContextError>;
 ///
 /// # Errors
 ///
-/// No error is returned yet; see Panics.
-///
-/// # Panics
-///
-/// Always panics, because the winnow string parser is not yet implemented.
+/// Always returns [`ErrMode::Cut`], because the winnow string parser is not
+/// yet implemented.
 pub fn parse_program(
     _input: &str,
     _options: &ParserOptions,
     _source_info: &SourceInfo,
 ) -> Result<ast::Program, PError> {
-    unimplemented!("winnow string parser is not yet implemented")
+    let mut error = ContextError::new();
+    error.push(StrContext::Label(
+        "request: the winnow string parser is not yet implemented",
+    ));
+    Err(ErrMode::Cut(error))
 }

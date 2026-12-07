@@ -1,5 +1,6 @@
 use std::io::{IsTerminal as _, Write as _};
 use std::ops::ControlFlow;
+use std::sync::Arc;
 use std::{env, io};
 
 use shrub_core::results::ExecutionControlFlow;
@@ -117,7 +118,7 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
         };
 
         Ok(Self {
-            shell: shell.clone(),
+            shell: Arc::clone(shell),
             input,
             terminal_integration,
             _terminal_control: terminal_control,
@@ -452,9 +453,9 @@ impl TerminalEnvironment for HostEnvironment {
     ///
     /// # Arguments
     ///
-    /// * `name` - The name of the environment variable to get.
-    fn get_env_var(&self, name: &str) -> Option<String> {
-        env::var(name).ok()
+    /// * `key` - The name of the environment variable to get.
+    fn get_env_var(&self, key: &str) -> Option<String> {
+        env::var(key).ok()
     }
 }
 
@@ -462,9 +463,6 @@ impl TerminalEnvironment for HostEnvironment {
 #[expect(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::io;
-    use std::sync::Arc;
-
     use tokio::sync::Mutex;
 
     use super::*;

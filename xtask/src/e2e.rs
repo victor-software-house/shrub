@@ -1030,6 +1030,10 @@ fn discover_e2e_apps(e2e_dir: &Path, include_opt_in: bool) -> Result<Vec<String>
             continue;
         }
         if entry.path().join("Dockerfile").is_file() {
+            #[expect(
+                clippy::map_err_ignore,
+                reason = "`OsString` is not an `Error`, so it cannot be a source"
+            )]
             apps.push(
                 entry
                     .file_name()

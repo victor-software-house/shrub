@@ -118,6 +118,10 @@ impl FromStr for TrapSignal {
 // from a signal number
 impl TryFrom<i32> for TrapSignal {
     type Error = error::Error;
+    #[expect(
+        clippy::map_err_ignore,
+        reason = "`ErrorKind::InvalidSignal` holds a message, not a source"
+    )]
     fn try_from(value: i32) -> Result<Self, Self::Error> {
         // NOTE: DEBUG and ERR are real-time signals, defined based on NSIG or
         // SIGRTMAX (is not available on bsd-like systems),
@@ -136,8 +140,11 @@ impl TryFrom<i32> for TrapSignal {
 // from a signal name
 impl TryFrom<&str> for TrapSignal {
     type Error = error::Error;
+    #[expect(
+        clippy::map_err_ignore,
+        reason = "`ErrorKind::InvalidSignal` holds a message, not a source"
+    )]
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        #[expect(unused_mut, reason = "only mutated on some platforms")]
         let mut s = value.to_ascii_uppercase();
 
         Ok(match s.as_str() {

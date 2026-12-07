@@ -1062,10 +1062,16 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
         // or pop: tokens are only read from the input (and so
         // expansions only consumed) once the queue is empty, and
         // consuming one leaves it empty.
-        debug_assert!(self.cross_state.queued_tokens.is_empty());
+        debug_assert!(
+            self.cross_state.queued_tokens.is_empty(),
+            "no tokens may be queued when an expansion frame is pushed"
+        );
         let enclosing = mem::replace(&mut self.cross_state.frame, frame);
         let result = self.consume_expansion_contents(state, expansion);
-        debug_assert!(result.is_err() || self.cross_state.queued_tokens.is_empty());
+        debug_assert!(
+            result.is_err() || self.cross_state.queued_tokens.is_empty(),
+            "consuming an expansion must leave no tokens queued"
+        );
         self.cross_state.frame = enclosing;
         result
     }
@@ -1168,7 +1174,6 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
     /// it to `state`'s token. `in_double_quotes` says whether `c` is inside
     /// double quotes, which `state` doesn't always track (e.g., within an
     /// extglob pattern).
-    #[expect(clippy::unwrap_in_result)]
     fn consume_dollar_or_backquote(
         &mut self,
         state: &mut TokenParseState,
@@ -1313,7 +1318,6 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
     #[expect(clippy::if_same_then_else)]
     #[expect(clippy::panic_in_result_fn)]
     #[expect(clippy::too_many_lines)]
-    #[expect(clippy::unwrap_in_result)]
     pub(crate) fn next_token(&mut self) -> Result<TokenizeResult, TokenizerError> {
         let mut state = TokenParseState::new(&self.cross_state.cursor);
         let mut result: Option<TokenizeResult> = None;
@@ -1499,7 +1503,10 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                     self.consume_char()?;
                     state.append_char(c);
                 } else {
-                    assert!(state.started_token());
+                    assert!(
+                        state.started_token(),
+                        "an operator character is only reached after a token has started"
+                    );
 
                     //
                     // N.B. If the completed operator indicates a here-document,

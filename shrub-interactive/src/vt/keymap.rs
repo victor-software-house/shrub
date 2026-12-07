@@ -301,7 +301,6 @@ impl interfaces::KeyBindings for VtKeyBindings {
 #[expect(clippy::panic_in_result_fn, reason = "assertions in tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::io;
 
     use interfaces::KeyBindings as _;
 

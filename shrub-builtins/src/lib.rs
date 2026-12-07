@@ -252,12 +252,16 @@ macro_rules! minus_or_plus_flag_arg {
         }
 
         impl $struct_name {
-            #[expect(dead_code, reason = "may not be used in all macro instantiations")]
-            pub const fn is_some(&self) -> bool {
+            #[expect(
+                clippy::allow_attributes,
+                reason = "an expectation fails in the expansions that call the method"
+            )]
+            #[allow(dead_code, reason = "only some expansions of this macro call it")]
+            pub(crate) const fn is_some(&self) -> bool {
                 self._enable || self._disable
             }
 
-            pub const fn to_bool(&self) -> Option<bool> {
+            pub(crate) const fn to_bool(&self) -> Option<bool> {
                 match (self._enable, self._disable) {
                     (true, false) => Some(true),
                     (false, true) => Some(false),

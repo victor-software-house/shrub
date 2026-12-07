@@ -30,12 +30,12 @@ impl ChildProcess {
     pub fn new(
         child: sys::process::Child,
         pid: Option<sys::process::ProcessId>,
-        pgid: Option<sys::process::ProcessId>,
+        group_id: Option<sys::process::ProcessId>,
     ) -> Self {
         Self {
             exec_future: Box::pin(child.wait_with_output()),
             pid,
-            pgid,
+            pgid: group_id,
         }
     }
 
@@ -59,9 +59,21 @@ impl ChildProcess {
     /// [`error::ErrorKind::IoError`] if registering the signal listeners,
     /// checking for a stopped child, or waiting on the child fails.
     pub async fn wait(&mut self) -> Result<ProcessWaitResult, error::Error> {
-        #[expect(unused_mut, reason = "only mutated on some platforms")]
+        #[cfg_attr(
+            not(unix),
+            expect(
+                unused_mut,
+                reason = "only the unix signal listener's `recv` takes `&mut self`"
+            )
+        )]
         let mut sigtstp = sys::signal::tstp_signal_listener()?;
-        #[expect(unused_mut, reason = "only mutated on some platforms")]
+        #[cfg_attr(
+            not(unix),
+            expect(
+                unused_mut,
+                reason = "only the unix signal listener's `recv` takes `&mut self`"
+            )
+        )]
         let mut sigchld = sys::signal::chld_signal_listener()?;
 
         // The child may have stopped before there were listeners to hear about
@@ -72,7 +84,6 @@ impl ChildProcess {
             return Ok(ProcessWaitResult::Stopped);
         }
 
-        #[expect(clippy::ignored_unit_patterns)]
         loop {
             tokio::select! {
                 output = &mut self.exec_future => {

@@ -72,7 +72,10 @@ pub fn install(commands: HashMap<String, BundledFn>) {
 /// once, before [`maybe_dispatch`], so both the dispatch fast path and the
 /// shell's shim builtins see a populated registry.
 pub fn install_default_providers() {
-    #[expect(unused_mut)]
+    #[cfg_attr(
+        not(feature = "experimental-bundled-coreutils"),
+        expect(unused_mut, reason = "only the bundled coreutils extend the map")
+    )]
     let mut commands: HashMap<String, BundledFn> = HashMap::new();
 
     #[cfg(feature = "experimental-bundled-coreutils")]
@@ -116,7 +119,7 @@ pub fn maybe_dispatch() -> Option<i32> {
     // argv (with the name itself supplied as argv[0] to match the convention
     // `uutils` and most CLI tools expect).
     let rest: Vec<OsString> = raw.collect();
-    let Some((name, args)) = rest.split_first() else {
+    let Some((name, command_args)) = rest.split_first() else {
         eprintln!("shrub: {DISPATCH_FLAG} requires a command name");
         return Some(exit_code(ExecutionExitCode::InvalidUsage));
     };
@@ -134,9 +137,9 @@ pub fn maybe_dispatch() -> Option<i32> {
         return Some(exit_code(ExecutionExitCode::NotFound));
     };
 
-    let mut argv: Vec<OsString> = Vec::with_capacity(1 + args.len());
+    let mut argv: Vec<OsString> = Vec::with_capacity(1 + command_args.len());
     argv.push(name.clone());
-    argv.extend(args.iter().cloned());
+    argv.extend(command_args.iter().cloned());
 
     Some(func(argv))
 }

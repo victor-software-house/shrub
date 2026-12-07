@@ -700,7 +700,6 @@ fn get_bash_source_value(shell: &dyn ShellState) -> ShellValue {
 /// explicit positional arguments contributes its own name (the path passed to
 /// `.`/`source`) as a single argument, matching bash.
 fn frame_bash_args(frame: &Frame, extdebug: bool) -> Option<Cow<'_, [String]>> {
-    use std::borrow::Cow;
     match &frame.frame_type {
         FrameType::Script(call) => {
             if matches!(call.call_type, ScriptCallType::Source) && frame.args.is_empty() {

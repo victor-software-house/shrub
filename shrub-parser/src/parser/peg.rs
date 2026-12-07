@@ -681,6 +681,10 @@ peg::parser! {
                 Ok((parsed, ast::Word::with_location(&all_as_word, &loc)))
             } /
             [Token::Word(w, l)] {?
+                #[expect(
+                    clippy::map_err_ignore,
+                    reason = "the error type is `&'static str`, which has no place for a source"
+                )]
                 let mut parsed = word::parse_scalar_assignment(w.as_str(), parser_options).map_err(|_| "not assignment word")?;
                 parsed.loc = l.clone();
                 Ok((parsed, ast::Word::with_location(w, l)))
@@ -715,7 +719,12 @@ peg::parser! {
                 // `echo 99999999999999999999>&1` overflows. Decline the rule
                 // instead of unwrapping, so the token is reconsidered as an
                 // ordinary word rather than panicking the parser.
-                w.parse().map_err(|_| "io number out of range")
+                #[expect(
+                    clippy::map_err_ignore,
+                    reason = "the error type is `&'static str`, which has no place for a source"
+                )]
+                let io_number = w.parse().map_err(|_| "io number out of range")?;
+                Ok(io_number)
             }
 
         //
@@ -815,11 +824,11 @@ impl<'a> peg::ParseSlice<'a> for Tokens<'a> {
     /// synthetic here-document end-tag tokens), the gap check evaluates
     /// false and no space is inserted — a safe degradation to the previous
     /// behavior, which also omitted spaces between non-word tokens.
-    fn parse_slice(&'a self, start: usize, end: usize) -> Self::Slice {
+    fn parse_slice(&'a self, p1: usize, p2: usize) -> Self::Slice {
         let mut result = String::new();
         let mut prev_end_index: Option<usize> = None;
 
-        for token in &self.tokens[start..end] {
+        for token in &self.tokens[p1..p2] {
             let loc = token.location();
 
             if let Some(prev_end) = prev_end_index

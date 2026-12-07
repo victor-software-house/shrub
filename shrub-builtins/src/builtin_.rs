@@ -9,8 +9,8 @@ pub(crate) struct BuiltinCommand {
 }
 
 impl builtins::DeclarationCommand for BuiltinCommand {
-    fn set_declarations(&mut self, args: Vec<shrub_core::CommandArg>) {
-        self.args = args;
+    fn set_declarations(&mut self, declarations: Vec<shrub_core::CommandArg>) {
+        self.args = declarations;
     }
 }
 

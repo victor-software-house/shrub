@@ -27,12 +27,13 @@ fn example_snippet() -> Option<String> {
     let example = normalized(EXAMPLE);
     let (_, rest) = example.split_once("// readme:start\n")?;
     let (body, _) = rest.split_once("    // readme:end")?;
-    let body = body
+    let mut body = body
         .lines()
         .map(|line| line.strip_prefix("    ").unwrap_or(line))
         .collect::<Vec<_>>()
         .join("\n");
-    Some(body + "\n")
+    body.push('\n');
+    Some(body)
 }
 
 #[test]

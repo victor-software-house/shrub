@@ -9,7 +9,7 @@ pub(crate) struct Formatter {
 impl ErrorFormatter for Formatter {
     fn format_error(
         &self,
-        err: &error::Error,
+        error: &error::Error,
         _shell: &shrub_core::Shell<impl shrub_core::ShellExtensions>,
     ) -> String {
         let prefix = if self.use_color {
@@ -18,6 +18,6 @@ impl ErrorFormatter for Formatter {
             "error: "
         };
 
-        std::format!("{prefix}{err:#}\n")
+        std::format!("{prefix}{error:#}\n")
     }
 }

@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::{mem, thread};
 
 use nu_ansi_term::Style;
@@ -69,16 +70,16 @@ impl ReedlineInputBackend {
         // Create helper objects that implement reedline traits; each will
         // hold a reference to the shell.
         let completer = completer::ReedlineCompleter {
-            shell: shell_ref.clone(),
+            shell: Arc::clone(shell_ref),
         };
         let validator = validator::ReedlineValidator {
-            shell: shell_ref.clone(),
+            shell: Arc::clone(shell_ref),
         };
         let syntax_highlighter = highlighter::ReedlineHighlighter {
-            shell: shell_ref.clone(),
+            shell: Arc::clone(shell_ref),
         };
         let history = history::ReedlineHistory {
-            shell: shell_ref.clone(),
+            shell: Arc::clone(shell_ref),
         };
 
         // Set up completion menu. Set an empty marker to avoid the

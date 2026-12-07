@@ -239,7 +239,10 @@ async fn run_async(
     let selected_backend = args.input_backend.unwrap_or(default_backend);
 
     // Build UI options by merging config file with CLI args.
-    #[expect(unused_variables, reason = "not used when no backend features enabled")]
+    #[cfg_attr(
+        not(any(reedline_backend, basic_backend, minimal_backend, vt_backend)),
+        expect(unused_variables, reason = "only the input backends read the options")
+    )]
     let ui_options = file_config.to_ui_options(&args);
 
     let result = match selected_backend {

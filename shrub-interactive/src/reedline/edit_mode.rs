@@ -34,7 +34,7 @@ impl MutableEditMode {
     }
 
     pub(super) fn bindings(&self) -> Arc<Mutex<UpdatableBindings>> {
-        self.inner.clone()
+        Arc::clone(&self.inner)
     }
 }
 

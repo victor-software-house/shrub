@@ -241,9 +241,9 @@ pub struct GenerationOptions {
 
 impl FromIterator<CompleteOption> for GenerationOptions {
     /// Returns options with just the given ones enabled.
-    fn from_iter<I: IntoIterator<Item = CompleteOption>>(options: I) -> Self {
+    fn from_iter<I: IntoIterator<Item = CompleteOption>>(iter: I) -> Self {
         Self {
-            enabled: options.into_iter().collect(),
+            enabled: iter.into_iter().collect(),
         }
     }
 }

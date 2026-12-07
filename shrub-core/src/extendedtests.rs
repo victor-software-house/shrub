@@ -10,7 +10,6 @@ use crate::{
     namedoptions, patterns,
 };
 
-#[expect(clippy::double_must_use)]
 #[async_recursion::async_recursion]
 pub(crate) async fn eval_extended_test_expr(
     expr: &ast::ExtendedTestExpr,

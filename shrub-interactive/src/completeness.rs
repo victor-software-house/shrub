@@ -17,7 +17,13 @@ use shrub_core::Shell;
 ///
 /// * `shell_ref` - The shell whose parsing options should be used.
 /// * `input` - The input accumulated so far.
-#[expect(dead_code)]
+#[cfg_attr(
+    not(any(reedline_backend, feature = "minimal")),
+    expect(
+        dead_code,
+        reason = "only the reedline and minimal backends check for incomplete input"
+    )
+)]
 pub(crate) fn needs_more_input(
     shell_ref: &crate::ShellRef<impl shrub_core::ShellExtensions>,
     input: &str,
@@ -31,7 +37,13 @@ pub(crate) fn needs_more_input(
 }
 
 /// Returns whether more input is needed, given an already-acquired shell.
-#[expect(dead_code)]
+#[cfg_attr(
+    all(not(test), not(any(reedline_backend, feature = "minimal"))),
+    expect(
+        dead_code,
+        reason = "only the reedline and minimal backends check for incomplete input"
+    )
+)]
 fn needs_more_input_locked(shell: &Shell<impl shrub_core::ShellExtensions>, input: &str) -> bool {
     match shell.parse_string(input) {
         // Mid-token: unclosed quotes, unterminated here documents, and the

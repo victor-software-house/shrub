@@ -145,7 +145,6 @@ impl builtins::Command for BindCommand {
 }
 
 impl BindCommand {
-    #[expect(clippy::too_many_lines)]
     async fn execute_impl(
         &self,
         bindings: &Arc<Mutex<dyn interfaces::KeyBindings>>,
@@ -303,7 +302,6 @@ fn parse_key_sequence_and_shell_command(input: &str) -> Result<(KeySequence, Str
 }
 
 #[derive(Debug)]
-#[expect(dead_code, reason = "not all variants implemented yet")]
 enum BindableReadlineTarget {
     Function(InputFunction),
     Macro(KeySequence),

@@ -47,7 +47,6 @@ impl SourcePosition {
 
 #[cfg(feature = "diagnostics")]
 impl From<&SourcePosition> for miette::SourceOffset {
-    #[expect(clippy::cast_sign_loss)]
     fn from(position: &SourcePosition) -> Self {
         position.index.into()
     }
@@ -91,8 +90,8 @@ impl SourceSpan {
     }
     pub(crate) fn within(start: &Self, end: &Self) -> Self {
         Self {
-            start: start.start.clone(),
-            end: end.end.clone(),
+            start: Arc::clone(&start.start),
+            end: Arc::clone(&end.end),
         }
     }
 }

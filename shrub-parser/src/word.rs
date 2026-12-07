@@ -685,6 +685,10 @@ pub(crate) fn parse_array_assignment(
     elements: &[&String],
     options: &ParserOptions,
 ) -> Result<ast::Assignment, &'static str> {
+    #[expect(
+        clippy::map_err_ignore,
+        reason = "the error type is `&'static str`, which has no place for a source"
+    )]
     let (assignment_name, append) =
         expansion_parser::name_equals(word, options).map_err(|_| "not array assignment word")?;
 
@@ -748,6 +752,10 @@ fn parse_array_elements<'a>(
     elements
         .into_iter()
         .map(|element| {
+            #[expect(
+                clippy::map_err_ignore,
+                reason = "the error type is `&'static str`, which has no place for a source"
+            )]
             let (key, value) = expansion_parser::literal_array_element(element, options)
                 .map_err(|_| "invalid array element in literal")?;
             Ok((
@@ -1345,7 +1353,6 @@ mod tests {
     use pretty_assertions::assert_matches;
 
     use super::*;
-    use crate::tokenizer;
 
     #[derive(serde::Serialize, serde::Deserialize)]
     struct ParseTestResults<'a> {

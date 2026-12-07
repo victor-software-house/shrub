@@ -1,4 +1,5 @@
 use std::io::Write;
+use std::path::PathBuf;
 
 use clap::Parser;
 use shrub_core::{ExecutionResult, builtins};
@@ -65,7 +66,7 @@ impl builtins::Command for DirsCommand {
                         .directory_stack()
                         .iter()
                         .rev()
-                        .map(std::path::PathBuf::as_path),
+                        .map(PathBuf::as_path),
                 )
                 .collect::<Vec<_>>();
 

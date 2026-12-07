@@ -1064,7 +1064,6 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         }
     }
 
-    #[expect(clippy::double_must_use)]
     #[async_recursion::async_recursion]
     async fn expand_word_piece(
         &mut self,
@@ -2354,7 +2353,6 @@ mod tests {
     use anyhow::Result;
 
     use super::*;
-    use crate::shell::Shell;
 
     #[tokio::test]
     async fn test_full_expansion() -> Result<()> {

@@ -491,7 +491,7 @@ fn visible_text(s: &str) -> String {
 #[expect(clippy::panic_in_result_fn, reason = "assertions in tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
-    use std::{io, str};
+    use std::str;
 
     use super::*;
 

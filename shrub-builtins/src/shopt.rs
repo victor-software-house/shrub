@@ -35,7 +35,6 @@ pub(crate) struct ShoptCommand {
 impl builtins::Command for ShoptCommand {
     type Error = shrub_core::Error;
 
-    #[expect(clippy::too_many_lines)]
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
