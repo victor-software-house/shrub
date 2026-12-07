@@ -768,8 +768,11 @@ peg::parser! {
         rule traced<T>(e: rule<T>) -> T =
             &(input:$([_]*) {
                 #[cfg(shrub_peg_trace)]
-                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-                println!("[PEG_INPUT_START]\n{input}\n[PEG_TRACE_START]");
+                {
+                    println!("[PEG_INPUT_START]");
+                    println!("{input}");
+                    println!("[PEG_TRACE_START]");
+                }
             })
             e:e()? {?
                 #[cfg(shrub_peg_trace)]
