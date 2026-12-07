@@ -12,7 +12,6 @@ pub(crate) struct TerminalIntegration {
     term: term_detection::TerminalInfo,
 }
 
-#[expect(dead_code)]
 impl TerminalIntegration {
     /// Starts terminal integration, emitting the sequence that announces it,
     /// and returns the utility the interactive loop reports events to.
@@ -173,6 +172,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted before the
     /// continuation prompt.
+    #[expect(dead_code, reason = "no backend marks continuation lines with OSC 633")]
     pub(crate) fn pre_input_line_continuation(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;F\x1b\\".into()
@@ -183,6 +183,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted after the
     /// input line continuation.
+    #[expect(dead_code, reason = "no backend marks continuation lines with OSC 633")]
     pub(crate) fn post_input_line_continuation(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;G\x1b\\".into()
@@ -193,6 +194,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted before the
     /// right-side prompt.
+    #[expect(dead_code, reason = "no backend marks the right prompt with OSC 633")]
     pub(crate) fn pre_right_prompt(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;H\x1b\\".into()
@@ -203,6 +205,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted after the
     /// right-side prompt.
+    #[expect(dead_code, reason = "no backend marks the right prompt with OSC 633")]
     pub(crate) fn post_right_prompt(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;I\x1b\\".into()
@@ -221,7 +224,7 @@ fn osc_633_escape(command: &str) -> String {
         match c {
             // Escape ASCII control characters (< 0x1f, i.e., < 31)
             '\x00'..='\x1e' => {
-                let _ = write!(result, r"\x{:02x}", c as u8);
+                let _ = write!(result, r"\x{:02x}", u32::from(c));
             }
             // Escape backslash with an extra prefixed backslash
             '\\' => result.push_str(r"\\"),

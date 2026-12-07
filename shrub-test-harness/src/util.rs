@@ -34,6 +34,10 @@ pub fn get_host_os_id() -> Option<String> {
 /// `read: "..."`, that is, lacks the opening `read: "` prefix or the closing
 /// quote.
 #[cfg(pty)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "expectrl logs each read as `read: \"...\"`, as documented under Panics"
+)]
 pub fn read_expectrl_log(log: Vec<u8>) -> Result<String> {
     let output_str = String::from_utf8(log)?;
     let output: String = output_str
@@ -58,6 +62,10 @@ pub fn read_expectrl_log(log: Vec<u8>) -> Result<String> {
 /// logging does not produce.
 pub fn make_expectrl_output_readable<S: AsRef<str>>(output: S) -> String {
     // Unescape the escaping done by expectrl's logging mechanism.
+    #[expect(
+        clippy::unwrap_used,
+        reason = "expectrl's logging writes only valid escape sequences"
+    )]
     let unescaped = output.as_ref().to_unescaped().unwrap().to_string();
 
     // Remove VT escape sequences.

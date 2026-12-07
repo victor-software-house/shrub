@@ -87,11 +87,11 @@ impl reedline::Highlighter for PlainTextHighlighter {
 }
 
 impl<SE: shrub_core::ShellExtensions> reedline::Highlighter for ReedlineHighlighter<SE> {
-    #[expect(clippy::significant_drop_tightening)]
     fn highlight(&self, line: &str, cursor: usize) -> reedline::StyledText {
         let shell = task::block_in_place(|| Handle::current().block_on(self.shell.lock()));
 
         let highlighted = highlighting::highlight_command(shell.as_ref(), line, cursor);
+        drop(shell);
 
         let mut styled = reedline::StyledText::new();
         for (kind, text) in highlighted.iter() {

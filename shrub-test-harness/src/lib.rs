@@ -18,7 +18,6 @@
 //!    against expectations. Both must pass for the test to succeed.
 
 #![cfg(any(unix, windows))]
-#![allow(clippy::unwrap_used)]
 
 mod comparison;
 mod config;

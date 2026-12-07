@@ -263,6 +263,10 @@ impl<'a> LineEditor<'a> {
     /// * `history` - The history to browse and search.
     /// * `out` - The terminal.
     /// * `columns` - The terminal's width.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per input function, naming those this editor does not perform"
+    )]
     pub(super) fn perform(
         &mut self,
         function: &InputFunction,
@@ -301,7 +305,161 @@ impl<'a> LineEditor<'a> {
             F::ReverseSearchHistory => self.start_search(),
             F::ClearScreen => self.clear_screen(out, columns)?,
             F::Abort => self.bell(out)?,
-            _ => {}
+            F::AliasExpandLine
+            | F::ArrowKeyPrefix
+            | F::BackwardByte
+            | F::BackwardKillLine
+            | F::BashViComplete
+            | F::BracketedPasteBegin
+            | F::ShrubAcceptHint
+            | F::ShrubAcceptHintWord
+            | F::CallLastKbdMacro
+            | F::CapitalizeWord
+            | F::CharacterSearch
+            | F::CharacterSearchBackward
+            | F::ClearDisplay
+            | F::Complete
+            | F::CompleteCommand
+            | F::CompleteFilename
+            | F::CompleteHostname
+            | F::CompleteIntoBraces
+            | F::CompleteUsername
+            | F::CompleteVariable
+            | F::CopyBackwardWord
+            | F::CopyForwardWord
+            | F::CopyRegionAsKill
+            | F::DabbrevExpand
+            | F::DeleteCharOrList
+            | F::DeleteHorizontalSpace
+            | F::DigitArgument
+            | F::DisplayShellVersion
+            | F::DoLowercaseVersion
+            | F::DowncaseWord
+            | F::DumpFunctions
+            | F::DumpMacros
+            | F::DumpVariables
+            | F::DynamicCompleteHistory
+            | F::EditAndExecuteCommand
+            | F::EmacsEditingMode
+            | F::EndKbdMacro
+            | F::ExchangePointAndMark
+            | F::ExecuteNamedCommand
+            | F::ExportCompletions
+            | F::FetchHistory
+            | F::ForwardBackwardDeleteChar
+            | F::ForwardByte
+            | F::ForwardSearchHistory
+            | F::GlobCompleteWord
+            | F::GlobExpandWord
+            | F::GlobListExpansions
+            | F::HistoryAndAliasExpandLine
+            | F::HistoryExpandLine
+            | F::HistorySearchBackward
+            | F::HistorySearchForward
+            | F::HistorySubstringSearchBackward
+            | F::HistorySubstringSearchForward
+            | F::InsertComment
+            | F::InsertCompletions
+            | F::InsertLastArgument
+            | F::KillRegion
+            | F::KillWholeLine
+            | F::MagicSpace
+            | F::MenuComplete
+            | F::MenuCompleteBackward
+            | F::NextScreenLine
+            | F::NonIncrementalForwardSearchHistory
+            | F::NonIncrementalForwardSearchHistoryAgain
+            | F::NonIncrementalReverseSearchHistory
+            | F::NonIncrementalReverseSearchHistoryAgain
+            | F::OldMenuComplete
+            | F::OperateAndGetNext
+            | F::OverwriteMode
+            | F::PossibleCommandCompletions
+            | F::PossibleCompletions
+            | F::PossibleFilenameCompletions
+            | F::PossibleHostnameCompletions
+            | F::PossibleUsernameCompletions
+            | F::PossibleVariableCompletions
+            | F::PreviousScreenLine
+            | F::PrintLastKbdMacro
+            | F::QuotedInsert
+            | F::ReReadInitFile
+            | F::RedrawCurrentLine
+            | F::RevertLine
+            | F::SelfInsert
+            | F::SetMark
+            | F::ShellBackwardKillWord
+            | F::ShellBackwardWord
+            | F::ShellExpandLine
+            | F::ShellForwardWord
+            | F::ShellKillWord
+            | F::ShellTransposeWords
+            | F::SkipCsiSequence
+            | F::SpellCorrectWord
+            | F::StartKbdMacro
+            | F::TabInsert
+            | F::TildeExpand
+            | F::TransposeWords
+            | F::TtyStatus
+            | F::Undo
+            | F::UniversalArgument
+            | F::UnixFilenameRubout
+            | F::UpcaseWord
+            | F::ViAppendEol
+            | F::ViAppendMode
+            | F::ViArgDigit
+            | F::ViBWord
+            | F::ViBackToIndent
+            | F::ViBackwardBigword
+            | F::ViBackwardWord
+            | F::ViBword
+            | F::ViChangeCase
+            | F::ViChangeChar
+            | F::ViChangeTo
+            | F::ViCharSearch
+            | F::ViColumn
+            | F::ViComplete
+            | F::ViDelete
+            | F::ViDeleteTo
+            | F::ViEWord
+            | F::ViEditAndExecuteCommand
+            | F::ViEditingMode
+            | F::ViEndBigword
+            | F::ViEndWord
+            | F::ViEofMaybe
+            | F::ViEword
+            | F::ViFWord
+            | F::ViFetchHistory
+            | F::ViFirstPrint
+            | F::ViForwardBigword
+            | F::ViForwardWord
+            | F::ViFword
+            | F::ViGotoMark
+            | F::ViInsertBeg
+            | F::ViInsertionMode
+            | F::ViMatch
+            | F::ViMovementMode
+            | F::ViNextWord
+            | F::ViOverstrike
+            | F::ViOverstrikeDelete
+            | F::ViPrevWord
+            | F::ViPut
+            | F::ViRedo
+            | F::ViReplace
+            | F::ViRubout
+            | F::ViSearch
+            | F::ViSearchAgain
+            | F::ViSetMark
+            | F::ViSubst
+            | F::ViTildeExpand
+            | F::ViUndo
+            | F::ViUnixWordRubout
+            | F::ViYankArg
+            | F::ViYankPop
+            | F::ViYankTo
+            | F::YankLastArg
+            | F::YankNthArg
+            | F::YankPop => {}
         }
         Ok(None)
     }
@@ -413,7 +571,9 @@ impl<'a> LineEditor<'a> {
                 return SearchStep::Taken;
             }
             Action::Unbound { escape: true } => return SearchStep::Taken,
-            _ => return SearchStep::Ended,
+            Action::Function(_) | Action::Command(_) | Action::Unbound { escape: false } => {
+                return SearchStep::Ended;
+            }
         }
 
         self.search = Some(search);

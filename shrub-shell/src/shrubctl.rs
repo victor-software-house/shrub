@@ -95,7 +95,10 @@ enum EventsCommand {
 }
 
 /// Commands for inspecting process state.
-#[expect(clippy::enum_variant_names)]
+#[expect(
+    clippy::enum_variant_names,
+    reason = "each variant names the subcommand that shows one process attribute"
+)]
 #[derive(Subcommand)]
 enum ProcessCommand {
     /// Display process ID.

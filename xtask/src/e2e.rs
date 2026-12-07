@@ -232,23 +232,25 @@ fn render_markdown(reports: &[AdapterReport], elapsed: Duration) -> String {
     md.push_str("|    | adapter | % pass | ✅ pass | ❌ fail | ❎ xfail | ⏩ skip | ⏱ time |\n");
     md.push_str("|:--:|---------|-------:|--------:|--------:|---------:|--------:|--------:|\n");
     for report in reports {
-        let (status, cells) = match &report.summary {
-            Some(summary) => (
-                if report.has_excused_failures() {
-                    "📊"
-                } else {
-                    verdict(report.failed, summary.xfailed > 0)
-                },
-                [
-                    summary.pass_rate(),
-                    cell(summary.passed()),
-                    cell(summary.failures.len()),
-                    cell(summary.xfailed),
-                    cell(summary.skips.len()),
-                ],
-            ),
-            None => ("💥", array::from_fn(|_| "—".to_owned())),
-        };
+        let (status, cells) = report.summary.as_ref().map_or_else(
+            || ("💥", array::from_fn(|_| "—".to_owned())),
+            |summary| {
+                (
+                    if report.has_excused_failures() {
+                        "📊"
+                    } else {
+                        verdict(report.failed, summary.xfailed > 0)
+                    },
+                    [
+                        summary.pass_rate(),
+                        cell(summary.passed()),
+                        cell(summary.failures.len()),
+                        cell(summary.xfailed),
+                        cell(summary.skips.len()),
+                    ],
+                )
+            },
+        );
         let _ = writeln!(
             md,
             "| {status} | {} | {} | {} | {} | {} | {} | {} |",
@@ -550,12 +552,9 @@ impl AdapterReport {
         };
         // A missing or invalid report cannot establish a passing run either,
         // even when the container exits successfully.
-        let failed = match &summary {
-            Some(summary) => {
-                fatal || summary.is_failure() || error.is_some() && !summary.has_expectations()
-            }
-            None => true,
-        };
+        let failed = summary.as_ref().is_none_or(|summary| {
+            fatal || summary.is_failure() || error.is_some() && !summary.has_expectations()
+        });
         Self {
             app,
             failed,
@@ -792,7 +791,8 @@ impl JunitSummary {
                     let (message, text) = match &case.status {
                         junit_parser::TestStatus::Failure(f) => (&f.message, &f.text),
                         junit_parser::TestStatus::Error(e) => (&e.message, &e.text),
-                        _ => unreachable!(),
+                        junit_parser::TestStatus::Success
+                        | junit_parser::TestStatus::Skipped(_) => unreachable!(),
                     };
                     let message = if message.trim().is_empty() {
                         text
@@ -1100,11 +1100,11 @@ fn run_e2e_adapter(run: &E2eRun<'_>, app: &str) -> Result<Option<String>> {
 
     let mut results_mount = results.as_os_str().to_owned();
     results_mount.push(":/results");
-    // SAFETY: `geteuid` takes no arguments, cannot fail and touches no
-    // memory of this process (POSIX `geteuid`).
+    #[expect(unsafe_code, reason = "neither std nor libc has a safe geteuid")]
+    // SAFETY: POSIX `geteuid` takes no arguments, cannot fail and touches no memory.
     let uid = unsafe { libc::geteuid() };
-    // SAFETY: `getegid` takes no arguments, cannot fail and touches no
-    // memory of this process (POSIX `getegid`).
+    #[expect(unsafe_code, reason = "neither std nor libc has a safe getegid")]
+    // SAFETY: POSIX `getegid` takes no arguments, cannot fail and touches no memory.
     let gid = unsafe { libc::getegid() };
     let container = format!("{image}-{}", process::id());
     let mut test = ProcessCommand::new(docker);

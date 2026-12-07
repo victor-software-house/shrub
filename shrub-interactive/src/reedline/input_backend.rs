@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::{mem, thread};
+use std::{fmt, mem, thread};
 
 use nu_ansi_term::Style;
 use reedline::MenuBuilder;
@@ -14,6 +14,13 @@ use crate::{InputBackend, ReadResult, ShellError, refs};
 /// input and reporting results to standard output and standard error streams.
 pub struct ReedlineInputBackend {
     reedline: Option<reedline::Reedline>,
+}
+
+impl fmt::Debug for ReedlineInputBackend {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ReedlineInputBackend")
+            .finish_non_exhaustive()
+    }
 }
 
 const COMPLETION_MENU_NAME: &str = "completion_menu";

@@ -1,7 +1,7 @@
 use std::io::{IsTerminal as _, Write as _};
 use std::ops::ControlFlow;
 use std::sync::Arc;
-use std::{env, io};
+use std::{env, fmt, io};
 
 use shrub_core::results::ExecutionControlFlow;
 use shrub_core::terminal::TerminalControl;
@@ -20,6 +20,16 @@ pub enum InteractiveExecutionResult {
     Eof,
 }
 
+impl fmt::Debug for InteractiveExecutionResult {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Executed(_) => f.debug_tuple("Executed").finish_non_exhaustive(),
+            Self::Failed(error) => f.debug_tuple("Failed").field(error).finish(),
+            Self::Eof => f.write_str("Eof"),
+        }
+    }
+}
+
 impl From<&InteractiveExecutionResult> for i32 {
     /// Converts an `InteractiveExecutionResult` into a signed, 32-bit exit
     /// code.
@@ -33,7 +43,7 @@ impl From<&InteractiveExecutionResult> for i32 {
 }
 
 /// Options for interactive shells.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct InteractiveOptions {
     /// Whether terminal shell integration is enabled.
     pub terminal_shell_integration: bool,
@@ -76,6 +86,16 @@ pub struct InteractiveShell<'a, IB: InputBackend, SE: shrub_core::ShellExtension
     _terminal_control: Option<TerminalControl>,
     /// Options.
     options: InteractiveOptions,
+}
+
+impl<IB: InputBackend, SE: shrub_core::ShellExtensions> fmt::Debug
+    for InteractiveShell<'_, IB, SE>
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("InteractiveShell")
+            .field("options", &self.options)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a, IB, SE> {

@@ -165,6 +165,10 @@ impl TestCase {
             ShellInvocation::ExecShellBinary => match &shell_config.which {
                 WhichShell::ShellUnderTest(name) => {
                     let cli_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+                    #[expect(
+                        clippy::unwrap_used,
+                        reason = "the crate's manifest directory sits inside the workspace"
+                    )]
                     let default_target_dir = || cli_dir.parent().unwrap().join("target");
                     let target_dir = env::var("CARGO_TARGET_DIR")
                         .ok()
@@ -241,6 +245,10 @@ impl TestCase {
     }
 
     #[cfg(pty)]
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "WaitStatus's variants differ by target"
+    )]
     fn run_command_with_pty(&self, cmd: Command) -> Result<RunResult> {
         use expectrl::Expect;
         use expectrl::process::Termios as _;
@@ -333,12 +341,16 @@ impl TestCase {
         )
     )]
     fn run_command_with_stdin(&self, mut cmd: Command) -> Result<RunResult> {
+        #[cfg(unix)]
+        #[expect(
+            unsafe_code,
+            reason = "pre_exec is unsafe, and neither std nor nix starts a new session in the child safely"
+        )]
         // SAFETY: `pre_exec` requires a closure that is safe to run in a
         // forked child of a process that may have other threads: no
         // allocation, no lock, no `std::env`. The closure calls only
         // `setsid`, which is async-signal-safe (signal-safety(7)), ignores
         // its result and allocates nothing.
-        #[cfg(unix)]
         unsafe {
             cmd.pre_exec(|| {
                 let _ = unistd::setsid();

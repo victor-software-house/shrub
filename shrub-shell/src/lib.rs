@@ -71,7 +71,6 @@
 //! | `schema` | Derives `JsonSchema` for [`config::Config`]. |
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
-#![allow(dead_code)]
 
 pub mod args;
 pub mod bundled;

@@ -34,6 +34,10 @@ pub struct TestFile {
     clippy::unsafe_derive_deserialize,
     reason = "the unsafe call is unrelated to deserialization"
 )]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per switch of the YAML test case format"
+)]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct TestCase {
     /// Name of the test case.

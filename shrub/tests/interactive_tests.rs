@@ -8,7 +8,7 @@
     target_os = "freebsd"
 ))]
 #![cfg(test)]
-#![allow(clippy::panic_in_result_fn)]
+#![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
 use std::io::Stdout;
 use std::os::unix::process::CommandExt as _;

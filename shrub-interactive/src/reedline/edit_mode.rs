@@ -338,7 +338,9 @@ impl UpdatableBindings {
                     Self::flatten_action_into(actions, inner);
                 }
             }
-            other => actions.push(other),
+            other @ (KeyAction::ShellCommand(_) | KeyAction::DoInputFunction(_)) => {
+                actions.push(other);
+            }
         }
     }
 }
@@ -408,6 +410,10 @@ fn translate_action_to_reedline_event(action: &KeyAction) -> Option<reedline::Re
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one arm per input function, naming those reedline cannot perform"
+)]
 fn translate_input_function_to_reedline_event(
     func: &InputFunction,
 ) -> Option<reedline::ReedlineEvent> {
@@ -459,7 +465,159 @@ fn translate_input_function_to_reedline_event(
         InputFunction::Complete => Some(ReedlineEvent::Edit(vec![EditCommand::Complete])),
         InputFunction::ShrubAcceptHint => Some(ReedlineEvent::HistoryHintComplete),
         InputFunction::ShrubAcceptHintWord => Some(ReedlineEvent::HistoryHintWordComplete),
-        _ => None,
+        InputFunction::Abort
+        | InputFunction::AliasExpandLine
+        | InputFunction::ArrowKeyPrefix
+        | InputFunction::BackwardByte
+        | InputFunction::BackwardKillLine
+        | InputFunction::BashViComplete
+        | InputFunction::BeginningOfHistory
+        | InputFunction::BracketedPasteBegin
+        | InputFunction::CallLastKbdMacro
+        | InputFunction::CapitalizeWord
+        | InputFunction::CharacterSearch
+        | InputFunction::CharacterSearchBackward
+        | InputFunction::ClearDisplay
+        | InputFunction::CompleteCommand
+        | InputFunction::CompleteFilename
+        | InputFunction::CompleteHostname
+        | InputFunction::CompleteIntoBraces
+        | InputFunction::CompleteUsername
+        | InputFunction::CompleteVariable
+        | InputFunction::CopyBackwardWord
+        | InputFunction::CopyForwardWord
+        | InputFunction::CopyRegionAsKill
+        | InputFunction::DabbrevExpand
+        | InputFunction::DeleteCharOrList
+        | InputFunction::DeleteHorizontalSpace
+        | InputFunction::DigitArgument
+        | InputFunction::DisplayShellVersion
+        | InputFunction::DoLowercaseVersion
+        | InputFunction::DumpFunctions
+        | InputFunction::DumpMacros
+        | InputFunction::DumpVariables
+        | InputFunction::DynamicCompleteHistory
+        | InputFunction::EditAndExecuteCommand
+        | InputFunction::EmacsEditingMode
+        | InputFunction::EndKbdMacro
+        | InputFunction::EndOfHistory
+        | InputFunction::ExchangePointAndMark
+        | InputFunction::ExecuteNamedCommand
+        | InputFunction::ExportCompletions
+        | InputFunction::FetchHistory
+        | InputFunction::ForwardBackwardDeleteChar
+        | InputFunction::ForwardByte
+        | InputFunction::ForwardSearchHistory
+        | InputFunction::GlobCompleteWord
+        | InputFunction::GlobExpandWord
+        | InputFunction::GlobListExpansions
+        | InputFunction::HistoryAndAliasExpandLine
+        | InputFunction::HistoryExpandLine
+        | InputFunction::HistorySearchForward
+        | InputFunction::HistorySubstringSearchBackward
+        | InputFunction::HistorySubstringSearchForward
+        | InputFunction::InsertComment
+        | InputFunction::InsertCompletions
+        | InputFunction::InsertLastArgument
+        | InputFunction::KillRegion
+        | InputFunction::MagicSpace
+        | InputFunction::MenuComplete
+        | InputFunction::MenuCompleteBackward
+        | InputFunction::NextHistory
+        | InputFunction::NextScreenLine
+        | InputFunction::NonIncrementalForwardSearchHistory
+        | InputFunction::NonIncrementalForwardSearchHistoryAgain
+        | InputFunction::NonIncrementalReverseSearchHistory
+        | InputFunction::NonIncrementalReverseSearchHistoryAgain
+        | InputFunction::OldMenuComplete
+        | InputFunction::OperateAndGetNext
+        | InputFunction::OverwriteMode
+        | InputFunction::PossibleCommandCompletions
+        | InputFunction::PossibleCompletions
+        | InputFunction::PossibleFilenameCompletions
+        | InputFunction::PossibleHostnameCompletions
+        | InputFunction::PossibleUsernameCompletions
+        | InputFunction::PossibleVariableCompletions
+        | InputFunction::PreviousHistory
+        | InputFunction::PreviousScreenLine
+        | InputFunction::PrintLastKbdMacro
+        | InputFunction::QuotedInsert
+        | InputFunction::ReReadInitFile
+        | InputFunction::ReverseSearchHistory
+        | InputFunction::RevertLine
+        | InputFunction::SelfInsert
+        | InputFunction::SetMark
+        | InputFunction::ShellBackwardKillWord
+        | InputFunction::ShellBackwardWord
+        | InputFunction::ShellExpandLine
+        | InputFunction::ShellForwardWord
+        | InputFunction::ShellKillWord
+        | InputFunction::ShellTransposeWords
+        | InputFunction::SkipCsiSequence
+        | InputFunction::SpellCorrectWord
+        | InputFunction::StartKbdMacro
+        | InputFunction::TabInsert
+        | InputFunction::TildeExpand
+        | InputFunction::TransposeWords
+        | InputFunction::TtyStatus
+        | InputFunction::UniversalArgument
+        | InputFunction::UnixFilenameRubout
+        | InputFunction::UnixLineDiscard
+        | InputFunction::UnixWordRubout
+        | InputFunction::ViAppendEol
+        | InputFunction::ViAppendMode
+        | InputFunction::ViArgDigit
+        | InputFunction::ViBWord
+        | InputFunction::ViBackToIndent
+        | InputFunction::ViBackwardBigword
+        | InputFunction::ViBackwardWord
+        | InputFunction::ViBword
+        | InputFunction::ViChangeCase
+        | InputFunction::ViChangeChar
+        | InputFunction::ViChangeTo
+        | InputFunction::ViCharSearch
+        | InputFunction::ViColumn
+        | InputFunction::ViComplete
+        | InputFunction::ViDelete
+        | InputFunction::ViDeleteTo
+        | InputFunction::ViEWord
+        | InputFunction::ViEditAndExecuteCommand
+        | InputFunction::ViEditingMode
+        | InputFunction::ViEndBigword
+        | InputFunction::ViEndWord
+        | InputFunction::ViEofMaybe
+        | InputFunction::ViEword
+        | InputFunction::ViFWord
+        | InputFunction::ViFetchHistory
+        | InputFunction::ViFirstPrint
+        | InputFunction::ViForwardBigword
+        | InputFunction::ViForwardWord
+        | InputFunction::ViFword
+        | InputFunction::ViGotoMark
+        | InputFunction::ViInsertBeg
+        | InputFunction::ViInsertionMode
+        | InputFunction::ViMatch
+        | InputFunction::ViMovementMode
+        | InputFunction::ViNextWord
+        | InputFunction::ViOverstrike
+        | InputFunction::ViOverstrikeDelete
+        | InputFunction::ViPrevWord
+        | InputFunction::ViPut
+        | InputFunction::ViReplace
+        | InputFunction::ViRubout
+        | InputFunction::ViSearch
+        | InputFunction::ViSearchAgain
+        | InputFunction::ViSetMark
+        | InputFunction::ViSubst
+        | InputFunction::ViTildeExpand
+        | InputFunction::ViUndo
+        | InputFunction::ViUnixWordRubout
+        | InputFunction::ViYankArg
+        | InputFunction::ViYankPop
+        | InputFunction::ViYankTo
+        | InputFunction::YankLastArg
+        | InputFunction::YankNthArg
+        | InputFunction::YankPop => None,
     }
 }
 
@@ -481,21 +639,24 @@ const fn translate_reedline_keycode(keycode: reedline::KeyCode) -> Option<Key> {
         reedline::KeyCode::Insert => Some(Key::Insert),
         reedline::KeyCode::F(n) => Some(Key::F(n)),
         reedline::KeyCode::Char(c) => Some(Key::Character(c)),
-        reedline::KeyCode::Null => None,
         reedline::KeyCode::Esc => Some(Key::Escape),
-        reedline::KeyCode::CapsLock => None,
-        reedline::KeyCode::ScrollLock => None,
-        reedline::KeyCode::NumLock => None,
-        reedline::KeyCode::PrintScreen => None,
-        reedline::KeyCode::Pause => None,
-        reedline::KeyCode::Menu => None,
-        reedline::KeyCode::KeypadBegin => None,
-        reedline::KeyCode::Media(_media_key_code) => None,
-        reedline::KeyCode::Modifier(_modifier_key_code) => None,
+        reedline::KeyCode::Null
+        | reedline::KeyCode::CapsLock
+        | reedline::KeyCode::ScrollLock
+        | reedline::KeyCode::NumLock
+        | reedline::KeyCode::PrintScreen
+        | reedline::KeyCode::Pause
+        | reedline::KeyCode::Menu
+        | reedline::KeyCode::KeypadBegin
+        | reedline::KeyCode::Media(_)
+        | reedline::KeyCode::Modifier(_) => None,
     }
 }
 
-#[expect(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one arm per reedline event and edit command that maps to an input function"
+)]
 fn translate_reedline_event_to_action(event: &reedline::ReedlineEvent) -> Option<KeyAction> {
     match event {
         reedline::ReedlineEvent::Edit(cmds) => {
@@ -503,15 +664,14 @@ fn translate_reedline_event_to_action(event: &reedline::ReedlineEvent) -> Option
                 [reedline::EditCommand::Backspace] => Some(KeyAction::DoInputFunction(
                     InputFunction::BackwardDeleteChar,
                 )),
-                [reedline::EditCommand::BackspaceWord] => {
-                    // Not quite accurate, because it doesn't save the deleted
-                    // text.
+                [reedline::EditCommand::BackspaceWord | reedline::EditCommand::CutWordLeft] => {
+                    // Not quite accurate for BackspaceWord, because it doesn't
+                    // save the deleted text.
                     Some(KeyAction::DoInputFunction(InputFunction::BackwardKillWord))
                 }
-                [reedline::EditCommand::CapitalizeChar] => None,
-                [reedline::EditCommand::ClearToLineEnd] => {
-                    // Not quite accurate, because it doesn't save the deleted
-                    // text.
+                [reedline::EditCommand::ClearToLineEnd | reedline::EditCommand::KillLine] => {
+                    // Not quite accurate for ClearToLineEnd, because it doesn't
+                    // save the deleted text.
                     Some(KeyAction::DoInputFunction(InputFunction::KillLine))
                 }
                 [reedline::EditCommand::Complete] => {
@@ -520,69 +680,49 @@ fn translate_reedline_event_to_action(event: &reedline::ReedlineEvent) -> Option
                 [reedline::EditCommand::CutFromStart] => {
                     Some(KeyAction::DoInputFunction(InputFunction::KillWholeLine))
                 }
-                [reedline::EditCommand::KillLine] => {
-                    Some(KeyAction::DoInputFunction(InputFunction::KillLine))
-                }
-                [reedline::EditCommand::CutWordLeft] => {
-                    Some(KeyAction::DoInputFunction(InputFunction::BackwardKillWord))
-                }
-                [reedline::EditCommand::CutWordRight] => {
+                [reedline::EditCommand::CutWordRight | reedline::EditCommand::DeleteWord] => {
                     Some(KeyAction::DoInputFunction(InputFunction::KillWord))
                 }
                 [reedline::EditCommand::Delete] => {
                     Some(KeyAction::DoInputFunction(InputFunction::DeleteChar))
                 }
-                [reedline::EditCommand::DeleteWord] => {
-                    Some(KeyAction::DoInputFunction(InputFunction::KillWord))
-                }
-                [reedline::EditCommand::InsertNewline] => None,
                 [reedline::EditCommand::LowercaseWord] => {
                     Some(KeyAction::DoInputFunction(InputFunction::DowncaseWord))
                 }
                 [reedline::EditCommand::MoveLeft { select: false }] => {
                     Some(KeyAction::DoInputFunction(InputFunction::BackwardChar))
                 }
-                [reedline::EditCommand::MoveLeft { select: true }] => None,
                 [reedline::EditCommand::MoveRight { select: false }] => {
                     Some(KeyAction::DoInputFunction(InputFunction::ForwardChar))
                 }
-                [reedline::EditCommand::MoveRight { select: true }] => None,
-                [reedline::EditCommand::MoveToEnd { select: false }] => {
-                    // TODO(input): Not quite accurate, because it doesn't just
-                    // go to end of line.
+                [
+                    reedline::EditCommand::MoveToEnd { select: false }
+                    | reedline::EditCommand::MoveToLineEnd { select: false },
+                ] => {
+                    // TODO(input): Not quite accurate for MoveToEnd, because it
+                    // doesn't just go to end of line.
                     Some(KeyAction::DoInputFunction(InputFunction::EndOfLine))
                 }
-                [reedline::EditCommand::MoveToEnd { select: true }] => None,
-                [reedline::EditCommand::MoveToLineEnd { select: false }] => {
-                    Some(KeyAction::DoInputFunction(InputFunction::EndOfLine))
-                }
-                [reedline::EditCommand::MoveToLineEnd { select: true }] => None,
-                [reedline::EditCommand::MoveToLineStart { select: false }] => {
+                [
+                    reedline::EditCommand::MoveToLineStart { select: false }
+                    | reedline::EditCommand::MoveToStart { select: false },
+                ] => {
+                    // TODO(input): Not quite accurate for MoveToStart, because
+                    // it doesn't just go to beginning of line.
                     Some(KeyAction::DoInputFunction(InputFunction::BeginningOfLine))
                 }
-                [reedline::EditCommand::MoveToLineStart { select: true }] => None,
-                [reedline::EditCommand::MoveToStart { select: false }] => {
-                    // TODO(input): Not quite accurate, because it doesn't just
-                    // go to beginning of line.
-                    Some(KeyAction::DoInputFunction(InputFunction::BeginningOfLine))
-                }
-                [reedline::EditCommand::MoveToStart { select: true }] => None,
                 [reedline::EditCommand::MoveWordLeft { select: false }] => {
                     Some(KeyAction::DoInputFunction(InputFunction::BackwardWord))
                 }
-                [reedline::EditCommand::MoveWordLeft { select: true }] => None,
                 [reedline::EditCommand::MoveWordRight { select: false }] => {
                     Some(KeyAction::DoInputFunction(InputFunction::ForwardWord))
                 }
-                [reedline::EditCommand::MoveWordRight { select: true }] => None,
                 [reedline::EditCommand::PasteCutBufferAfter] => {
                     Some(KeyAction::DoInputFunction(InputFunction::Yank))
                 }
-                [reedline::EditCommand::PasteCutBufferBefore] => None,
                 [reedline::EditCommand::Redo] => {
                     Some(KeyAction::DoInputFunction(InputFunction::ViRedo))
                 }
-                [reedline::EditCommand::SelectAll] => None,
                 [reedline::EditCommand::SwapGraphemes] => {
                     Some(KeyAction::DoInputFunction(InputFunction::TransposeChars))
                 }
@@ -592,6 +732,20 @@ fn translate_reedline_event_to_action(event: &reedline::ReedlineEvent) -> Option
                 [reedline::EditCommand::Undo] => {
                     Some(KeyAction::DoInputFunction(InputFunction::Undo))
                 }
+                [
+                    reedline::EditCommand::CapitalizeChar
+                    | reedline::EditCommand::InsertNewline
+                    | reedline::EditCommand::MoveLeft { select: true }
+                    | reedline::EditCommand::MoveRight { select: true }
+                    | reedline::EditCommand::MoveToEnd { select: true }
+                    | reedline::EditCommand::MoveToLineEnd { select: true }
+                    | reedline::EditCommand::MoveToLineStart { select: true }
+                    | reedline::EditCommand::MoveToStart { select: true }
+                    | reedline::EditCommand::MoveWordLeft { select: true }
+                    | reedline::EditCommand::MoveWordRight { select: true }
+                    | reedline::EditCommand::PasteCutBufferBefore
+                    | reedline::EditCommand::SelectAll,
+                ] => None,
                 _ => {
                     // TODO(input): Handle more?
                     tracing::debug!(target: trace_categories::INPUT, "unhandled edit commands: {cmds:?}");
@@ -602,14 +756,14 @@ fn translate_reedline_event_to_action(event: &reedline::ReedlineEvent) -> Option
         reedline::ReedlineEvent::ClearScreen => {
             Some(KeyAction::DoInputFunction(InputFunction::ClearScreen))
         }
-        reedline::ReedlineEvent::CtrlC => None,
-        reedline::ReedlineEvent::CtrlD => None,
+        reedline::ReedlineEvent::CtrlC
+        | reedline::ReedlineEvent::CtrlD
+        | reedline::ReedlineEvent::Esc
+        | reedline::ReedlineEvent::MenuPrevious
+        | reedline::ReedlineEvent::OpenEditor => None,
         reedline::ReedlineEvent::Enter => {
             Some(KeyAction::DoInputFunction(InputFunction::AcceptLine))
         }
-        reedline::ReedlineEvent::Esc => None,
-        reedline::ReedlineEvent::MenuPrevious => None,
-        reedline::ReedlineEvent::OpenEditor => None,
         reedline::ReedlineEvent::Left => {
             Some(KeyAction::DoInputFunction(InputFunction::BackwardChar))
         }
@@ -673,7 +827,40 @@ fn translate_reedline_event_to_action(event: &reedline::ReedlineEvent) -> Option
                     | reedline::ReedlineEvent::MenuPagePrevious => {
                         i += 1;
                     }
-                    _ => {
+                    reedline::ReedlineEvent::None
+                    | reedline::ReedlineEvent::CtrlD
+                    | reedline::ReedlineEvent::CtrlC
+                    | reedline::ReedlineEvent::ClearScreen
+                    | reedline::ReedlineEvent::ClearScrollback
+                    | reedline::ReedlineEvent::Enter
+                    | reedline::ReedlineEvent::Submit
+                    | reedline::ReedlineEvent::SubmitOrNewline
+                    | reedline::ReedlineEvent::Esc
+                    | reedline::ReedlineEvent::Mouse {
+                        column: _,
+                        row: _,
+                        button: _,
+                    }
+                    | reedline::ReedlineEvent::Resize(_, _)
+                    | reedline::ReedlineEvent::Edit(_)
+                    | reedline::ReedlineEvent::Repaint
+                    | reedline::ReedlineEvent::PreviousHistory
+                    | reedline::ReedlineEvent::Up
+                    | reedline::ReedlineEvent::Down
+                    | reedline::ReedlineEvent::Right
+                    | reedline::ReedlineEvent::Left
+                    | reedline::ReedlineEvent::ToStart
+                    | reedline::ReedlineEvent::ToEnd
+                    | reedline::ReedlineEvent::NextHistory
+                    | reedline::ReedlineEvent::FirstHistory
+                    | reedline::ReedlineEvent::LeaveHistory
+                    | reedline::ReedlineEvent::SearchHistory
+                    | reedline::ReedlineEvent::Multiple(_)
+                    | reedline::ReedlineEvent::UntilFound(_)
+                    | reedline::ReedlineEvent::MenuAccept
+                    | reedline::ReedlineEvent::ExecuteHostCommand(_)
+                    | reedline::ReedlineEvent::OpenEditor
+                    | reedline::ReedlineEvent::SwitchMode(_) => {
                         break;
                     }
                 }
@@ -690,7 +877,32 @@ fn translate_reedline_event_to_action(event: &reedline::ReedlineEvent) -> Option
         reedline::ReedlineEvent::ExecuteHostCommand(cmd) => {
             Some(KeyAction::ShellCommand(cmd.to_owned()))
         }
-        evt => {
+        evt @ (reedline::ReedlineEvent::None
+        | reedline::ReedlineEvent::ClearScrollback
+        | reedline::ReedlineEvent::Submit
+        | reedline::ReedlineEvent::SubmitOrNewline
+        | reedline::ReedlineEvent::Mouse {
+            column: _,
+            row: _,
+            button: _,
+        }
+        | reedline::ReedlineEvent::Resize(_, _)
+        | reedline::ReedlineEvent::PreviousHistory
+        | reedline::ReedlineEvent::ToStart
+        | reedline::ReedlineEvent::ToEnd
+        | reedline::ReedlineEvent::NextHistory
+        | reedline::ReedlineEvent::FirstHistory
+        | reedline::ReedlineEvent::LeaveHistory
+        | reedline::ReedlineEvent::Menu(_)
+        | reedline::ReedlineEvent::MenuAccept
+        | reedline::ReedlineEvent::MenuNext
+        | reedline::ReedlineEvent::MenuUp
+        | reedline::ReedlineEvent::MenuDown
+        | reedline::ReedlineEvent::MenuLeft
+        | reedline::ReedlineEvent::MenuRight
+        | reedline::ReedlineEvent::MenuPageNext
+        | reedline::ReedlineEvent::MenuPagePrevious
+        | reedline::ReedlineEvent::SwitchMode(_)) => {
             // TODO(input): Handle more?
             tracing::debug!(target: trace_categories::INPUT, "unhandled event: {evt:?}");
             None

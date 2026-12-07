@@ -6,7 +6,7 @@ use crate::{InputBackend, ShellError, completeness};
 
 /// Represents a minimal shell input backend, capable of taking commands from
 /// standard input.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct MinimalInputBackend;
 
 impl InputBackend for MinimalInputBackend {
