@@ -1,3 +1,5 @@
+use rstest::rstest;
+
 use super::*;
 
 #[test]
@@ -95,58 +97,50 @@ fn line_words_like_bash() {
     );
 }
 
-#[test]
-fn completion_tokenization() {
-    let words = |input: &str, word_breaks: &str| -> Vec<(String, usize)> {
-        let word_breaks: Vec<char> = word_breaks.chars().collect();
-        comp_words(input, &word_breaks)
-            .into_iter()
-            .map(|w| (w.text.to_owned(), w.start))
-            .collect()
-    };
-    let expected = |words: &[(&str, usize)]| -> Vec<(String, usize)> {
-        words
-            .iter()
-            .map(|&(text, start)| (text.to_owned(), start))
-            .collect()
-    };
-
-    for (input, word_breaks, expected_words) in [
-        ("one two", " ", expected(&[("one", 0), ("two", 4)])),
-        ("one \t two", " \t", expected(&[("one", 0), ("two", 6)])),
-        ("    ", " ", expected(&[])),
-        (":", ":", expected(&[(":", 0)])),
-        ("a:::b", ": ", expected(&[("a", 0), (":::", 1), ("b", 4)])),
-        ("a:=", ":= ", expected(&[("a", 0), (":=", 1)])),
-        (
-            "a: : :b",
-            ": ",
-            expected(&[("a", 0), (":", 1), (":", 3), (":", 5), ("b", 6)]),
-        ),
-        (
-            "one two:three",
-            ": ",
-            expected(&[("one", 0), ("two", 4), (":", 7), ("three", 8)]),
-        ),
-        ("one'two", "'", expected(&[("one'two", 0)])),
-        // Like bash, a quote opens anywhere, even after a word-break char,
-        // and ends a run of them.
-        (
-            r#"a'b c' x="d e"#,
-            r#" ="'"#,
-            expected(&[("a'b c'", 0), ("x", 7), ("=", 8), (r#""d e"#, 9)]),
-        ),
-        (
-            "one 'two:three'",
-            ": ",
-            expected(&[("one", 0), ("'two:three'", 4)]),
-        ),
-        (
-            "one \\'two \"two four\"",
-            ": ",
-            expected(&[("one", 0), ("\\'two", 4), (r#""two four""#, 10)]),
-        ),
-    ] {
-        assert_eq!(words(input, word_breaks), expected_words, "{input:?}");
-    }
+#[rstest]
+#[case::space_separated_words("one two", " ", &[("one", 0), ("two", 4)])]
+#[case::run_of_whitespace("one \t two", " \t", &[("one", 0), ("two", 6)])]
+#[case::only_word_breaks("    ", " ", &[])]
+#[case::lone_break_char(":", ":", &[(":", 0)])]
+#[case::run_of_break_chars("a:::b", ": ", &[("a", 0), (":::", 1), ("b", 4)])]
+#[case::trailing_run_of_break_chars("a:=", ":= ", &[("a", 0), (":=", 1)])]
+#[case::break_chars_between_spaces(
+    "a: : :b",
+    ": ",
+    &[("a", 0), (":", 1), (":", 3), (":", 5), ("b", 6)]
+)]
+#[case::break_char_inside_word(
+    "one two:three",
+    ": ",
+    &[("one", 0), ("two", 4), (":", 7), ("three", 8)]
+)]
+#[case::quote_is_not_a_break("one'two", "'", &[("one'two", 0)])]
+// Like bash, a quote opens anywhere, even after a word-break char,
+// and ends a run of them.
+#[case::quote_opens_after_break_char(
+    r#"a'b c' x="d e"#,
+    r#" ="'"#,
+    &[("a'b c'", 0), ("x", 7), ("=", 8), (r#""d e"#, 9)]
+)]
+#[case::break_char_in_single_quotes("one 'two:three'", ": ", &[("one", 0), ("'two:three'", 4)])]
+#[case::escaped_quote_and_double_quotes(
+    "one \\'two \"two four\"",
+    ": ",
+    &[("one", 0), ("\\'two", 4), (r#""two four""#, 10)]
+)]
+fn completion_tokenization(
+    #[case] input: &str,
+    #[case] word_breaks: &str,
+    #[case] expected_words: &[(&str, usize)],
+) {
+    let word_breaks: Vec<char> = word_breaks.chars().collect();
+    let words: Vec<(String, usize)> = comp_words(input, &word_breaks)
+        .into_iter()
+        .map(|w| (w.text.to_owned(), w.start))
+        .collect();
+    let expected_words: Vec<(String, usize)> = expected_words
+        .iter()
+        .map(|&(text, start)| (text.to_owned(), start))
+        .collect();
+    assert_eq!(words, expected_words, "{input:?}");
 }

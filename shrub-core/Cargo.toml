@@ -109,4 +109,5 @@ uuid = { workspace = true, features = ["js"] }
 ctl-fixture = { workspace = true }
 anyhow = { workspace = true }
 pretty_assertions = { workspace = true, features = ["unstable"] }
+rstest = { workspace = true }
 tokio = { workspace = true, features = ["time"] }

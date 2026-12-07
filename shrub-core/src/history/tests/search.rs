@@ -1,5 +1,7 @@
 //! Tests of history queries and searches.
 
+use rstest::rstest;
+
 use super::*;
 
 #[test]
@@ -72,8 +74,14 @@ fn search_by_direction_bounds_and_prefix() {
 /// its direction, ID bounds, limit, and filter -- including bounds at
 /// deleted IDs and at the extremes. And an event is found by its ID just
 /// as a scan would find it.
-#[test]
-fn search_and_get_by_id_match_a_scan() {
+///
+/// `Direction` isn't `Copy`, so each query gets its own from `direction`.
+#[rstest]
+fn search_and_get_by_id_match_a_scan(
+    #[values(|| Direction::Forward, || Direction::Backward)] direction: fn() -> Direction,
+    #[values(None, Some(0), Some(1), Some(2), Some(-1))] max_events: Option<i64>,
+    #[values(None, Some("odd"))] filter: Option<&str>,
+) {
     for len in 0..6_i64 {
         for deleted in 0..(1 << len) {
             let mut history = History::default();
@@ -90,44 +98,33 @@ fn search_and_get_by_id_match_a_scan() {
                 .chain([Some(len - 1), Some(len), Some(EventId::MAX)]);
             for lower in bounds.clone() {
                 for upper in bounds.clone() {
-                    for backward in [false, true] {
-                        for max_events in [None, Some(0), Some(1), Some(2), Some(-1)] {
-                            for filter in [None, Some("odd")] {
-                                let query = || Query {
-                                    direction: if backward {
-                                        Direction::Backward
-                                    } else {
-                                        Direction::Forward
-                                    },
-                                    not_at_or_before_id: lower,
-                                    not_at_or_after_id: upper,
-                                    max_events,
-                                    command_line_filter: filter
-                                        .map(|f| CommandLineFilter::Prefix(f.to_owned())),
-                                    ..Query::default()
-                                };
+                    let query = || Query {
+                        direction: direction(),
+                        not_at_or_before_id: lower,
+                        not_at_or_after_id: upper,
+                        max_events,
+                        command_line_filter: filter
+                            .map(|f| CommandLineFilter::Prefix(f.to_owned())),
+                        ..Query::default()
+                    };
 
-                                let found: Vec<EventId> =
-                                    history.search(query()).map(|event| event.id).collect();
-                                let mut expected: Vec<EventId> = scan()
-                                    .filter(|event| query().includes(event))
-                                    .map(|event| event.id)
-                                    .collect();
-                                if backward {
-                                    expected.reverse();
-                                }
-                                // A negative limit is no limit.
-                                if let Some(max) = max_events.and_then(|m| usize::try_from(m).ok())
-                                {
-                                    expected.truncate(max);
-                                }
-                                assert_eq!(
-                                    found, expected,
-                                    "len {len}, deleted {deleted:b}, bounds {lower:?}..{upper:?}, backward {backward}, max {max_events:?}, filter {filter:?}"
-                                );
-                            }
-                        }
+                    let found: Vec<EventId> =
+                        history.search(query()).map(|event| event.id).collect();
+                    let mut expected: Vec<EventId> = scan()
+                        .filter(|event| query().includes(event))
+                        .map(|event| event.id)
+                        .collect();
+                    if matches!(direction(), Direction::Backward) {
+                        expected.reverse();
                     }
+                    // A negative limit is no limit.
+                    if let Some(max) = max_events.and_then(|m| usize::try_from(m).ok()) {
+                        expected.truncate(max);
+                    }
+                    assert_eq!(
+                        found, expected,
+                        "len {len}, deleted {deleted:b}, bounds {lower:?}..{upper:?}"
+                    );
                 }
             }
 
@@ -139,17 +136,21 @@ fn search_and_get_by_id_match_a_scan() {
     }
 }
 
-/// Each of a query's filters, on its own. ID and time bounds are exclusive,
-/// and an event with no timestamp isn't excluded by time bounds.
-#[test]
-fn query_includes_by_each_filter() {
-    let at = |seconds| EventTimestamp::from_second(seconds).ok();
-    let event = |id, command_line: &str, timestamp| Event {
+/// An event with the given ID, command line and timestamp.
+fn event(id: EventId, command_line: &str, timestamp: Option<EventTimestamp>) -> Event {
+    Event {
         id,
         command_line: command_line.to_owned(),
         timestamp,
         dirty: false,
-    };
+    }
+}
+
+/// Each of a query's ID and time filters, on its own. ID and time bounds are
+/// exclusive, and an event with no timestamp isn't excluded by time bounds.
+#[test]
+fn query_includes_by_each_filter() {
+    let at = |seconds| EventTimestamp::from_second(seconds).ok();
 
     assert!(Query::default().includes(&event(5, "echo hi", None)));
 
@@ -180,20 +181,25 @@ fn query_includes_by_each_filter() {
     assert!(!before_time.includes(&event(0, "x", at(100))));
     assert!(before_time.includes(&event(0, "x", at(99))));
     assert!(before_time.includes(&event(0, "x", None)));
+}
 
-    for (filter, matching, other) in [
-        (CommandLineFilter::Prefix("ec".to_owned()), "echo", "sec"),
-        (CommandLineFilter::Suffix("ho".to_owned()), "echo", "hot"),
-        (CommandLineFilter::Contains("ch".to_owned()), "echo", "cd"),
-        (CommandLineFilter::Exact("echo".to_owned()), "echo", "echo "),
-    ] {
-        let query = Query {
-            command_line_filter: Some(filter),
-            ..Query::default()
-        };
-        assert!(query.includes(&event(0, matching, None)), "{matching:?}");
-        assert!(!query.includes(&event(0, other, None)), "{other:?}");
-    }
+/// Each command line filter, on its own.
+#[rstest]
+#[case::prefix(CommandLineFilter::Prefix("ec".to_owned()), "echo", "sec")]
+#[case::suffix(CommandLineFilter::Suffix("ho".to_owned()), "echo", "hot")]
+#[case::contains(CommandLineFilter::Contains("ch".to_owned()), "echo", "cd")]
+#[case::exact(CommandLineFilter::Exact("echo".to_owned()), "echo", "echo ")]
+fn query_includes_by_command_line_filter(
+    #[case] filter: CommandLineFilter,
+    #[case] matching: &str,
+    #[case] other: &str,
+) {
+    let query = Query {
+        command_line_filter: Some(filter),
+        ..Query::default()
+    };
+    assert!(query.includes(&event(0, matching, None)), "{matching:?}");
+    assert!(!query.includes(&event(0, other, None)), "{other:?}");
 }
 
 /// Searches and iterators over history can be held across an await in a

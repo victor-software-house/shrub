@@ -30,35 +30,40 @@ fn special_specs_have_bash_names() {
 #[test]
 fn special_specs_are_each_stored_on_their_own() {
     let mut config = Config::default();
-    let specials = [
-        (SpecialSpec::Default, "d"),
-        (SpecialSpec::EmptyLine, "e"),
-        (SpecialSpec::InitialWord, "i"),
-    ];
+    store_word_list(&mut config, SpecialSpec::Default, "d");
+    store_word_list(&mut config, SpecialSpec::EmptyLine, "e");
+    store_word_list(&mut config, SpecialSpec::InitialWord, "i");
 
-    for (special, word) in specials {
-        assert!(config.get(SpecName::Special(special)).is_none());
-        let spec = Spec {
-            word_list: Some(word.to_owned()),
-            ..Spec::default()
-        };
-        config.set(SpecName::Special(special), spec);
+    check_word_list(&mut config, SpecialSpec::Default, "d");
+    check_word_list(&mut config, SpecialSpec::EmptyLine, "e");
+    check_word_list(&mut config, SpecialSpec::InitialWord, "i");
+}
+
+/// Stores a spec with the word list `word` for `special`, which has none yet.
+fn store_word_list(config: &mut Config, special: SpecialSpec, word: &str) {
+    assert!(config.get(SpecName::Special(special)).is_none());
+    let spec = Spec {
+        word_list: Some(word.to_owned()),
+        ..Spec::default()
+    };
+    config.set(SpecName::Special(special), spec);
+}
+
+/// Checks that `special`'s spec still has the word list `word`, then sets its
+/// prefix and reads it back through Bash's name for the spec.
+fn check_word_list(config: &mut Config, special: SpecialSpec, word: &str) {
+    let spec = config.get(SpecName::Special(special));
+    assert_eq!(spec.and_then(|spec| spec.word_list.as_deref()), Some(word));
+
+    if let Some(spec) = config.get_mut(SpecName::Special(special)) {
+        spec.prefix = Some(word.to_uppercase());
     }
-
-    for (special, word) in specials {
-        let spec = config.get(SpecName::Special(special));
-        assert_eq!(spec.and_then(|spec| spec.word_list.as_deref()), Some(word));
-
-        if let Some(spec) = config.get_mut(SpecName::Special(special)) {
-            spec.prefix = Some(word.to_uppercase());
-        }
-        // Bash's name for the spec names the same one.
-        let spec = config.get(SpecName::parse(special.command_name()));
-        assert_eq!(
-            spec.and_then(|spec| spec.prefix.clone()),
-            Some(word.to_uppercase())
-        );
-    }
+    // Bash's name for the spec names the same one.
+    let spec = config.get(SpecName::parse(special.command_name()));
+    assert_eq!(
+        spec.and_then(|spec| spec.prefix.clone()),
+        Some(word.to_uppercase())
+    );
 }
 
 #[test]

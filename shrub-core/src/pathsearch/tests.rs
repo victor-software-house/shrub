@@ -36,15 +36,21 @@ fn same_named_directory_does_not_hide_a_pathext_match() {
     scratch.file("prog.bat", "@echo off\r\n");
 
     let paths = [scratch.path()];
-    for found in [
-        search_for_executable(paths.iter(), "prog").next(),
-        resolve_command(paths, "prog"),
-    ] {
-        assert!(
-            found.as_ref().is_some_and(|path| path
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("bat"))),
-            "unexpected resolution: {found:?}"
-        );
-    }
+    assert_resolves_to_bat(
+        search_for_executable(paths.iter(), "prog")
+            .next()
+            .as_deref(),
+    );
+    assert_resolves_to_bat(resolve_command(paths, "prog").as_deref());
+}
+
+#[cfg(windows)] // ast-grep-ignore: platform-cfg-outside-sys -- PATHEXT is Windows-only
+#[track_caller]
+fn assert_resolves_to_bat(found: Option<&Path>) {
+    assert!(
+        found.is_some_and(|path| path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("bat"))),
+        "unexpected resolution: {found:?}"
+    );
 }
