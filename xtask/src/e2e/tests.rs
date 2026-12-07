@@ -1,5 +1,8 @@
+use std::collections::BTreeMap;
+
 use ctl_fixture::{fixture, fixtures, suite};
 
+use super::junit::{JunitSummary, PYTEST_SELECT_ARGS};
 use super::*;
 
 #[test]
