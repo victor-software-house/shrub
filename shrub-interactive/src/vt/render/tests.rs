@@ -324,7 +324,7 @@ fn finishes_with_backspaces_by_drawing_what_changed() -> io::Result<()> {
 fn shows_control_characters_in_caret_notation() -> io::Result<()> {
     assert_eq!(shown_text("plain", 2), (Cow::Borrowed("plain"), 2));
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+        // ast-grep-ignore: no-escaped-newline -- a mix of control characters
         shown_text("a\nb\t\x1b[m\x7f\u{85}é", 2),
         (Cow::Owned("a^Jb^I^[[m^?\u{FFFD}é".to_owned()), 3)
     );
@@ -334,7 +334,7 @@ fn shows_control_characters_in_caret_notation() -> io::Result<()> {
     for style in [Style::Vt, Style::Basic] {
         let mut renderer = Renderer::new(style);
         let mut out = vec![];
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+        // ast-grep-ignore: no-escaped-newline -- a newline shown as ^J
         renderer.draw(&mut out, "$ ", "ab\ncd", 4, 80)?;
         let mut terminal = terminal(80);
         play(&mut terminal, &out);

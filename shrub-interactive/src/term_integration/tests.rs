@@ -44,7 +44,7 @@ fn osc_633_escape_control_chars() {
 fn osc_633_escape_mixed() {
     // Test combinations of different escape scenarios
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+        // ast-grep-ignore: no-escaped-newline -- a newline character to escape
         osc_633_escape("echo\nhello; world\\n"),
         r"echo\x0ahello\x3b world\\n"
     );
