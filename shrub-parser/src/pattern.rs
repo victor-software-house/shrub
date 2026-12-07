@@ -2,6 +2,16 @@
 
 use crate::error;
 
+/// Which pattern operators a shell pattern may use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GlobSyntax {
+    /// The POSIX operators: `*`, `?` and bracket expressions.
+    Basic,
+    /// The POSIX operators and the extended ones that `shopt -s extglob`
+    /// turns on, such as `@(a|b)` and `!(a)`.
+    Extended,
+}
+
 /// Represents the kind of an extended glob.
 #[derive(Debug)]
 pub enum ExtendedGlobKind {

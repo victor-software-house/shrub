@@ -6,6 +6,15 @@ use std::path::{Path, PathBuf};
 use crate::sys;
 use crate::sys::fs::PathExt;
 
+/// Whether a file name match tells upper and lower case letters apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaseSensitivity {
+    /// `a` and `A` are different letters.
+    Sensitive,
+    /// `a` matches `A`.
+    Insensitive,
+}
+
 /// Encapsulates the result of a path search.
 #[derive(Debug)]
 pub struct ExecutablePathSearch<PI, N> {

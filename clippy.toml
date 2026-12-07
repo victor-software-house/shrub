@@ -1,14 +1,18 @@
-# clippy keeps its default avoid-breaking-exported-api = true: the template
-# turns it off, but every shrub crate is a published library whose API came
-# from upstream, and a lint is no reason to break it.
+avoid-breaking-exported-api = false
+# Use an enum or two methods in place of a bool arg.
+# Call sites stay clear, and the compiler checks new modes.
+max-fn-params-bools = 0
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
-# The template disallows concat!, but tracing expands its target: form through
-# concat!, shrub logs with explicit targets everywhere, and its builtins build
-# static strings with concat!.
-# No await-holding-invalid-types: shrub-interactive holds the shell's tokio
-# Mutex across awaits by design, which tokio's async Mutex exists to allow.
+# A crate whose tokio lacks the `sync` feature cannot resolve the tokio paths
+# below. An example is a workspace member checked alone with `cargo clippy -p`.
+# Each path therefore sets `allow-invalid = true`.
+await-holding-invalid-types = [
+    { path = "tokio::sync::MutexGuard", allow-invalid = true },
+    { path = "tokio::sync::RwLockReadGuard", allow-invalid = true },
+    { path = "tokio::sync::RwLockWriteGuard", allow-invalid = true },
+]
 
 [[disallowed-methods]]
 path = "tokio::sync::mpsc::unbounded_channel"

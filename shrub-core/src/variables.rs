@@ -9,6 +9,15 @@ use std::fmt::{Display, Formatter, Write};
 use crate::shell::{Shell, ShellState};
 use crate::{error, escape, extensions};
 
+/// How an assignment combines its value with the variable's present value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AssignmentMode {
+    /// The value replaces the present one, as `name=value` does.
+    Replace,
+    /// The value is added to the present one, as `name+=value` does.
+    Append,
+}
+
 /// A shell variable.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

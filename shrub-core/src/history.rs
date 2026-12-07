@@ -11,6 +11,18 @@ use jiff::Timestamp;
 
 use crate::error;
 
+/// What [`History::flush`] writes, and where in the file.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FlushOptions {
+    /// Add to the end of the file. When false, the file's contents are
+    /// replaced.
+    pub append: bool,
+    /// Write only the items not saved yet, and mark them saved.
+    pub unsaved_items_only: bool,
+    /// Write each item's timestamp on a line before the item.
+    pub write_timestamps: bool,
+}
+
 /// Represents a unique identifier for a history item.
 type ItemId = i64;
 
