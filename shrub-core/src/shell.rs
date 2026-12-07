@@ -16,7 +16,6 @@ use crate::env::{EnvironmentLookup, ShellEnvironment};
 use crate::history::History;
 use crate::keywords::ReservedWords;
 use crate::options::RuntimeOptions;
-use crate::parser::ParserImpl;
 use crate::tasks::ShellTasks;
 use crate::traps::TrapHandlerConfig;
 use crate::variables::ShellVariable;
@@ -154,10 +153,6 @@ pub struct Shell<SE: extensions::ShellExtensions = extensions::DefaultShellExten
     /// Last "SECONDS" offset requested.
     last_stopwatch_offset: u32,
 
-    /// Parser implementation to use.
-    #[cfg_attr(feature = "serde", serde(skip))]
-    parser_impl: ParserImpl,
-
     /// Key bindings for the shell, optionally implemented by an interactive
     /// shell.
     #[cfg_attr(feature = "serde", serde(skip))]
@@ -193,7 +188,6 @@ impl<SE: extensions::ShellExtensions> fmt::Debug for Shell<SE> {
             .field("program_location_cache", &self.program_location_cache)
             .field("last_stopwatch_time", &self.last_stopwatch_time)
             .field("last_stopwatch_offset", &self.last_stopwatch_offset)
-            .field("parser_impl", &self.parser_impl)
             .finish_non_exhaustive()
     }
 }
@@ -278,7 +272,6 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
             program_location_cache: self.program_location_cache.clone(),
             last_stopwatch_time: self.last_stopwatch_time,
             last_stopwatch_offset: self.last_stopwatch_offset,
-            parser_impl: self.parser_impl,
             key_bindings: self.key_bindings.clone(),
             history: self.history.clone(),
             depth,
@@ -320,7 +313,6 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
             product_display_str: options.shell_product_display_str,
             working_dir: options.working_dir.map_or_else(std_env::current_dir, Ok)?,
             builtins: options.builtins,
-            parser_impl: options.parser,
             key_bindings: options.key_bindings,
             ..Self::default()
         };

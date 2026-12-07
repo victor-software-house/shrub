@@ -28,7 +28,6 @@ bench = false
 arbitrary = ["dep:arbitrary"]
 diagnostics = ["dep:miette"]
 serde = ["dep:serde"]
-winnow-parser = ["dep:winnow"]
 
 [dependencies]
 arbitrary = { version = "1.4.2", optional = true, features = ["derive"] }
@@ -41,7 +40,6 @@ serde = { workspace = true, features = ["derive", "rc"], optional = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 utf8-chars = { workspace = true }
-winnow = { version = "1.0.0", optional = true }
 
 # Set with RUSTFLAGS="--cfg shrub_peg_trace" to print each rule peg tries.
 [target."cfg(shrub_peg_trace)".dependencies]

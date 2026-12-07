@@ -24,8 +24,8 @@ alone() {
   done
 }
 
-alone shrub-parser arbitrary diagnostics serde winnow-parser
-alone shrub-core experimental-parser serde
+alone shrub-parser arbitrary diagnostics serde
+alone shrub-core serde
 alone shrub-process
 alone shrub-interactive basic completion highlighting minimal reedline vt
 alone shrub-test-harness insta
@@ -69,14 +69,14 @@ alone shrub-coreutils-builtins \
 for features in \
   minimal basic vt reedline minimal,schema minimal,experimental-builtins \
   minimal,experimental-bundled-coreutils minimal,experimental-load \
-  minimal,experimental-parser minimal,experimental; do
+  minimal,experimental; do
   cargo check --locked --package shrub-shell --all-targets \
     --no-default-features --features "${features}"
 done
 for features in \
   minimal basic vt reedline minimal,experimental-builtins \
   minimal,experimental-bundled-coreutils minimal,experimental-load \
-  minimal,experimental-parser minimal,experimental; do
+  minimal,experimental; do
   cargo check --locked --package shrub --all-targets \
     --no-default-features --features "${features}"
 done

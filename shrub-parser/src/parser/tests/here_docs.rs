@@ -1,11 +1,13 @@
 //! Tests for here-document parsing.
 
+use std::io::Cursor;
+
 use anyhow::Result;
 use indoc::indoc;
 
 use super::{ParseResult, test_with_snapshot};
 use crate::assert_snapshot_redacted;
-use crate::parser::ParserImpl;
+use crate::parser::{Parser, ParserOptions};
 
 #[test]
 fn parse_here_doc_basic() -> Result<()> {
@@ -144,10 +146,6 @@ fn parse_here_doc_with_fd() -> Result<()> {
 fn parse_pathological_here_docs() {
     // Expansions left open around a here-document, including one nested in
     // another. Each must be reported as an error.
-    let peg = super::ParserConfig {
-        name: "peg",
-        parser_impl: ParserImpl::Peg,
-    };
     let results: Vec<_> = [
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         "$(cat <<EOF ${y}\nEOF",
@@ -158,7 +156,7 @@ fn parse_pathological_here_docs() {
     ]
     .into_iter()
     .map(|input| {
-        let result = super::parse_with_config(input, &peg);
+        let result = Parser::new(Cursor::new(input), &ParserOptions::default()).parse_program();
         (input, result.map(|_| ()).map_err(|e| e.to_string()))
     })
     .collect();

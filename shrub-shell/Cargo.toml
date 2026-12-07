@@ -12,9 +12,8 @@ rust-version.workspace = true
 autotests = false
 
 # `all-features` would also build the bundled coreutils (about 80 uutils
-# crates) and the unfinished `experimental-parser`, only to show two more
-# `CommandLineArgs` fields (`--load` and `--experimental-parser`). `schema`
-# adds the `JsonSchema` impls on the config types.
+# crates), only to show one more `CommandLineArgs` field (`--load`).
+# `schema` adds the `JsonSchema` impls on the config types.
 [package.metadata.docs.rs]
 features = ["schema"]
 rustdoc-args = ["--cap-lints", "warn"]
@@ -57,7 +56,6 @@ experimental = [
   "experimental-builtins",
   "experimental-bundled-coreutils",
   "experimental-load",
-  "experimental-parser",
 ]
 experimental-builtins = ["dep:shrub-experimental-builtins"]
 experimental-bundled-coreutils = [
@@ -65,10 +63,6 @@ experimental-bundled-coreutils = [
   "shrub-coreutils-builtins/coreutils.all",
 ]
 experimental-load = ["dep:serde_json", "shrub-core/serde"]
-experimental-parser = [
-  "shrub-core/experimental-parser",
-  "shrub-parser/winnow-parser",
-]
 schema = ["dep:schemars"]
 
 [lints]

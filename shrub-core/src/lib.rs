@@ -69,7 +69,6 @@
 //! | Feature | Effect |
 //! |---|---|
 //! | `serde` | Implements `Serialize` and `Deserialize` for the syntax tree and other data types, through the same feature of `shrub-parser`. |
-//! | `experimental-parser` | Makes the `winnow`-based parser available through [`parser::ParserImpl`], by enabling `shrub-parser`'s `winnow-parser` feature. |
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
@@ -122,8 +121,8 @@ pub mod window;
 /// Re-export parser types used in core definitions.
 pub mod parser {
     pub use shrub_parser::{
-        BindingParseError, ParseError, ParserImpl, SourcePosition, SourcePositionOffset,
-        SourceSpan, TestCommandParseError, WordParseError, ast,
+        BindingParseError, ParseError, SourcePosition, SourcePositionOffset, SourceSpan,
+        TestCommandParseError, WordParseError, ast,
     };
 }
 

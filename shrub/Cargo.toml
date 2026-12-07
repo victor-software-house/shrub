@@ -48,7 +48,6 @@ experimental = ["shrub-shell/experimental"]
 experimental-builtins = ["shrub-shell/experimental-builtins"]
 experimental-bundled-coreutils = ["shrub-shell/experimental-bundled-coreutils"]
 experimental-load = ["shrub-shell/experimental-load"]
-experimental-parser = ["shrub-shell/experimental-parser"]
 
 [lints]
 workspace = true

@@ -67,7 +67,6 @@
 //! | `experimental-builtins` | Adds the builtins of `shrub-experimental-builtins`. |
 //! | `experimental-bundled-coreutils` | Bundles the uutils coreutils through `shrub-coreutils-builtins`. |
 //! | `experimental-load` | Adds `--load`, which restores a shell saved with the `save` builtin. |
-//! | `experimental-parser` | Adds `--experimental-parser`, selecting an unfinished parser. |
 //! | `schema` | Derives `JsonSchema` for [`config::Config`]. |
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
