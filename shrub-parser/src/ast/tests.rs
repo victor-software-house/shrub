@@ -4,7 +4,7 @@ use indoc::indoc;
 use insta::assert_snapshot;
 
 use super::*;
-use crate::{ParserOptions, SourcePosition};
+use crate::{ParserOptions, SourcePosition, test_command};
 
 fn parse(input: &str) -> Program {
     let reader = BufReader::new(input.as_bytes());
@@ -121,7 +121,7 @@ fn process_substitution_argument_display() {
 
 #[test]
 fn binary_test_display() {
-    let expr = crate::test_command::parse(&["1", "-eq", "2"]).unwrap();
+    let expr = test_command::parse(&["1", "-eq", "2"]).unwrap();
 
     assert_snapshot!(expr.to_string(), @"1 -eq 2");
 }
