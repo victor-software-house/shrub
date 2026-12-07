@@ -104,11 +104,3 @@ timeout = "30m"
 
 [tasks.test.env]
 NEXTEST_CARGO_ARGS = "--workspace --features shrub-shell/schema,shrub-experimental-builtins?/builtin.ls,shrub-experimental-builtins?/builtin.tree,shrub-experimental-builtins?/builtin.cat,shrub-experimental-builtins?/builtin.head,shrub-experimental-builtins?/builtin.tail"
-
-# mise-tasks/ contains this repository's task fragments and file tasks.
-# An includes list replaces the default task dirs, so mise-tasks comes first.
-# Add pinned git:: catalogs after it.
-[task_config]
-includes = [
-  "mise-tasks",
-]
