@@ -1048,14 +1048,8 @@ impl ShellValue {
         shell: &Shell<impl extensions::ShellExtensions>,
     ) -> Result<Option<Cow<'_, str>>, error::Error> {
         match self {
-            Self::Unset(_) => Ok(None),
-            Self::String(s) => {
-                if index.parse::<u64>().unwrap_or(0) == 0 {
-                    Ok(Some(Cow::Borrowed(s)))
-                } else {
-                    Ok(None)
-                }
-            }
+            Self::String(s) if index.parse::<u64>().unwrap_or(0) == 0 => Ok(Some(Cow::Borrowed(s))),
+            Self::Unset(_) | Self::String(_) => Ok(None),
             Self::AssociativeArray(values) => {
                 Ok(values.get(index).map(|s| Cow::Borrowed(s.as_str())))
             }

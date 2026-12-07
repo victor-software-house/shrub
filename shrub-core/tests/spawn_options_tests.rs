@@ -26,6 +26,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use ctl_fixture::{Root, suite};
 use nix::sys::resource;
 use nix::sys::resource::{RLIM_INFINITY, Resource, rlim_t};
 #[cfg(target_os = "linux")]
@@ -78,8 +79,9 @@ fn pids(path: &Path) -> Result<Vec<i32>> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_observer_sees_every_external_process_with_its_pid() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    let file = dir.path().join("pids");
+    let suite = suite!();
+    let dir = suite.scenario("pids");
+    let file = dir.join("pids");
     let seen: Arc<Mutex<Vec<SpawnedProcess>>> = Arc::default();
     let mut shell = new_shell(SpawnOptions {
         on_spawn: Some(Arc::new({
@@ -170,13 +172,14 @@ async fn the_spawn_guard_is_held_until_the_observer_returns() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_spawn_guard_is_dropped_when_the_spawn_fails() -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("spawn");
     let events = Events::default();
     let mut shell = new_shell(recording(&events)).await?;
 
     // A name with a path separator skips the path search, so the shell
     // spawns it, and the spawn fails because no such program exists.
-    let missing = dir.path().join("missing");
+    let missing = dir.join("missing");
     let result = run(&mut shell, &missing.display().to_string()).await?;
 
     assert!(!result.is_success());
@@ -189,10 +192,10 @@ async fn the_spawn_guard_is_dropped_when_the_spawn_fails() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn each_child_writes_zero_to_the_join_file_before_its_program_runs() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    let procs = dir.path().join("cgroup.procs");
-    let seen = dir.path().join("seen");
-    fs::write(&procs, "x")?;
+    let suite = suite!();
+    let dir = suite.scenario("join");
+    let procs = dir.file("cgroup.procs", "x");
+    let seen = dir.join("seen");
     let mut shell = new_shell(SpawnOptions {
         cgroup_procs: Some(join_file(&procs)),
         ..SpawnOptions::default()
@@ -212,10 +215,11 @@ async fn each_child_writes_zero_to_the_join_file_before_its_program_runs() -> Re
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_join_file_that_cannot_be_opened_fails_the_command_and_runs_nothing() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    let marker = dir.path().join("marker");
+    let suite = suite!();
+    let dir = suite.scenario("join");
+    let marker = dir.join("marker");
     let mut shell = new_shell(SpawnOptions {
-        cgroup_procs: Some(join_file(&dir.path().join("missing").join("cgroup.procs"))),
+        cgroup_procs: Some(join_file(&dir.join("missing/cgroup.procs"))),
         ..SpawnOptions::default()
     })
     .await?;
@@ -242,8 +246,9 @@ async fn a_join_file_that_cannot_be_opened_fails_the_command_and_runs_nothing() 
 
 #[tokio::test(flavor = "multi_thread")]
 async fn without_spawn_options_a_command_runs_as_before() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    let marker = dir.path().join("marker");
+    let suite = suite!();
+    let dir = suite.scenario("touch");
+    let marker = dir.join("marker");
     let mut shell = new_shell(SpawnOptions::default()).await?;
 
     let script = format!("/usr/bin/touch {}", marker.display());
@@ -264,8 +269,9 @@ fn limit_u64(limit: rlim_t) -> Result<u64> {
 /// Runs `/bin/sh -c 'ulimit -n'` in a shell with `open_file_limit` set to
 /// `limit`, and returns what it prints.
 async fn child_open_file_limit(limit: u64) -> Result<String> {
-    let dir = tempfile::tempdir()?;
-    let out = dir.path().join("out");
+    let suite = suite!();
+    let dir = suite.scenario("limit");
+    let out = dir.join("out");
     let mut shell = new_shell(SpawnOptions {
         open_file_limit: Some(limit),
         ..SpawnOptions::default()
@@ -323,8 +329,9 @@ const PROCESS_LIMIT: u64 = 1 << 20;
 /// `process_limit` set to `limit` reads them.
 #[cfg(target_os = "linux")]
 async fn child_process_limits(limit: u64) -> Result<(String, String)> {
-    let dir = tempfile::tempdir()?;
-    let out = dir.path().join("out");
+    let suite = suite!();
+    let dir = suite.scenario("limit");
+    let out = dir.join("out");
     let mut shell = new_shell(SpawnOptions {
         process_limit: Some(limit),
         ..SpawnOptions::default()
@@ -373,8 +380,9 @@ async fn a_child_at_its_process_limit_cannot_fork() -> Result<()> {
     if unistd::geteuid().is_root() {
         return Ok(());
     }
-    let dir = tempfile::tempdir()?;
-    let out = dir.path().join("out");
+    let suite = suite!();
+    let dir = suite.scenario("limit");
+    let out = dir.join("out");
     let mut shell = new_shell(SpawnOptions {
         process_limit: Some(1),
         ..SpawnOptions::default()
@@ -394,9 +402,8 @@ async fn a_child_at_its_process_limit_cannot_fork() -> Result<()> {
 }
 
 /// A file standing in for a cgroup's `pids.current`, holding `content`.
-fn pids_current(dir: &Path, name: &str, content: &str) -> Result<Arc<File>> {
-    let path = dir.join(name);
-    fs::write(&path, content)?;
+fn pids_current(dir: &Root<'_>, name: &str, content: &str) -> Result<Arc<File>> {
+    let path = dir.file(name, content);
     Ok(Arc::new(File::open(path)?))
 }
 
@@ -417,14 +424,15 @@ async fn touch_with_pids_limits(dir: &Path, limits: Vec<PidsLimit>) -> Result<(u
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_count_at_its_limit_runs_the_program() -> Result<()> {
-    let dir = tempfile::tempdir()?;
+    let suite = suite!();
+    let dir = suite.scenario("count");
     let limits = vec![
         PidsLimit {
-            current: pids_current(dir.path(), "session", "5\n")?,
+            current: pids_current(&dir, "session", "5\n")?,
             max: 5,
         },
         PidsLimit {
-            current: pids_current(dir.path(), "total", "12")?,
+            current: pids_current(&dir, "total", "12")?,
             max: 20,
         },
     ];
@@ -436,15 +444,16 @@ async fn a_count_at_its_limit_runs_the_program() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_count_over_its_limit_or_unreadable_fails_with_126_before_the_program() -> Result<()> {
+    let suite = suite!();
     for content in ["6\n", "max\n", "", "-1\n"] {
-        let dir = tempfile::tempdir()?;
+        let dir = suite.scenario("count");
         let limits = vec![
             PidsLimit {
-                current: pids_current(dir.path(), "session", "1\n")?,
+                current: pids_current(&dir, "session", "1\n")?,
                 max: 20,
             },
             PidsLimit {
-                current: pids_current(dir.path(), "total", content)?,
+                current: pids_current(&dir, "total", content)?,
                 max: 5,
             },
         ];
@@ -461,14 +470,14 @@ async fn a_count_over_its_limit_or_unreadable_fails_with_126_before_the_program(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_redirection_onto_a_count_descriptor_does_not_change_the_count_read() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    let current = pids_current(dir.path(), "session", "6\n")?;
+    let suite = suite!();
+    let dir = suite.scenario("count");
+    let current = pids_current(&dir, "session", "6\n")?;
     let fd = current.as_raw_fd();
-    let zero = dir.path().join("zero");
-    fs::write(&zero, "0\n")?;
+    let zero = dir.file("zero", "0\n");
 
     // The redirection reaches the child at the count descriptor's number.
-    let out = dir.path().join("out");
+    let out = dir.join("out");
     let mut plain = new_shell(SpawnOptions::default()).await?;
     let script = format!(
         "/bin/cat /dev/fd/{fd} {fd}<{} > {}",
@@ -479,7 +488,7 @@ async fn a_redirection_onto_a_count_descriptor_does_not_change_the_count_read() 
     assert_eq!(fs::read_to_string(&out)?, "0\n");
 
     // The check still reads the count, not the redirected file.
-    let marker = dir.path().join("marker");
+    let marker = dir.join("marker");
     let mut shell = new_shell(SpawnOptions {
         pids_limits: vec![PidsLimit { current, max: 5 }].into(),
         ..SpawnOptions::default()

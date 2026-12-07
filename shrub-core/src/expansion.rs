@@ -2221,23 +2221,17 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                     escape::expand_backslash_escapes(s, escape::EscapeExpansionMode::AnsiCQuotes)?;
                 Ok(String::from_utf8_lossy(result.as_slice()).into_owned())
             }
-            ParameterTransformOp::PossiblyQuoteWithArraysExpanded {
-                separate_words: _separate_words,
-            } => {
-                if came_from_undefined {
-                    Ok(String::new())
-                } else {
-                    // TODO(expansion): This isn't right for arrays.
-                    // TODO(expansion): This doesn't honor 'separate_words'
-                    Ok(escape::force_quote(s, escape::QuoteMode::SingleQuote))
-                }
+            ParameterTransformOp::PossiblyQuoteWithArraysExpanded { separate_words: _ }
+            | ParameterTransformOp::Quoted
+                if came_from_undefined =>
+            {
+                Ok(String::new())
             }
-            ParameterTransformOp::Quoted => {
-                if came_from_undefined {
-                    Ok(String::new())
-                } else {
-                    Ok(escape::force_quote(s, escape::QuoteMode::SingleQuote))
-                }
+            // TODO(expansion): PossiblyQuoteWithArraysExpanded isn't right for
+            // arrays and doesn't honor 'separate_words'.
+            ParameterTransformOp::PossiblyQuoteWithArraysExpanded { separate_words: _ }
+            | ParameterTransformOp::Quoted => {
+                Ok(escape::force_quote(s, escape::QuoteMode::SingleQuote))
             }
             ParameterTransformOp::ToLowerCase => Ok(s.to_lowercase()),
             ParameterTransformOp::ToUpperCase => Ok(s.to_uppercase()),

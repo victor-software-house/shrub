@@ -328,28 +328,16 @@ fn apply_binary_op(
     let right = eval_expr_impl(right, shell, depth)?;
 
     match op {
-        ast::BinaryOperator::Power => {
-            if right >= 0 {
-                Ok(wrapping_pow_u64(left, right.cast_unsigned()))
-            } else {
-                Err(EvalError::NegativeExponent)
-            }
+        ast::BinaryOperator::Power if right >= 0 => {
+            Ok(wrapping_pow_u64(left, right.cast_unsigned()))
         }
+        ast::BinaryOperator::Power => Err(EvalError::NegativeExponent),
         ast::BinaryOperator::Multiply => Ok(left.wrapping_mul(right)),
-        ast::BinaryOperator::Divide => {
-            if right == 0 {
-                Err(EvalError::DivideByZero)
-            } else {
-                Ok(left.wrapping_div(right))
-            }
+        ast::BinaryOperator::Divide | ast::BinaryOperator::Modulo if right == 0 => {
+            Err(EvalError::DivideByZero)
         }
-        ast::BinaryOperator::Modulo => {
-            if right == 0 {
-                Err(EvalError::DivideByZero)
-            } else {
-                Ok(left.wrapping_rem(right))
-            }
-        }
+        ast::BinaryOperator::Divide => Ok(left.wrapping_div(right)),
+        ast::BinaryOperator::Modulo => Ok(left.wrapping_rem(right)),
         ast::BinaryOperator::Comma => Ok(right),
         ast::BinaryOperator::Add => Ok(left.wrapping_add(right)),
         ast::BinaryOperator::Subtract => Ok(left.wrapping_sub(right)),

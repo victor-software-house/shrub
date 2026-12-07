@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use std::{fs, thread};
 
 use anyhow::Result;
+use ctl_fixture::suite;
 use tokio::runtime::Builder;
 
 /// How long to wait for a polled condition to come true.
@@ -56,8 +57,9 @@ fn poll_until(mut condition: impl FnMut() -> bool) -> bool {
 /// external child, tears the whole runtime down, and returns the child's pid so
 /// the caller can check whether it survived.
 fn spawn_child_then_tear_down(kill_on_drop: bool) -> Result<u32> {
-    let dir = tempfile::tempdir()?;
-    let pid_file = dir.path().join("pid");
+    let suite = suite!();
+    let dir = suite.scenario("pid");
+    let pid_file = dir.join("pid");
 
     // A multi-threaded runtime is required: the backgrounded command runs on a
     // separate task, and the pid poll below blocks a worker.
