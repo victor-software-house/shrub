@@ -3,12 +3,18 @@
 use std::io;
 use std::io::Write;
 
-use shrub_core::history;
 use shrub_core::interfaces::InputFunction;
 
 use super::line_buffer::LineBuffer;
 use super::render::Renderer;
 use super::style::Style;
+
+mod history;
+mod search;
+
+pub(crate) use history::History;
+use search::Search;
+pub(crate) use search::SearchStep;
 
 /// What a key does, once key bindings are taken into account.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,50 +31,6 @@ pub(crate) enum Action {
         /// Whether it's the Escape key on its own.
         escape: bool,
     },
-}
-
-/// The history a [`LineEditor`] browses and searches: entries numbered from 0,
-/// the oldest. It's consulted only as history is browsed or searched, an entry
-/// at a time, rather than copied for each line.
-pub(crate) trait History {
-    /// Returns how many entries there are.
-    fn len(&self) -> usize;
-
-    /// Returns the given entry, if there is one.
-    fn get(&self, index: usize) -> Option<&str>;
-}
-
-/// History that may be missing (as a shell that keeps none has), and is then
-/// empty.
-impl<T: History + ?Sized> History for Option<&T> {
-    fn len(&self) -> usize {
-        self.map_or(0, History::len)
-    }
-
-    fn get(&self, index: usize) -> Option<&str> {
-        self.and_then(|history| history.get(index))
-    }
-}
-
-#[cfg(test)]
-impl History for [String] {
-    fn len(&self) -> usize {
-        <[String]>::len(self)
-    }
-
-    fn get(&self, index: usize) -> Option<&str> {
-        <[String]>::get(self, index).map(String::as_str)
-    }
-}
-
-impl History for history::History {
-    fn len(&self) -> usize {
-        self.count()
-    }
-
-    fn get(&self, index: usize) -> Option<&str> {
-        Self::get(self, index).map(|item| item.command_line.as_str())
-    }
 }
 
 /// What a kill command most recently deleted, to be yanked back.
@@ -139,29 +101,6 @@ pub(crate) struct LineEditor<'a> {
     pub completed_last: bool,
 }
 
-/// The state of an incremental history search (Ctrl-R).
-struct Search {
-    query: String,
-    /// The history entry last found, if there is one.
-    found: Option<usize>,
-    /// Whether the query, as it is, matches nothing more; what was last found
-    /// is still shown.
-    failed: bool,
-    /// What to go back to if the search is cancelled.
-    original: LineBuffer,
-    original_index: Option<usize>,
-}
-
-/// What became of a search, given an action.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum SearchStep {
-    /// The search took the action.
-    Taken,
-    /// The search ended, keeping what it found; the action is to take effect as
-    /// usual.
-    Ended,
-}
-
 impl<'a> LineEditor<'a> {
     /// Returns an editor for a new line.
     ///
@@ -192,10 +131,6 @@ impl<'a> LineEditor<'a> {
             out.write_all(b"\x07")?;
         }
         Ok(())
-    }
-
-    pub(super) const fn searching(&self) -> bool {
-        self.search.is_some()
     }
 
     /// Draws the line, replacing what was drawn before.
@@ -246,14 +181,6 @@ impl<'a> LineEditor<'a> {
             out.write_all(b"\n")?;
         }
         Ok(())
-    }
-
-    /// While searching, the prompt shows the search instead.
-    fn search_prompt(&self) -> Option<String> {
-        self.search.as_ref().map(|search| {
-            let failed = if search.failed { "failed " } else { "" };
-            std::format!("({failed}reverse-i-search)`{}': ", search.query)
-        })
     }
 
     /// Inserts `c` at the cursor.
@@ -484,140 +411,6 @@ impl<'a> LineEditor<'a> {
             Style::Basic => self.finish(out, columns)?,
         }
         self.show_prompt_above(out)
-    }
-
-    fn history_previous(
-        &mut self,
-        history: &(impl History + ?Sized),
-        out: &mut impl Write,
-    ) -> io::Result<()> {
-        let previous = self
-            .history_index
-            .unwrap_or_else(|| history.len())
-            .checked_sub(1);
-        if previous.is_some() {
-            self.show_history_entry(previous, history);
-            Ok(())
-        } else {
-            self.bell(out)
-        }
-    }
-
-    fn history_next(
-        &mut self,
-        history: &(impl History + ?Sized),
-        out: &mut impl Write,
-    ) -> io::Result<()> {
-        if let Some(index) = self.history_index {
-            let next = Some(index + 1).filter(|&next| next < history.len());
-            self.show_history_entry(next, history);
-            Ok(())
-        } else {
-            self.bell(out)
-        }
-    }
-
-    /// Shows the given history entry (or, for `None`, the line being entered),
-    /// setting that line aside whenever it's left.
-    fn show_history_entry(&mut self, index: Option<usize>, history: &(impl History + ?Sized)) {
-        if index == self.history_index {
-            return;
-        }
-        if self.history_index.is_none() {
-            self.draft = Some(self.buffer.clone());
-        }
-
-        self.history_index = index;
-        self.buffer = match index.and_then(|index| history.get(index)) {
-            Some(entry) => LineBuffer::new(entry),
-            None => self.draft.take().unwrap_or_default(),
-        };
-    }
-
-    fn start_search(&mut self) {
-        self.search = Some(Search {
-            query: String::new(),
-            found: None,
-            failed: false,
-            original: self.buffer.clone(),
-            original_index: self.history_index,
-        });
-    }
-
-    /// Takes an action while searching, as readline's incremental search does:
-    /// typing extends the query, Backspace shortens it, Ctrl-R finds an older
-    /// match, Ctrl-G cancels the search, and Escape ends it. Anything else ends
-    /// the search, and is then to take effect as usual.
-    pub(super) fn search_step(
-        &mut self,
-        action: &Action,
-        history: &(impl History + ?Sized),
-    ) -> SearchStep {
-        let Some(mut search) = self.search.take() else {
-            return SearchStep::Ended;
-        };
-
-        match action {
-            Action::Insert(c) => {
-                search.query.push(*c);
-                // The current match may still match.
-                let start = search.found.map_or(search.original_index, |i| Some(i + 1));
-                self.search_from(&mut search, start, history);
-            }
-            Action::Function(InputFunction::BackwardDeleteChar) => {
-                search.query.pop();
-                let start = search.original_index;
-                self.search_from(&mut search, start, history);
-            }
-            Action::Function(InputFunction::ReverseSearchHistory) => {
-                let start = search.found.or(search.original_index);
-                self.search_from(&mut search, start, history);
-            }
-            Action::Function(InputFunction::Abort) => {
-                self.show_history_entry(search.original_index, history);
-                self.buffer = search.original;
-                return SearchStep::Taken;
-            }
-            Action::Unbound { escape: true } => return SearchStep::Taken,
-            Action::Function(_) | Action::Command(_) | Action::Unbound { escape: false } => {
-                return SearchStep::Ended;
-            }
-        }
-
-        self.search = Some(search);
-        SearchStep::Taken
-    }
-
-    /// Searches for the query in history, back from (and not including) the
-    /// given entry, or from the newest for `None`, and shows the most
-    /// recent match, with the cursor at the start of what matched. If
-    /// nothing matches, what was shown stays, as it does for an empty
-    /// query, which matches nothing.
-    fn search_from(
-        &mut self,
-        search: &mut Search,
-        start: Option<usize>,
-        history: &(impl History + ?Sized),
-    ) {
-        if search.query.is_empty() {
-            search.found = None;
-            search.failed = false;
-            return;
-        }
-
-        let end = history.len();
-        let end = start.map_or(end, |start| start.min(end));
-        let found = (0..end).rev().find_map(|index| {
-            let offset = history.get(index)?.find(&search.query)?;
-            Some((index, offset))
-        });
-
-        search.failed = found.is_none();
-        if let Some((index, offset)) = found {
-            search.found = Some(index);
-            self.show_history_entry(Some(index), history);
-            self.buffer.move_to(offset);
-        }
     }
 }
 
