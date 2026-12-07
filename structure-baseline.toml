@@ -5,7 +5,6 @@
 # `mise run check:structure -- --write-baseline`.
 
 [files]
-"shrub-parser/src/parser/peg.rs" = 846
 
 [directories]
 "shrub-core/src" = 46
