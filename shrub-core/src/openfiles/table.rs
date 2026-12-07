@@ -170,7 +170,7 @@ impl OpenFiles {
     pub fn add(&mut self, file: OpenFile) -> Result<ShellFd, error::Error> {
         // Start searching for free file descriptors after the standard ones.
         let mut fd = Self::FIRST_NON_STDIO_FD;
-        while self.files.contains_key(&fd) {
+        while matches!(self.files.get(&fd), Some(Some(_))) {
             if fd >= Self::MAX_FD {
                 return Err(error::Failure::TooManyOpenFiles.into());
             }
@@ -192,3 +192,6 @@ where
         Self { files }
     }
 }
+
+#[cfg(test)]
+mod tests;
