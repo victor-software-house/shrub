@@ -90,7 +90,7 @@ impl TrapSignal {
 ///
 /// # Errors
 ///
-/// Returns [`crate::error::ErrorKind::IoError`] if writing to `f` fails.
+/// Returns [`crate::error::Failure::IoError`] if writing to `f` fails.
 pub fn format_signals(
     mut f: impl Write,
     it: impl Iterator<Item = TrapSignal>,
@@ -117,7 +117,7 @@ impl TryFrom<i32> for TrapSignal {
     type Error = error::Error;
     #[expect(
         clippy::map_err_ignore,
-        reason = "`ErrorKind::InvalidSignal` holds a message, not a source"
+        reason = "`Failure::InvalidSignal` holds a message, not a source"
     )]
     fn try_from(value: i32) -> Result<Self, Self::Error> {
         // NOTE: DEBUG and ERR are real-time signals, defined based on NSIG or
@@ -128,7 +128,7 @@ impl TryFrom<i32> for TrapSignal {
             0 => Self::Exit,
             value => Self::Signal(
                 sys::signal::Signal::try_from(value)
-                    .map_err(|_| error::ErrorKind::InvalidSignal(value.to_string()))?,
+                    .map_err(|_| error::Failure::InvalidSignal(value.to_string()))?,
             ),
         })
     }
@@ -139,7 +139,7 @@ impl TryFrom<&str> for TrapSignal {
     type Error = error::Error;
     #[expect(
         clippy::map_err_ignore,
-        reason = "`ErrorKind::InvalidSignal` holds a message, not a source"
+        reason = "`Failure::InvalidSignal` holds a message, not a source"
     )]
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let mut s = value.to_ascii_uppercase();
@@ -158,7 +158,7 @@ impl TryFrom<&str> for TrapSignal {
                 }
                 sys::signal::Signal::from_str(s.as_str())
                     .map(TrapSignal::Signal)
-                    .map_err(|_| error::ErrorKind::InvalidSignal(value.into()))?
+                    .map_err(|_| error::Failure::InvalidSignal(value.into()))?
             }
         })
     }
@@ -191,8 +191,8 @@ impl TryFrom<TrapSignal> for i32 {
 pub struct TrapHandler {
     /// The source text of the command to invoke.
     pub command: String,
-    /// Source information for where the trap handler was defined.
-    pub source_info: crate::SourceInfo,
+    /// Source origin for where the trap handler was defined.
+    pub source_origin: crate::SourceOrigin,
 }
 
 /// Configuration for trap handlers in the shell.
@@ -233,19 +233,19 @@ impl TrapHandlerConfig {
     ///
     /// * `signal_type` - The type of signal to register a handler for.
     /// * `command` - The command to execute when the signal is trapped.
-    /// * `source_info` - The source info for where the trap handler was
+    /// * `source_origin` - The source origin for where the trap handler was
     ///   defined.
     pub fn register_handler(
         &mut self,
         signal_type: TrapSignal,
         command: String,
-        source_info: crate::SourceInfo,
+        source_origin: crate::SourceOrigin,
     ) {
         let _ = self.handlers.insert(
             signal_type,
             TrapHandler {
                 command,
-                source_info,
+                source_origin,
             },
         );
     }

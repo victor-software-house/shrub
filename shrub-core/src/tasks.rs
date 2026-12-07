@@ -201,7 +201,7 @@ impl<T> TaskHandle<Result<T, Aborted>> {
     {
         TaskHandle::from_future(self.map(|result| {
             result.and_then(|output| {
-                output.map_err(|aborted| error::ErrorKind::TaskError(Box::new(aborted)).into())
+                output.map_err(|aborted| error::Failure::TaskError(Box::new(aborted)).into())
             })
         }))
     }

@@ -105,9 +105,9 @@ impl Regex {
     ///
     /// # Errors
     ///
-    /// * [`error::ErrorKind::InvalidRegexError`] if the assembled pattern does
+    /// * [`error::Failure::InvalidRegexError`] if the assembled pattern does
     ///   not compile.
-    /// * [`error::ErrorKind::RegexError`] if matching fails at runtime, for
+    /// * [`error::Failure::RegexError`] if matching fails at runtime, for
     ///   example when a backtracking limit is exceeded.
     pub(crate) fn matches(&self, value: &str) -> Result<Option<Vec<Option<String>>>, error::Error> {
         let regex_pattern: String = self
@@ -170,7 +170,7 @@ pub(crate) fn compile_regex(
 
     let re = match builder.build() {
         Ok(re) => re,
-        Err(e) => return Err(error::ErrorKind::InvalidRegexError(e, regex_str.to_string()).into()),
+        Err(e) => return Err(error::Failure::InvalidRegexError(e, regex_str.to_string()).into()),
     };
 
     // Release borrow on key.0 before moving key into cache_set.

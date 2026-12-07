@@ -32,8 +32,7 @@ pub type CommandExecuteFunc<SE: extensions::ShellExtensions> =
 /// * `name` - The name of the command.
 /// * `content_type` - The type of content to retrieve.
 /// * `options` - Additional options for content retrieval.
-pub type CommandContentFunc =
-    fn(&str, ContentType, &ContentOptions) -> Result<String, error::Error>;
+pub type CommandContentFunc = fn(&str, HelpFormat, &ContentOptions) -> Result<String, error::Error>;
 
 /// Trait implemented by built-in shell commands.
 pub trait Command: clap::Parser {
@@ -116,12 +115,12 @@ pub trait Command: clap::Parser {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::Unimplemented`] for
-    /// [`ContentType::ManPage`], since man page rendering is not yet
+    /// Returns [`error::Failure::Unimplemented`] for
+    /// [`HelpFormat::ManPage`], since man page rendering is not yet
     /// implemented.
     fn get_content(
         name: &str,
-        content_type: ContentType,
+        content_type: HelpFormat,
         options: &ContentOptions,
     ) -> Result<String, error::Error> {
         let mut clap_command = Self::command()
@@ -130,7 +129,7 @@ pub trait Command: clap::Parser {
         clap_command.set_bin_name(name);
 
         let s = match content_type {
-            ContentType::DetailedHelp => {
+            HelpFormat::DetailedHelp => {
                 let rendered = clap_command.render_help();
                 if options.colorized {
                     rendered.ansi().to_string()
@@ -138,9 +137,9 @@ pub trait Command: clap::Parser {
                     rendered.to_string()
                 }
             }
-            ContentType::ShortUsage => get_builtin_short_usage(name, &clap_command),
-            ContentType::ShortDescription => get_builtin_short_description(name, &clap_command),
-            ContentType::ManPage => get_builtin_man_page(name, &clap_command)?,
+            HelpFormat::ShortUsage => get_builtin_short_usage(name, &clap_command),
+            HelpFormat::ShortDescription => get_builtin_short_description(name, &clap_command),
+            HelpFormat::ManPage => get_builtin_man_page(name, &clap_command)?,
         };
 
         Ok(s)
@@ -160,7 +159,7 @@ pub trait DeclarationCommand: Command {
 
 /// Type of help content, typically associated with a built-in command.
 #[derive(Debug)]
-pub enum ContentType {
+pub enum HelpFormat {
     /// Detailed help content for the command.
     DetailedHelp,
     /// Short usage information for the command.
@@ -404,7 +403,7 @@ pub trait SimpleCommand {
     /// built-in.
     fn get_content(
         name: &str,
-        content_type: ContentType,
+        content_type: HelpFormat,
         options: &ContentOptions,
     ) -> Result<String, error::Error>;
 
@@ -485,7 +484,7 @@ pub fn raw_arg_builtin<
 
 fn get_builtin_content<T: Command + Send + Sync>(
     name: &str,
-    content_type: ContentType,
+    content_type: HelpFormat,
     options: &ContentOptions,
 ) -> Result<String, error::Error> {
     T::get_content(name, content_type, options)
@@ -614,7 +613,7 @@ async fn call_builtin(
     let result = command
         .execute(context)
         .await
-        .map_err(|e| error::ErrorKind::BuiltinError(Box::new(e), builtin_name))?;
+        .map_err(|e| error::Failure::BuiltinError(Box::new(e), builtin_name))?;
 
     Ok(result)
 }

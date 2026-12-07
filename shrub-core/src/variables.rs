@@ -122,11 +122,11 @@ impl ShellVariable {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::ReadonlyVariable`] if the variable is
+    /// Returns [`error::Failure::ReadonlyVariable`] if the variable is
     /// currently read-only.
     pub fn unset_readonly(&mut self) -> Result<&mut Self, error::Error> {
         if self.readonly {
-            return Err(error::ErrorKind::ReadonlyVariable.into());
+            return Err(error::Failure::ReadonlyVariable.into());
         }
 
         self.readonly = false;
@@ -216,13 +216,13 @@ impl ShellVariable {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::ConvertingAssociativeArrayToIndexedArray`]
+    /// Returns [`error::Failure::ConvertingAssociativeArrayToIndexedArray`]
     /// if the variable already holds an associative array.
     pub fn convert_to_indexed_array(&mut self) -> Result<(), error::Error> {
         match self.value() {
             ShellValue::IndexedArray(_) => Ok(()),
             ShellValue::AssociativeArray(_) => {
-                Err(error::ErrorKind::ConvertingAssociativeArrayToIndexedArray.into())
+                Err(error::Failure::ConvertingAssociativeArrayToIndexedArray.into())
             }
             ShellValue::Unset(_)
             | ShellValue::String(_)
@@ -245,13 +245,13 @@ impl ShellVariable {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::ConvertingIndexedArrayToAssociativeArray`]
+    /// Returns [`error::Failure::ConvertingIndexedArrayToAssociativeArray`]
     /// if the variable already holds an indexed array.
     pub fn convert_to_associative_array(&mut self) -> Result<(), error::Error> {
         match self.value() {
             ShellValue::AssociativeArray(_) => Ok(()),
             ShellValue::IndexedArray(_) => {
-                Err(error::ErrorKind::ConvertingIndexedArrayToAssociativeArray.into())
+                Err(error::Failure::ConvertingIndexedArrayToAssociativeArray.into())
             }
             ShellValue::Unset(_)
             | ShellValue::String(_)
@@ -279,11 +279,11 @@ impl ShellVariable {
     ///
     /// # Errors
     ///
-    /// * [`error::ErrorKind::ReadonlyVariable`] if the variable is read-only.
-    /// * [`error::ErrorKind::ArrayIndexOutOfRange`] if an element assignment
-    ///   uses a negative index that falls before the start of the array.
-    /// * [`error::ErrorKind::Unimplemented`] if an associative array literal
-    ///   has misaligned keys and values.
+    /// * [`error::Failure::ReadonlyVariable`] if the variable is read-only.
+    /// * [`error::Failure::ArrayIndexOutOfRange`] if an element assignment uses
+    ///   a negative index that falls before the start of the array.
+    /// * [`error::Failure::Unimplemented`] if an associative array literal has
+    ///   misaligned keys and values.
     #[expect(
         clippy::too_many_lines,
         reason = "each value and literal pair has an arm"
@@ -294,7 +294,7 @@ impl ShellVariable {
         mode: AssignmentMode,
     ) -> Result<(), error::Error> {
         if self.is_readonly() {
-            return Err(error::ErrorKind::ReadonlyVariable.into());
+            return Err(error::Failure::ReadonlyVariable.into());
         }
 
         let value = self.convert_value_literal_for_assignment(value);
@@ -307,7 +307,7 @@ impl ShellVariable {
                 (ShellValue::Unset(_), ShellValueLiteral::Array(_))
                 | (
                     ShellValue::Unset(
-                        ShellValueUnsetType::IndexedArray | ShellValueUnsetType::AssociativeArray,
+                        DeclaredShape::IndexedArray | DeclaredShape::AssociativeArray,
                     ),
                     _,
                 ) => {
@@ -391,7 +391,7 @@ impl ShellVariable {
                     ShellValue::IndexedArray(_)
                     | ShellValue::AssociativeArray(_)
                     | ShellValue::Unset(
-                        ShellValueUnsetType::AssociativeArray | ShellValueUnsetType::IndexedArray,
+                        DeclaredShape::AssociativeArray | DeclaredShape::IndexedArray,
                     ),
                     ShellValueLiteral::Scalar(s),
                 ) => self.assign_at_index(String::from("0"), s, AssignmentMode::Replace),
@@ -402,9 +402,7 @@ impl ShellVariable {
                 // string-holding variable.
                 (
                     ShellValue::IndexedArray(_)
-                    | ShellValue::Unset(
-                        ShellValueUnsetType::IndexedArray | ShellValueUnsetType::Untyped,
-                    )
+                    | ShellValue::Unset(DeclaredShape::IndexedArray | DeclaredShape::Untyped)
                     | ShellValue::String(_)
                     | ShellValue::Dynamic {
                         getter: _,
@@ -420,7 +418,7 @@ impl ShellVariable {
                 // then preserve the array type.
                 (
                     ShellValue::AssociativeArray(_)
-                    | ShellValue::Unset(ShellValueUnsetType::AssociativeArray),
+                    | ShellValue::Unset(DeclaredShape::AssociativeArray),
                     ShellValueLiteral::Array(literal_values),
                 ) => {
                     self.value = ShellValue::associative_array_from_literals(literal_values)?;
@@ -459,10 +457,10 @@ impl ShellVariable {
     ///
     /// # Errors
     ///
-    /// * [`error::ErrorKind::ArrayIndexOutOfRange`] if the variable is an
-    ///   indexed array and `array_index` is negative and reaches before the
-    ///   first element.
-    /// * [`error::ErrorKind::Unimplemented`] if the variable holds a dynamic
+    /// * [`error::Failure::ArrayIndexOutOfRange`] if the variable is an indexed
+    ///   array and `array_index` is negative and reaches before the first
+    ///   element.
+    /// * [`error::Failure::Unimplemented`] if the variable holds a dynamic
     ///   value.
     pub fn assign_at_index(
         &mut self,
@@ -594,20 +592,17 @@ impl ShellVariable {
     ///
     /// # Errors
     ///
-    /// * [`error::ErrorKind::NotArray`] if the variable is a string, or is
-    ///   unset without an array type.
-    /// * [`error::ErrorKind::ArrayIndexOutOfRange`] if the variable is an
-    ///   indexed array and `index` is negative and reaches before the first
-    ///   element.
+    /// * [`error::Failure::NotArray`] if the variable is a string, or is unset
+    ///   without an array type.
+    /// * [`error::Failure::ArrayIndexOutOfRange`] if the variable is an indexed
+    ///   array and `index` is negative and reaches before the first element.
     pub fn unset_index(&mut self, index: &str) -> Result<bool, error::Error> {
         match &mut self.value {
             ShellValue::Unset(ty) => match ty {
-                ShellValueUnsetType::Untyped => Err(error::ErrorKind::NotArray.into()),
-                ShellValueUnsetType::AssociativeArray | ShellValueUnsetType::IndexedArray => {
-                    Ok(false)
-                }
+                DeclaredShape::Untyped => Err(error::Failure::NotArray.into()),
+                DeclaredShape::AssociativeArray | DeclaredShape::IndexedArray => Ok(false),
             },
-            ShellValue::String(_) => Err(error::ErrorKind::NotArray.into()),
+            ShellValue::String(_) => Err(error::Failure::NotArray.into()),
             ShellValue::AssociativeArray(values) => Ok(values.remove(index).is_some()),
             ShellValue::IndexedArray(values) => {
                 let key = get_key_for_indexed_array(values, index)?;
@@ -626,7 +621,7 @@ impl ShellVariable {
     /// # Arguments
     ///
     /// * `shell` - The shell in which the variable is being resolved.
-    pub fn resolve_value(&self, shell: &Shell<impl extensions::ShellExtensions>) -> ShellValue {
+    pub fn resolve(&self, shell: &Shell<impl extensions::ShellExtensions>) -> ShellValue {
         // N.B. We do *not* specially handle a dynamic value that resolves to a
         // dynamic value.
         match &self.value {
@@ -640,7 +635,7 @@ impl ShellVariable {
 
     /// Returns the canonical attribute flag string for this variable.
     pub fn attribute_flags(&self, shell: &Shell<impl extensions::ShellExtensions>) -> String {
-        let value = self.resolve_value(shell);
+        let value = self.resolve(shell);
 
         let mut result = String::new();
 
@@ -696,7 +691,7 @@ type DynamicValueSetter = fn(&dyn ShellState) -> ();
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ShellValue {
     /// A value that has been typed but not yet set.
-    Unset(ShellValueUnsetType),
+    Unset(DeclaredShape),
     /// A string.
     String(String),
     /// An associative array.
@@ -735,7 +730,7 @@ fn default_dynamic_value_setter() -> DynamicValueSetter {
 /// The type of an unset shell value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum ShellValueUnsetType {
+pub enum DeclaredShape {
     /// The value is untyped.
     Untyped,
     /// The value is an associative array.
@@ -827,7 +822,7 @@ impl ShellValue {
     pub const fn is_indexed_array(&self) -> bool {
         matches!(
             self,
-            Self::IndexedArray(_) | Self::Unset(ShellValueUnsetType::IndexedArray)
+            Self::IndexedArray(_) | Self::Unset(DeclaredShape::IndexedArray)
         )
     }
 
@@ -837,7 +832,7 @@ impl ShellValue {
     pub const fn is_associative_array(&self) -> bool {
         matches!(
             self,
-            Self::AssociativeArray(_) | Self::Unset(ShellValueUnsetType::AssociativeArray)
+            Self::AssociativeArray(_) | Self::Unset(DeclaredShape::AssociativeArray)
         )
     }
 
@@ -929,7 +924,7 @@ impl ShellValue {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::Unimplemented`] if the literal has
+    /// Returns [`error::Failure::Unimplemented`] if the literal has
     /// misaligned keys and values.
     pub fn associative_array_from_literals(literals: ArrayLiteral) -> Result<Self, error::Error> {
         let mut values = BTreeMap::new();
@@ -971,7 +966,7 @@ impl ShellValue {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::FormattingError`] if writing the formatted
+    /// Returns [`error::Failure::FormattingError`] if writing the formatted
     /// text fails, or any error from resolving a dynamic value.
     pub fn format(
         &self,
@@ -1042,7 +1037,7 @@ impl ShellValue {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::ArrayIndexOutOfRange`] if the value is an
+    /// Returns [`error::Failure::ArrayIndexOutOfRange`] if the value is an
     /// indexed array and `index` is negative and reaches before the first
     /// element.
     pub fn get_at(
@@ -1080,13 +1075,13 @@ impl ShellValue {
     }
 
     /// Returns the values of the elements in this variable.
-    pub fn element_values(&self, shell: &Shell<impl extensions::ShellExtensions>) -> Vec<String> {
+    pub fn elements(&self, shell: &Shell<impl extensions::ShellExtensions>) -> Vec<String> {
         match self {
             Self::Unset(_) => vec![],
             Self::String(s) => vec![s.to_owned()],
             Self::AssociativeArray(array) => array.values().map(ToOwned::to_owned).collect(),
             Self::IndexedArray(array) => array.values().map(ToOwned::to_owned).collect(),
-            Self::Dynamic { getter, setter: _ } => getter(shell).element_values(shell),
+            Self::Dynamic { getter, setter: _ } => getter(shell).elements(shell),
         }
     }
 
@@ -1142,7 +1137,7 @@ impl ShellValue {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::FormattingError`] if formatting an array
+    /// Returns [`error::Failure::FormattingError`] if formatting an array
     /// value fails.
     pub fn to_assignable_str(
         &self,
@@ -1188,7 +1183,7 @@ fn get_key_for_indexed_array(
     u64::try_from(values.len())
         .ok()
         .and_then(|len| len.checked_sub(index_value.unsigned_abs()))
-        .ok_or_else(|| error::ErrorKind::ArrayIndexOutOfRange(index_str.to_owned()).into())
+        .ok_or_else(|| error::Failure::ArrayIndexOutOfRange(index_str.to_owned()).into())
 }
 
 impl From<&str> for ShellValue {

@@ -9,7 +9,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::IoError`] if reporting a finished job
+    /// Returns [`crate::error::Failure::IoError`] if reporting a finished job
     /// on stderr fails.
     pub fn check_for_completed_jobs(&mut self) -> Result<(), error::Error> {
         let results = self.jobs.poll();

@@ -42,7 +42,7 @@ impl Stopwatch {
     ///
     /// Returns an error if the current time or resource usage cannot be read,
     /// or if the system clock moved backwards since the stopwatch started
-    /// ([`error::ErrorKind::TimeError`]).
+    /// ([`error::Failure::TimeError`]).
     pub(crate) fn stop(&self) -> Result<StopwatchTiming, error::Error> {
         let end = get_current_stopwatch_time()?;
         end.minus(&self.start)

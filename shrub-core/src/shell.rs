@@ -26,7 +26,7 @@ use crate::{
 };
 
 /// Type for storing a key bindings helper.
-pub(crate) type KeyBindingsHelper = Arc<Mutex<dyn interfaces::KeyBindings>>;
+pub(crate) type SharedKeyBindings = Arc<Mutex<dyn interfaces::KeyBindings>>;
 
 /// Type alias for shell file descriptors.
 pub type ShellFd = i32;
@@ -97,7 +97,7 @@ pub struct Shell<SE: extensions::ShellExtensions = extensions::DefaultShellExten
     /// State of managed jobs.
     /// TODO(serde): Need to warn somehow that jobs cannot be serialized.
     #[cfg_attr(feature = "serde", serde(skip))]
-    jobs: jobs::JobManager,
+    jobs: jobs::JobTable,
 
     /// Every task this shell and its subshells start.
     #[cfg_attr(feature = "serde", serde(skip))]
@@ -161,7 +161,7 @@ pub struct Shell<SE: extensions::ShellExtensions = extensions::DefaultShellExten
     /// Key bindings for the shell, optionally implemented by an interactive
     /// shell.
     #[cfg_attr(feature = "serde", serde(skip))]
-    key_bindings: Option<KeyBindingsHelper>,
+    key_bindings: Option<SharedKeyBindings>,
 
     /// History of commands executed in the shell.
     history: Option<History>,
@@ -249,7 +249,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
             env: self.env.clone(),
             funcs: self.funcs.clone(),
             options: self.options.clone(),
-            jobs: jobs::JobManager::new(),
+            jobs: jobs::JobTable::new(),
             tasks: self.tasks.clone(),
             aliases: self.aliases.clone(),
             last_exit_status: self.last_exit_status,
@@ -542,12 +542,12 @@ impl<SE: extensions::ShellExtensions> ShellState for Shell<SE> {
     }
 
     /// Returns the shell's job manager.
-    pub fn jobs(&self) -> &jobs::JobManager {
+    pub fn jobs(&self) -> &jobs::JobTable {
         &self.jobs
     }
 
     /// Returns a mutable reference to the shell's job manager.
-    pub fn jobs_mut(&mut self) -> &mut jobs::JobManager {
+    pub fn jobs_mut(&mut self) -> &mut jobs::JobTable {
         &mut self.jobs
     }
 
@@ -665,12 +665,12 @@ impl<SE: extensions::ShellExtensions> ShellState for Shell<SE> {
     }
 
     /// Returns the key bindings helper for the shell.
-    pub fn key_bindings(&self) -> Option<&KeyBindingsHelper> {
+    pub fn key_bindings(&self) -> Option<&SharedKeyBindings> {
         self.key_bindings.as_ref()
     }
 
     /// Sets the key bindings helper for the shell.
-    pub fn set_key_bindings(&mut self, key_bindings: Option<KeyBindingsHelper>) {
+    pub fn set_key_bindings(&mut self, key_bindings: Option<SharedKeyBindings>) {
         self.key_bindings = key_bindings;
     }
 
@@ -706,7 +706,7 @@ mod tests {
     use tokio::time;
 
     use super::*;
-    use crate::variables::ShellValueUnsetType;
+    use crate::variables::DeclaredShape;
 
     /// `$_` round-trips through a snapshot, unset included, so an embedder that
     /// saves before running commands of its own gets back exactly what was
@@ -752,7 +752,7 @@ mod tests {
         copy.tasks().abort_and_wait().await;
 
         // `touch` is an external command: shrub-core alone has no builtins.
-        let source = crate::SourceInfo::from("test");
+        let source = crate::SourceOrigin::from("test");
         let params = copy.default_exec_params();
         copy.run_string("touch copy.txt &", &source, &params)
             .await?;
@@ -782,7 +782,7 @@ mod tests {
 
         shell.env.set_global(
             "IFS",
-            ShellVariable::new(crate::ShellValue::Unset(ShellValueUnsetType::Untyped)),
+            ShellVariable::new(crate::ShellValue::Unset(DeclaredShape::Untyped)),
         )?;
         assert_eq!(shell.env_str("IFS").as_deref(), Some(""));
         assert_eq!(shell.ifs(), " \t\n");

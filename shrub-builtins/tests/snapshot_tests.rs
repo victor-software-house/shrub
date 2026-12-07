@@ -21,10 +21,10 @@ use proptest::test_runner::{Config, TestRunner};
 use shrub_builtins::{BuiltinSet, ShellBuilderExt as _};
 use shrub_core::env::EnvironmentScope;
 use shrub_core::snapshot::{
-    NotKept, NotKeptKind, RestoreFailure, RestoreFailureReason, SavedFunction, SavedValue,
-    SavedVariable, ShellSnapshot, SnapshotOptions, StateKind,
+    NotKept, RestoreFailure, RestoreFailureReason, RestoreStep, SavedFunction, SavedValue,
+    SavedVariable, ShellSnapshot, SnapshotOptions, UncopiedResource,
 };
-use shrub_core::variables::{ShellValueUnsetType, ShellVariableUpdateTransform};
+use shrub_core::variables::{DeclaredShape, ShellVariableUpdateTransform};
 use shrub_core::{ProfileLoadBehavior, RcLoadBehavior, Shell, ShellValue, ShellVariable};
 use tokio::runtime::Builder;
 
@@ -43,7 +43,7 @@ async fn new_shell(dir: &Path) -> Result<Shell> {
 async fn run(shell: &mut Shell, script: &str) -> Result<u8> {
     let params = shell.default_exec_params();
     let result = shell
-        .run_string(script, &shrub_core::SourceInfo::default(), &params)
+        .run_string(script, &shrub_core::SourceOrigin::default(), &params)
         .await?;
     Ok(u8::from(result.exit_code))
 }
@@ -88,7 +88,7 @@ async fn a_restored_shell_prints_the_same_state() -> Result<()> {
     assert_eq!(
         snapshot.not_kept,
         vec![NotKept {
-            kind: NotKeptKind::Function,
+            resource: UncopiedResource::Function,
             name: "greet".to_owned(),
         }]
     );
@@ -118,7 +118,7 @@ async fn nothing_in_a_snapshot_runs_as_a_command() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("shell");
     let canary = dir.path().join("canary");
-    let touch = format!("touch \"{}\"", canary.display());
+    let touch = format!(r#"touch "{}""#, canary.display());
     let mut shell = new_shell(dir.path()).await?;
 
     shell.set_env_global("V", ShellVariable::new(format!("$({touch})")))?;
@@ -159,11 +159,11 @@ async fn a_job_and_an_open_descriptor_are_named_as_not_kept() -> Result<()> {
         snapshot.not_kept,
         vec![
             NotKept {
-                kind: NotKeptKind::Job,
+                resource: UncopiedResource::Job,
                 name: "%1 sleep".to_owned(),
             },
             NotKept {
-                kind: NotKeptKind::OpenFile,
+                resource: UncopiedResource::OpenFile,
                 name: "3".to_owned(),
             },
         ]
@@ -289,35 +289,35 @@ async fn an_item_that_cannot_apply_is_reported_and_the_rest_apply() -> Result<()
     let failed: Vec<_> = report
         .failed
         .iter()
-        .map(|failure| (failure.kind, failure.name.as_str(), failure.reason))
+        .map(|failure| (failure.step, failure.name.as_str(), failure.reason))
         .collect();
     let gone = dir.path().join("gone");
     assert_eq!(
         failed,
         vec![
             (
-                StateKind::WorkingDir,
+                RestoreStep::WorkingDir,
                 gone.to_string_lossy().as_ref(),
                 RestoreFailureReason::NotADirectory
             ),
-            (StateKind::Variable, "R", RestoreFailureReason::Readonly),
+            (RestoreStep::Variable, "R", RestoreFailureReason::Readonly),
             (
-                StateKind::SetOption,
+                RestoreStep::SetOption,
                 "nosuchoption",
                 RestoreFailureReason::UnknownOption
             ),
             (
-                StateKind::Function,
+                RestoreStep::Function,
                 "broken",
                 RestoreFailureReason::DoesNotParse
             ),
             (
-                StateKind::Trap,
+                RestoreStep::Trap,
                 "NOSUCHSIGNAL",
                 RestoreFailureReason::UnknownSignal
             ),
             (
-                StateKind::DisabledBuiltin,
+                RestoreStep::DisabledBuiltin,
                 "nosuchbuiltin",
                 RestoreFailureReason::UnknownBuiltin
             ),
@@ -366,11 +366,11 @@ async fn a_readonly_pwd_is_reported_as_readonly() -> Result<()> {
     let failed: Vec<_> = report
         .failed
         .iter()
-        .map(|failure| (failure.kind, failure.reason))
+        .map(|failure| (failure.step, failure.reason))
         .collect();
     assert_eq!(
         failed,
-        vec![(StateKind::WorkingDir, RestoreFailureReason::Readonly)]
+        vec![(RestoreStep::WorkingDir, RestoreFailureReason::Readonly)]
     );
     assert_eq!(fresh.working_dir(), dir.path());
     Ok(())
@@ -393,8 +393,8 @@ async fn a_snapshot_is_taken_and_restored_only_between_commands() -> Result<()> 
             .err()
             .ok_or_else(|| anyhow!("no error inside a scope"))?;
         assert!(matches!(
-            error.kind(),
-            shrub_core::ErrorKind::NotBetweenCommands
+            error.failure(),
+            shrub_core::Failure::NotBetweenCommands
         ));
     }
     Ok(())
@@ -428,9 +428,9 @@ fn text() -> impl Strategy<Value = String> {
 fn drawn() -> impl Strategy<Value = Drawn> {
     let value = prop_oneof![
         prop_oneof![
-            Just(ShellValueUnsetType::Untyped),
-            Just(ShellValueUnsetType::IndexedArray),
-            Just(ShellValueUnsetType::AssociativeArray),
+            Just(DeclaredShape::Untyped),
+            Just(DeclaredShape::IndexedArray),
+            Just(DeclaredShape::AssociativeArray),
         ]
         .prop_map(SavedValue::Unset),
         text().prop_map(SavedValue::String),

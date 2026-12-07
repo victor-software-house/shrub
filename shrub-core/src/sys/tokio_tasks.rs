@@ -45,7 +45,7 @@ where
 }
 
 fn join_error(err: JoinError) -> error::Error {
-    error::ErrorKind::TaskError(Box::new(err)).into()
+    error::Failure::TaskError(Box::new(err)).into()
 }
 
 #[cfg(test)]
@@ -65,7 +65,7 @@ mod tests {
     fn is_task_error<T>(result: &Result<T, error::Error>) -> bool {
         result
             .as_ref()
-            .is_err_and(|err| matches!(err.kind(), error::ErrorKind::TaskError(_)))
+            .is_err_and(|err| matches!(err.failure(), error::Failure::TaskError(_)))
     }
 
     /// Unwinds the way a panic does, without printing a panic message.

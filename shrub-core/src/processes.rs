@@ -64,8 +64,8 @@ impl ChildProcess {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::PlatformError`] or
-    /// [`error::ErrorKind::IoError`] if registering the signal listeners,
+    /// Returns [`error::Failure::PlatformError`] or
+    /// [`error::Failure::IoError`] if registering the signal listeners,
     /// checking for a stopped child, or waiting on the child fails.
     pub async fn wait(&mut self) -> Result<ProcessWaitResult, error::Error> {
         let mut sigtstp = sys::signal::tstp_signal_listener()?;

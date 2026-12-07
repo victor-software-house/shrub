@@ -17,32 +17,32 @@ pub struct FlushOptions {
     /// Add to the end of the file. When false, the file's contents are
     /// replaced.
     pub append: bool,
-    /// Write only the items not saved yet, and mark them saved.
-    pub unsaved_items_only: bool,
-    /// Write each item's timestamp on a line before the item.
+    /// Write only the events not saved yet, and mark them saved.
+    pub unsaved_events_only: bool,
+    /// Write each event's timestamp on a line before the event.
     pub write_timestamps: bool,
 }
 
-/// Represents a unique identifier for a history item.
-type ItemId = i64;
+/// Represents a unique identifier for a history event.
+type EventId = i64;
 
 /// Interface for querying and manipulating the shell's recorded history of
 /// commands.
-// TODO(history): support maximum item count
+// TODO(history): support maximum event count
 #[derive(Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct History {
-    /// The items, oldest first. Their IDs only increase, so they're in ID order
-    /// too, which finds an item by ID (by binary search) without a separate
-    /// map from IDs to items.
-    items: rpds::VectorSync<Item>,
-    next_id: ItemId,
+    /// The events, oldest first. Their IDs only increase, so they're in ID
+    /// order too, which finds an event by ID (by binary search) without a
+    /// separate map from IDs to events.
+    events: rpds::VectorSync<Event>,
+    next_id: EventId,
 }
 
 impl Debug for History {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_struct("History")
-            .field("items", &self.items.len())
+            .field("events", &self.events.len())
             .field("next_id", &self.next_id)
             .finish()
     }
@@ -61,7 +61,7 @@ impl History {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::IoError`] if reading from `reader` fails
+    /// Returns [`error::Failure::IoError`] if reading from `reader` fails
     /// with an error other than invalid data, which is skipped.
     pub fn import(reader: impl Read) -> Result<Self, error::Error> {
         let mut history = Self::default();
@@ -90,7 +90,7 @@ impl History {
             // Look for timestamp comments; ignore other comment lines.
             if let Some(comment) = line.strip_prefix("#") {
                 if let Ok(seconds_since_epoch) = comment.trim().parse() {
-                    next_timestamp = ItemTimestamp::from_second(seconds_since_epoch).ok();
+                    next_timestamp = EventTimestamp::from_second(seconds_since_epoch).ok();
                 } else {
                     next_timestamp = None;
                 }
@@ -98,130 +98,132 @@ impl History {
                 continue;
             }
 
-            let item = Item {
+            let event = Event {
                 id: history.next_id,
                 command_line: line,
                 timestamp: Some(next_timestamp.take().unwrap_or(read_time)),
                 dirty: false,
             };
 
-            history.add(item);
+            history.add(event);
         }
 
         Ok(history)
     }
 
-    /// Tries to retrieve a history item by its unique identifier. Returns
-    /// `None` if no item is found.
+    /// Tries to retrieve a history event by its unique identifier. Returns
+    /// `None` if no event is found.
     ///
     /// # Arguments
     ///
-    /// * `id` - The unique identifier of the history item to retrieve.
+    /// * `id` - The unique identifier of the history event to retrieve.
     #[must_use]
-    pub fn get_by_id(&self, id: ItemId) -> Option<&Item> {
-        self.position_of(id).and_then(|index| self.items.get(index))
+    pub fn get_by_id(&self, id: EventId) -> Option<&Event> {
+        self.position_of(id)
+            .and_then(|index| self.events.get(index))
     }
 
-    /// Replaces the history item with the given ID with a new item. Returns an
-    /// error if the item cannot be updated.
+    /// Replaces the history event with the given ID with a new event. Returns
+    /// an error if the event cannot be updated.
     ///
     /// # Arguments
     ///
-    /// * `id` - The unique identifier of the history item to update.
-    /// * `item` - The new history item to replace the old one.
+    /// * `id` - The unique identifier of the history event to update.
+    /// * `event` - The new history event to replace the old one.
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::HistoryItemNotFound`] if no item has the
+    /// Returns [`error::Failure::HistoryEventNotFound`] if no event has the
     /// given ID.
-    pub fn update_by_id(&mut self, id: ItemId, item: Item) -> Result<(), error::Error> {
+    pub fn update_by_id(&mut self, id: EventId, event: Event) -> Result<(), error::Error> {
         let index = self
             .position_of(id)
-            .ok_or(error::ErrorKind::HistoryItemNotFound)?;
-        // The item keeps its ID, so the items stay in ID order.
-        self.items.set_mut(index, Item { id, ..item });
+            .ok_or(error::Failure::HistoryEventNotFound)?;
+        // The event keeps its ID, so the events stay in ID order.
+        self.events.set_mut(index, Event { id, ..event });
         Ok(())
     }
 
-    /// Removes the nth item from the history (counting from 0, the oldest).
-    /// Returns whether there was such an item to remove.
-    pub fn remove_nth_item(&mut self, n: usize) -> bool {
-        let len = self.items.len();
+    /// Removes the nth event from the history (counting from 0, the oldest).
+    /// Returns whether there was such an event to remove.
+    pub fn remove_nth_event(&mut self, n: usize) -> bool {
+        let len = self.events.len();
         if n >= len {
             return false;
         }
 
-        // Take off the items from the nth on, and put back those after it: so
-        // removing a recent item (as `fc -s` does its own) touches only
+        // Take off the events from the nth on, and put back those after it: so
+        // removing a recent event (as `fc -s` does its own) touches only
         // the few after it.
-        let after: Vec<Item> = (n + 1..len)
-            .filter_map(|i| self.items.get(i).cloned())
+        let after: Vec<Event> = (n + 1..len)
+            .filter_map(|i| self.events.get(i).cloned())
             .collect();
         for _ in n..len {
-            self.items.drop_last_mut();
+            self.events.drop_last_mut();
         }
-        for item in after {
-            self.items.push_back_mut(item);
+        for event in after {
+            self.events.push_back_mut(event);
         }
 
         true
     }
 
-    /// Keeps only the items that `keep` returns true for, in order. Their IDs
+    /// Keeps only the events that `keep` returns true for, in order. Their IDs
     /// don't change.
-    pub fn retain(&mut self, mut keep: impl FnMut(&Item) -> bool) {
-        let Some(first_removed) = self.items.iter().position(|item| !keep(item)) else {
+    pub fn retain(&mut self, mut keep: impl FnMut(&Event) -> bool) {
+        let Some(first_removed) = self.events.iter().position(|event| !keep(event)) else {
             return;
         };
 
-        // As in `remove_nth_item`, rebuild only from the first item removed on.
-        let kept: Vec<Item> = self
-            .items
+        // As in `remove_nth_event`, rebuild only from the first event removed
+        // on.
+        let kept: Vec<Event> = self
+            .events
             .iter()
             .skip(first_removed + 1)
-            .filter(|item| keep(item))
+            .filter(|event| keep(event))
             .cloned()
             .collect();
-        for _ in first_removed..self.items.len() {
-            self.items.drop_last_mut();
+        for _ in first_removed..self.events.len() {
+            self.events.drop_last_mut();
         }
-        for item in kept {
-            self.items.push_back_mut(item);
+        for event in kept {
+            self.events.push_back_mut(event);
         }
     }
 
-    /// Adds a new history item. Returns the unique identifier of the newly
-    /// added item.
+    /// Adds a new history event. Returns the unique identifier of the newly
+    /// added event.
     ///
     /// # Arguments
     ///
-    /// * `item` - The history item to add.
-    pub fn add(&mut self, mut item: Item) -> ItemId {
+    /// * `event` - The history event to add.
+    pub fn add(&mut self, mut event: Event) -> EventId {
         let id = self.next_id;
 
-        item.id = id;
+        event.id = id;
         self.next_id += 1;
 
-        self.items.push_back_mut(item);
+        self.events.push_back_mut(event);
 
         id
     }
 
-    /// Deletes a history item by its unique identifier. An ID with no matching
-    /// item is ignored.
+    /// Deletes a history event by its unique identifier. An ID with no matching
+    /// event is ignored.
     ///
     /// # Arguments
     ///
-    /// * `id` - The unique identifier of the history item to delete.
-    pub fn delete_item_by_id(&mut self, id: ItemId) {
+    /// * `id` - The unique identifier of the history event to delete.
+    pub fn delete_event_by_id(&mut self, id: EventId) {
         if let Some(index) = self.position_of(id) {
-            self.remove_nth_item(index);
+            self.remove_nth_event(index);
         }
     }
 
-    /// Clears all history items.
+    /// Clears all history events.
     pub fn clear(&mut self) {
-        self.items = rpds::VectorSync::new_sync();
+        self.events = rpds::VectorSync::new_sync();
     }
 
     /// Flushes the history to backing storage (if relevant).
@@ -234,7 +236,7 @@ impl History {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::IoError`] if the history file cannot be
+    /// Returns [`error::Failure::IoError`] if the history file cannot be
     /// opened or written. Items stay marked unsaved when writing fails.
     pub fn flush(
         &mut self,
@@ -243,7 +245,7 @@ impl History {
     ) -> Result<(), error::Error> {
         let FlushOptions {
             append,
-            unsaved_items_only,
+            unsaved_events_only,
             write_timestamps,
         } = options;
 
@@ -259,28 +261,28 @@ impl History {
         let mut file = BufWriter::new(file_options.create(true).open(history_file_path.as_ref())?);
 
         let mut written = Vec::new();
-        for (index, item) in self.items.iter().enumerate() {
-            if unsaved_items_only && !item.dirty {
+        for (index, event) in self.events.iter().enumerate() {
+            if unsaved_events_only && !event.dirty {
                 continue;
             }
 
-            if write_timestamps && let Some(timestamp) = item.timestamp {
+            if write_timestamps && let Some(timestamp) = event.timestamp {
                 writeln!(file, "#{}", timestamp.as_second())?;
             }
 
-            writeln!(file, "{}", item.command_line)?;
+            writeln!(file, "{}", event.command_line)?;
 
-            if unsaved_items_only {
+            if unsaved_events_only {
                 written.push(index);
             }
         }
 
-        // Only once they're all written out, mark the items saved: if writing
+        // Only once they're all written out, mark the events saved: if writing
         // fails, they stay unsaved, so a later flush retries them.
         file.into_inner().map_err(IntoInnerError::into_error)?;
         for index in written {
-            if let Some(item) = self.items.get_mut(index) {
-                item.dirty = false;
+            if let Some(event) = self.events.get_mut(index) {
+                event.dirty = false;
             }
         }
 
@@ -292,55 +294,55 @@ impl History {
     /// # Arguments
     ///
     /// * `query` - The query to use.
-    pub fn search(&self, query: Query) -> impl Iterator<Item = &Item> {
+    pub fn search(&self, query: Query) -> impl Iterator<Item = &Event> {
         Search::new(self, query)
     }
 
-    /// Returns whether the history contains no items.
+    /// Returns whether the history contains no events.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
+        self.events.is_empty()
     }
 
-    /// Returns an iterator over the history items.
-    pub fn iter(&self) -> impl Iterator<Item = &Item> {
-        self.items.iter()
+    /// Returns an iterator over the history events.
+    pub fn iter(&self) -> impl Iterator<Item = &Event> {
+        self.events.iter()
     }
 
-    /// Retrieves the nth history item, if it exists. Returns `None` if no such
-    /// item exists. Indexing is zero-based, with an index of 0 referencing
-    /// the oldest item in the history.
+    /// Retrieves the nth history event, if it exists. Returns `None` if no such
+    /// event exists. Indexing is zero-based, with an index of 0 referencing
+    /// the oldest event in the history.
     ///
     /// # Arguments
     ///
-    /// * `index` - The index of the history item to retrieve.
+    /// * `index` - The index of the history event to retrieve.
     #[must_use]
-    pub fn get(&self, index: usize) -> Option<&Item> {
-        self.items.get(index)
+    pub fn get(&self, index: usize) -> Option<&Event> {
+        self.events.get(index)
     }
 
-    /// Returns the newest item, if there is one.
+    /// Returns the newest event, if there is one.
     #[must_use]
-    pub fn last(&self) -> Option<&Item> {
-        self.items.last()
+    pub fn last(&self) -> Option<&Event> {
+        self.events.last()
     }
 
-    /// Returns the number of items in the history.
+    /// Returns the number of events in the history.
     #[must_use]
     pub fn count(&self) -> usize {
-        self.items.len()
+        self.events.len()
     }
 
-    /// Returns how many items have IDs less than `id`: the position of the item
-    /// with that ID, if there is one.
-    fn position_before(&self, id: ItemId) -> usize {
-        // The items are in ID order, so binary search. (By hand:
+    /// Returns how many events have IDs less than `id`: the position of the
+    /// event with that ID, if there is one.
+    fn position_before(&self, id: EventId) -> usize {
+        // The events are in ID order, so binary search. (By hand:
         // `slice::partition_point` needs a slice, which rpds's vector,
         // a tree, isn't.)
-        let (mut low, mut high) = (0, self.items.len());
+        let (mut low, mut high) = (0, self.events.len());
         while low < high {
             let mid = low + (high - low) / 2;
-            if self.items.get(mid).is_some_and(|item| item.id < id) {
+            if self.events.get(mid).is_some_and(|event| event.id < id) {
                 low = mid + 1;
             } else {
                 high = mid;
@@ -349,12 +351,12 @@ impl History {
         low
     }
 
-    /// Returns the position of the item with the given ID, if there is one.
-    fn position_of(&self, id: ItemId) -> Option<usize> {
+    /// Returns the position of the event with the given ID, if there is one.
+    fn position_of(&self, id: EventId) -> Option<usize> {
         let index = self.position_before(id);
-        self.items
+        self.events
             .get(index)
-            .is_some_and(|item| item.id == id)
+            .is_some_and(|event| event.id == id)
             .then_some(index)
     }
 }
@@ -393,30 +395,30 @@ impl HistoryControl {
     }
 }
 
-/// Represents a timestamp for a history item.
-pub type ItemTimestamp = Timestamp;
+/// Represents a timestamp for a history event.
+pub type EventTimestamp = Timestamp;
 
-/// Represents an item in the history.
+/// Represents an event in the history.
 #[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Item {
-    /// The unique identifier of the history item.
-    pub id: ItemId,
+pub struct Event {
+    /// The unique identifier of the history event.
+    pub id: EventId,
     /// The actual command line.
     pub command_line: String,
     /// The timestamp when the command was started.
-    pub timestamp: Option<ItemTimestamp>,
-    /// Whether or not the item is dirty, i.e., has not yet been written to
+    pub timestamp: Option<EventTimestamp>,
+    /// Whether or not the event is dirty, i.e., has not yet been written to
     /// backing storage.
     pub dirty: bool,
 }
 
-impl Item {
-    /// Constructs a new `Item` with the given command line.
+impl Event {
+    /// Constructs a new `Event` with the given command line.
     ///
     /// # Arguments
     ///
-    /// * `command_line` - The command line of the item.
+    /// * `command_line` - The command line of the event.
     pub fn new(command_line: impl Into<String>) -> Self {
         Self {
             id: 0, // NOTE: ID will be assigned when added to the history.
@@ -432,33 +434,35 @@ impl Item {
 pub struct Query {
     /// Whether to search forward or backward
     pub direction: Direction,
-    /// Optionally, clamp results to items with a timestamp strictly after this.
-    pub not_at_or_before_time: Option<ItemTimestamp>,
-    /// Optionally, clamp results to items with a timestamp strictly before
+    /// Optionally, clamp results to events with a timestamp strictly after
     /// this.
-    pub not_at_or_after_time: Option<ItemTimestamp>,
-    /// Optionally, clamp results to items with an ID equal strictly after this.
-    pub not_at_or_before_id: Option<ItemId>,
-    /// Optionally, clamp results to items with an ID equal strictly before
+    pub not_at_or_before_time: Option<EventTimestamp>,
+    /// Optionally, clamp results to events with a timestamp strictly before
     /// this.
-    pub not_at_or_after_id: Option<ItemId>,
-    /// Optionally, maximum number of items to retrieve
-    pub max_items: Option<i64>,
+    pub not_at_or_after_time: Option<EventTimestamp>,
+    /// Optionally, clamp results to events with an ID equal strictly after
+    /// this.
+    pub not_at_or_before_id: Option<EventId>,
+    /// Optionally, clamp results to events with an ID equal strictly before
+    /// this.
+    pub not_at_or_after_id: Option<EventId>,
+    /// Optionally, maximum number of events to retrieve
+    pub max_events: Option<i64>,
     /// Optionally, a string-based filter on command line.
     pub command_line_filter: Option<CommandLineFilter>,
 }
 
 impl Query {
-    /// Checks if the query includes the given item.
+    /// Checks if the query includes the given event.
     ///
     /// # Arguments
     ///
-    /// * `item` - The item to check.
+    /// * `event` - The event to check.
     #[must_use]
-    pub fn includes(&self, item: &Item) -> bool {
+    pub fn includes(&self, event: &Event) -> bool {
         // Filter based on not_at_or_before_time.
         if let Some(not_at_or_before_time) = &self.not_at_or_before_time
-            && item
+            && event
                 .timestamp
                 .is_some_and(|ts| ts <= *not_at_or_before_time)
         {
@@ -467,7 +471,9 @@ impl Query {
 
         // Filter based on not_at_or_after_time
         if let Some(not_at_or_after_time) = &self.not_at_or_after_time
-            && item.timestamp.is_some_and(|ts| ts >= *not_at_or_after_time)
+            && event
+                .timestamp
+                .is_some_and(|ts| ts >= *not_at_or_after_time)
         {
             return false;
         }
@@ -475,7 +481,7 @@ impl Query {
         // Filter based on not_at_or_before_id
         if self
             .not_at_or_before_id
-            .is_some_and(|query_id| item.id <= query_id)
+            .is_some_and(|query_id| event.id <= query_id)
         {
             return false;
         }
@@ -483,7 +489,7 @@ impl Query {
         // Filter based on not_at_or_after_id
         if self
             .not_at_or_after_id
-            .is_some_and(|query_id| item.id >= query_id)
+            .is_some_and(|query_id| event.id >= query_id)
         {
             return false;
         }
@@ -492,22 +498,22 @@ impl Query {
         if let Some(command_line_filter) = &self.command_line_filter {
             match command_line_filter {
                 CommandLineFilter::Prefix(prefix) => {
-                    if !item.command_line.starts_with(prefix) {
+                    if !event.command_line.starts_with(prefix) {
                         return false;
                     }
                 }
                 CommandLineFilter::Suffix(suffix) => {
-                    if !item.command_line.ends_with(suffix) {
+                    if !event.command_line.ends_with(suffix) {
                         return false;
                     }
                 }
                 CommandLineFilter::Contains(contains) => {
-                    if !item.command_line.contains(contains) {
+                    if !event.command_line.contains(contains) {
                         return false;
                     }
                 }
                 CommandLineFilter::Exact(exact) => {
-                    if item.command_line != *exact {
+                    if event.command_line != *exact {
                         return false;
                     }
                 }
@@ -546,18 +552,18 @@ pub enum CommandLineFilter {
 pub struct Search<'a> {
     /// The history to search through.
     history: &'a History,
-    /// The positions of the items left to search: those within the query's ID
+    /// The positions of the events left to search: those within the query's ID
     /// bounds.
     positions: Range<usize>,
     /// The query to apply.
     query: Query,
-    /// Count of items returned so far.
+    /// Count of events returned so far.
     count: usize,
 }
 
 impl<'a> Search<'a> {
     /// Constructs a new search against the provided history, querying *all*
-    /// items.
+    /// events.
     ///
     /// # Arguments
     ///
@@ -576,15 +582,15 @@ impl<'a> Search<'a> {
     /// * `query` - The query to use.
     #[must_use]
     pub fn new(history: &'a History, query: Query) -> Self {
-        // The items within the query's ID bounds are a run of them, since
+        // The events within the query's ID bounds are a run of them, since
         // they're in ID order: search just those positions.
         let start = query.not_at_or_before_id.map_or(0, |id| {
             id.checked_add(1)
-                .map_or(history.items.len(), |id| history.position_before(id))
+                .map_or(history.events.len(), |id| history.position_before(id))
         });
         let end = query
             .not_at_or_after_id
-            .map_or(history.items.len(), |id| history.position_before(id));
+            .map_or(history.events.len(), |id| history.position_before(id));
 
         Self {
             history,
@@ -596,12 +602,12 @@ impl<'a> Search<'a> {
 }
 
 impl<'a> Iterator for Search<'a> {
-    type Item = &'a Item;
+    type Item = &'a Event;
 
     fn next(&mut self) -> Option<Self::Item> {
         // Once we hit the limit, we stop searching.
-        if self.query.max_items.is_some_and(|max_items| {
-            usize::try_from(max_items).is_ok_and(|max_items| self.count >= max_items)
+        if self.query.max_events.is_some_and(|max_events| {
+            usize::try_from(max_events).is_ok_and(|max_events| self.count >= max_events)
         }) {
             return None;
         }
@@ -611,10 +617,10 @@ impl<'a> Iterator for Search<'a> {
                 Direction::Forward => self.positions.next(),
                 Direction::Backward => self.positions.next_back(),
             }?;
-            let item = self.history.items.get(index)?;
-            if self.query.includes(item) {
+            let event = self.history.events.get(index)?;
+            if self.query.includes(event) {
                 self.count += 1;
-                return Some(item);
+                return Some(event);
             }
         }
     }
@@ -633,70 +639,75 @@ mod tests {
     fn history(lines: &[&str]) -> History {
         let mut history = History::default();
         for line in lines {
-            history.add(Item::new(*line));
+            history.add(Event::new(*line));
         }
         history
     }
 
-    fn command_lines<'a>(items: impl Iterator<Item = &'a Item>) -> Vec<&'a str> {
-        items.map(|item| item.command_line.as_str()).collect()
+    fn command_lines<'a>(events: impl Iterator<Item = &'a Event>) -> Vec<&'a str> {
+        events.map(|event| event.command_line.as_str()).collect()
     }
 
-    /// Removing an item shifts the positions of those after it (as `history -d`
-    /// shows), but no item's ID changes: an ID names its item for good.
+    /// Removing an event shifts the positions of those after it (as `history
+    /// -d` shows), but no event's ID changes: an ID names its event for
+    /// good.
     #[test]
     fn ids_are_stable_across_removal() {
         let mut history = history(&["a", "b", "c", "d"]);
 
-        assert!(history.remove_nth_item(1));
+        assert!(history.remove_nth_event(1));
         assert_eq!(
-            history.get(1).map(|item| item.command_line.as_str()),
+            history.get(1).map(|event| event.command_line.as_str()),
             Some("c")
         );
         assert_eq!(
-            history.get_by_id(2).map(|item| item.command_line.as_str()),
+            history
+                .get_by_id(2)
+                .map(|event| event.command_line.as_str()),
             Some("c")
         );
 
-        history.delete_item_by_id(0);
+        history.delete_event_by_id(0);
         assert_eq!(command_lines(history.iter()), ["c", "d"]);
         assert!(history.get_by_id(0).is_none());
         assert!(history.get_by_id(1).is_none());
-        assert_eq!(history.get_by_id(3).map(|item| item.id), Some(3));
+        assert_eq!(history.get_by_id(3).map(|event| event.id), Some(3));
 
-        // New items still get new IDs.
-        assert_eq!(history.add(Item::new("e")), 4);
+        // New events still get new IDs.
+        assert_eq!(history.add(Event::new("e")), 4);
         assert_eq!(
-            history.get_by_id(4).map(|item| item.command_line.as_str()),
+            history
+                .get_by_id(4)
+                .map(|event| event.command_line.as_str()),
             Some("e")
         );
 
         // Even after clearing history: an old ID never comes to name a new
-        // item.
+        // event.
         history.clear();
-        assert_eq!(history.add(Item::new("f")), 5);
+        assert_eq!(history.add(Event::new("f")), 5);
         assert!(history.get_by_id(0).is_none());
     }
 
-    /// Updating an item keeps its ID, whatever ID the new item carries.
+    /// Updating an event keeps its ID, whatever ID the new event carries.
     #[test]
     fn update_by_id_keeps_the_id() -> Result<(), error::Error> {
         let mut history = history(&["a", "b"]);
 
         history.update_by_id(
             1,
-            Item {
+            Event {
                 id: 99,
-                ..Item::new("x")
+                ..Event::new("x")
             },
         )?;
         let updated = history
             .get_by_id(1)
-            .map(|item| (item.id, item.command_line.as_str()));
+            .map(|event| (event.id, event.command_line.as_str()));
         assert_eq!(updated, Some((1, "x")));
         assert!(history.get_by_id(99).is_none());
 
-        assert!(history.update_by_id(7, Item::new("y")).is_err());
+        assert!(history.update_by_id(7, Event::new("y")).is_err());
 
         Ok(())
     }
@@ -710,7 +721,7 @@ mod tests {
         // The newest match, as a hint asks for...
         let newest = Query {
             direction: Direction::Backward,
-            max_items: Some(1),
+            max_events: Some(1),
             command_line_filter: prefix("echo h"),
             ..Query::default()
         };
@@ -754,7 +765,7 @@ mod tests {
         };
         assert_eq!(search(exact), ["ls"]);
         let no_room = Query {
-            max_items: Some(0),
+            max_events: Some(0),
             ..Query::default()
         };
         assert_eq!(search(no_room), Vec::<&str>::new());
@@ -767,9 +778,9 @@ mod tests {
         assert_eq!(search(none), Vec::<&str>::new());
     }
 
-    /// A search finds just what checking each item would, in order, whatever
+    /// A search finds just what checking each event would, in order, whatever
     /// its direction, ID bounds, limit, and filter -- including bounds at
-    /// deleted IDs and at the extremes. And an item is found by its ID just
+    /// deleted IDs and at the extremes. And an event is found by its ID just
     /// as a scan would find it.
     #[test]
     fn search_and_get_by_id_match_a_scan() {
@@ -777,20 +788,20 @@ mod tests {
             for deleted in 0..(1 << len) {
                 let mut history = History::default();
                 for id in 0..len {
-                    history.add(Item::new(if id % 2 == 0 { "even" } else { "odd" }));
+                    history.add(Event::new(if id % 2 == 0 { "even" } else { "odd" }));
                 }
                 for id in (0..len).filter(|id| deleted & (1 << id) != 0) {
-                    history.delete_item_by_id(id);
+                    history.delete_event_by_id(id);
                 }
                 let scan = || (0..history.count()).filter_map(|index| history.get(index));
 
-                let bounds = [None, Some(ItemId::MIN), Some(-1), Some(0), Some(2)]
+                let bounds = [None, Some(EventId::MIN), Some(-1), Some(0), Some(2)]
                     .into_iter()
-                    .chain([Some(len - 1), Some(len), Some(ItemId::MAX)]);
+                    .chain([Some(len - 1), Some(len), Some(EventId::MAX)]);
                 for lower in bounds.clone() {
                     for upper in bounds.clone() {
                         for backward in [false, true] {
-                            for max_items in [None, Some(0), Some(1), Some(2), Some(-1)] {
+                            for max_events in [None, Some(0), Some(1), Some(2), Some(-1)] {
                                 for filter in [None, Some("odd")] {
                                     let query = || Query {
                                         direction: if backward {
@@ -800,30 +811,30 @@ mod tests {
                                         },
                                         not_at_or_before_id: lower,
                                         not_at_or_after_id: upper,
-                                        max_items,
+                                        max_events,
                                         command_line_filter: filter
                                             .map(|f| CommandLineFilter::Prefix(f.to_owned())),
                                         ..Query::default()
                                     };
 
-                                    let found: Vec<ItemId> =
-                                        history.search(query()).map(|item| item.id).collect();
-                                    let mut expected: Vec<ItemId> = scan()
-                                        .filter(|item| query().includes(item))
-                                        .map(|item| item.id)
+                                    let found: Vec<EventId> =
+                                        history.search(query()).map(|event| event.id).collect();
+                                    let mut expected: Vec<EventId> = scan()
+                                        .filter(|event| query().includes(event))
+                                        .map(|event| event.id)
                                         .collect();
                                     if backward {
                                         expected.reverse();
                                     }
                                     // A negative limit is no limit.
                                     if let Some(max) =
-                                        max_items.and_then(|m| usize::try_from(m).ok())
+                                        max_events.and_then(|m| usize::try_from(m).ok())
                                     {
                                         expected.truncate(max);
                                     }
                                     assert_eq!(
                                         found, expected,
-                                        "len {len}, deleted {deleted:b}, bounds {lower:?}..{upper:?}, backward {backward}, max {max_items:?}, filter {filter:?}"
+                                        "len {len}, deleted {deleted:b}, bounds {lower:?}..{upper:?}, backward {backward}, max {max_events:?}, filter {filter:?}"
                                     );
                                 }
                             }
@@ -832,32 +843,32 @@ mod tests {
                 }
 
                 for id in -1..=len {
-                    let by_scan = scan().find(|item| item.id == id).map(|item| item.id);
-                    assert_eq!(history.get_by_id(id).map(|item| item.id), by_scan);
+                    let by_scan = scan().find(|event| event.id == id).map(|event| event.id);
+                    assert_eq!(history.get_by_id(id).map(|event| event.id), by_scan);
                 }
             }
         }
     }
 
-    /// Appending unsaved items writes just those, once; writing everything
+    /// Appending unsaved events writes just those, once; writing everything
     /// writes it all.
     #[test]
-    fn flush_writes_unsaved_items_once() -> Result<(), error::Error> {
+    fn flush_writes_unsaved_events_once() -> Result<(), error::Error> {
         let suite = suite!();
         let root = suite.scenario("flush");
         let path = root.join("history");
         let read = || fs::read_to_string(&path);
 
-        // Imported items are already saved; added ones aren't.
+        // Imported events are already saved; added ones aren't.
         let mut history = History::import(&b"old\n"[..])?;
-        history.add(Item::new("new1"));
-        history.add(Item::new("new2"));
+        history.add(Event::new("new1"));
+        history.add(Event::new("new2"));
 
         history.flush(
             &path,
             FlushOptions {
                 append: true,
-                unsaved_items_only: true,
+                unsaved_events_only: true,
                 write_timestamps: false,
             },
         )?;
@@ -867,7 +878,7 @@ mod tests {
             &path,
             FlushOptions {
                 append: true,
-                unsaved_items_only: true,
+                unsaved_events_only: true,
                 write_timestamps: false,
             },
         )?;
@@ -882,46 +893,46 @@ mod tests {
     }
 
     /// Each of a query's filters, on its own. ID and time bounds are exclusive,
-    /// and an item with no timestamp isn't excluded by time bounds.
+    /// and an event with no timestamp isn't excluded by time bounds.
     #[test]
     fn query_includes_by_each_filter() {
-        let at = |seconds| ItemTimestamp::from_second(seconds).ok();
-        let item = |id, command_line: &str, timestamp| Item {
+        let at = |seconds| EventTimestamp::from_second(seconds).ok();
+        let event = |id, command_line: &str, timestamp| Event {
             id,
             command_line: command_line.to_owned(),
             timestamp,
             dirty: false,
         };
 
-        assert!(Query::default().includes(&item(5, "echo hi", None)));
+        assert!(Query::default().includes(&event(5, "echo hi", None)));
 
         let after_id = Query {
             not_at_or_before_id: Some(2),
             ..Query::default()
         };
-        assert!(!after_id.includes(&item(2, "x", None)));
-        assert!(after_id.includes(&item(3, "x", None)));
+        assert!(!after_id.includes(&event(2, "x", None)));
+        assert!(after_id.includes(&event(3, "x", None)));
         let before_id = Query {
             not_at_or_after_id: Some(2),
             ..Query::default()
         };
-        assert!(!before_id.includes(&item(2, "x", None)));
-        assert!(before_id.includes(&item(1, "x", None)));
+        assert!(!before_id.includes(&event(2, "x", None)));
+        assert!(before_id.includes(&event(1, "x", None)));
 
         let after_time = Query {
             not_at_or_before_time: at(100),
             ..Query::default()
         };
-        assert!(!after_time.includes(&item(0, "x", at(100))));
-        assert!(after_time.includes(&item(0, "x", at(101))));
-        assert!(after_time.includes(&item(0, "x", None)));
+        assert!(!after_time.includes(&event(0, "x", at(100))));
+        assert!(after_time.includes(&event(0, "x", at(101))));
+        assert!(after_time.includes(&event(0, "x", None)));
         let before_time = Query {
             not_at_or_after_time: at(100),
             ..Query::default()
         };
-        assert!(!before_time.includes(&item(0, "x", at(100))));
-        assert!(before_time.includes(&item(0, "x", at(99))));
-        assert!(before_time.includes(&item(0, "x", None)));
+        assert!(!before_time.includes(&event(0, "x", at(100))));
+        assert!(before_time.includes(&event(0, "x", at(99))));
+        assert!(before_time.includes(&event(0, "x", None)));
 
         for (filter, matching, other) in [
             (CommandLineFilter::Prefix("ec".to_owned()), "echo", "sec"),
@@ -933,22 +944,22 @@ mod tests {
                 command_line_filter: Some(filter),
                 ..Query::default()
             };
-            assert!(query.includes(&item(0, matching, None)), "{matching:?}");
-            assert!(!query.includes(&item(0, other, None)), "{other:?}");
+            assert!(query.includes(&event(0, matching, None)), "{matching:?}");
+            assert!(!query.includes(&event(0, other, None)), "{other:?}");
         }
     }
 
-    /// An empty history, positions past the end, and IDs no item has.
+    /// An empty history, positions past the end, and IDs no event has.
     #[test]
-    fn empty_history_and_missing_items() -> Result<(), error::Error> {
+    fn empty_history_and_missing_events() -> Result<(), error::Error> {
         let mut empty = History::default();
         assert!(empty.is_empty());
         assert_eq!(empty.count(), 0);
         assert!(empty.get(0).is_none());
         assert!(empty.get_by_id(0).is_none());
-        assert!(!empty.remove_nth_item(0));
-        empty.delete_item_by_id(0);
-        assert!(empty.update_by_id(0, Item::new("x")).is_err());
+        assert!(!empty.remove_nth_event(0));
+        empty.delete_event_by_id(0);
+        assert!(empty.update_by_id(0, Event::new("x")).is_err());
         assert_eq!(empty.iter().count(), 0);
         assert_eq!(empty.search(Query::default()).count(), 0);
 
@@ -956,34 +967,34 @@ mod tests {
         assert!(!history.is_empty());
         assert_eq!(history.count(), 3);
         assert!(history.get(3).is_none());
-        assert!(!history.remove_nth_item(3));
-        history.delete_item_by_id(7);
+        assert!(!history.remove_nth_event(3));
+        history.delete_event_by_id(7);
         assert_eq!(command_lines(history.iter()), ["a", "b", "c"]);
 
-        // Updating an item changes just it, where it is.
-        history.update_by_id(1, Item::new("B"))?;
+        // Updating an event changes just it, where it is.
+        history.update_by_id(1, Event::new("B"))?;
         assert_eq!(command_lines(history.iter()), ["a", "B", "c"]);
         assert_eq!(command_lines(Search::all(&history)), ["a", "B", "c"]);
 
         Ok(())
     }
 
-    /// A new item is unsaved and stamped now; adding it gives it the next ID.
+    /// A new event is unsaved and stamped now; adding it gives it the next ID.
     #[test]
-    fn new_items_are_unsaved_and_stamped() {
+    fn new_events_are_unsaved_and_stamped() {
         let before = Timestamp::now();
-        let item = Item::new("ls");
-        assert!(item.dirty);
-        assert!(item.timestamp.is_some_and(|ts| ts >= before));
+        let event = Event::new("ls");
+        assert!(event.dirty);
+        assert!(event.timestamp.is_some_and(|ts| ts >= before));
 
         let mut history = history(&["a"]);
-        assert_eq!(history.add(item), 1);
-        assert_eq!(history.get(1).map(|item| item.id), Some(1));
+        assert_eq!(history.add(event), 1);
+        assert_eq!(history.get(1).map(|event| event.id), Some(1));
     }
 
     /// Importing reads command lines and the timestamp comments before them
     /// (the last of several; a comment that isn't one clears it), skips
-    /// unreadable lines, and leaves the items saved and numbered from 0.
+    /// unreadable lines, and leaves the events saved and numbered from 0.
     #[test]
     fn import_reads_history_files() -> Result<(), error::Error> {
         let before = Timestamp::now();
@@ -992,23 +1003,23 @@ mod tests {
         let mut history = History::import(&file[..])?;
 
         assert_eq!(command_lines(history.iter()), ["a", "b", "c", "d"]);
-        let timestamps: Vec<_> = history.iter().map(|item| item.timestamp).collect();
+        let timestamps: Vec<_> = history.iter().map(|event| event.timestamp).collect();
         assert_eq!(
             timestamps[0],
-            ItemTimestamp::from_second(1_700_000_000).ok()
+            EventTimestamp::from_second(1_700_000_000).ok()
         );
         assert!(timestamps[1].is_some_and(|ts| ts >= before));
         assert_eq!(
             timestamps[2],
-            ItemTimestamp::from_second(1_700_000_002).ok()
+            EventTimestamp::from_second(1_700_000_002).ok()
         );
         assert!(timestamps[3].is_some_and(|ts| ts >= before));
-        assert!(history.iter().all(|item| !item.dirty));
+        assert!(history.iter().all(|event| !event.dirty));
         assert_eq!(
-            history.iter().map(|item| item.id).collect::<Vec<_>>(),
+            history.iter().map(|event| event.id).collect::<Vec<_>>(),
             [0, 1, 2, 3]
         );
-        assert_eq!(history.add(Item::new("e")), 4);
+        assert_eq!(history.add(Event::new("e")), 4);
 
         assert!(History::import(&b""[..])?.is_empty());
 
@@ -1016,7 +1027,7 @@ mod tests {
     }
 
     /// Flushing appends to what's already in the file, with the timestamps of
-    /// items that have them if asked; importing that reads them back.
+    /// events that have them if asked; importing that reads them back.
     #[test]
     fn flush_and_import_round_trip_with_timestamps() -> Result<(), error::Error> {
         let suite = suite!();
@@ -1024,19 +1035,19 @@ mod tests {
         let path = root.file("history", "existing\n");
 
         let mut history = History::default();
-        history.add(Item {
-            timestamp: ItemTimestamp::from_second(1_700_000_000).ok(),
-            ..Item::new("a")
+        history.add(Event {
+            timestamp: EventTimestamp::from_second(1_700_000_000).ok(),
+            ..Event::new("a")
         });
-        history.add(Item {
+        history.add(Event {
             timestamp: None,
-            ..Item::new("b")
+            ..Event::new("b")
         });
         history.flush(
             &path,
             FlushOptions {
                 append: true,
-                unsaved_items_only: true,
+                unsaved_events_only: true,
                 write_timestamps: true,
             },
         )?;
@@ -1046,8 +1057,8 @@ mod tests {
         let reread = History::import(File::open(&path)?)?;
         assert_eq!(command_lines(reread.iter()), ["existing", "a", "b"]);
         assert_eq!(
-            reread.get(1).and_then(|item| item.timestamp),
-            ItemTimestamp::from_second(1_700_000_000).ok()
+            reread.get(1).and_then(|event| event.timestamp),
+            EventTimestamp::from_second(1_700_000_000).ok()
         );
 
         Ok(())
@@ -1059,7 +1070,7 @@ mod tests {
 
         let mut history = history(&["a", "x", "b", "x", "c", "x"]);
         assert_eq!(
-            history.last().map(|item| item.command_line.as_str()),
+            history.last().map(|event| event.command_line.as_str()),
             Some("x")
         );
 
@@ -1071,18 +1082,20 @@ mod tests {
         );
 
         // Removing some keeps the rest in order, with their IDs.
-        history.retain(|item| item.command_line != "x");
+        history.retain(|event| event.command_line != "x");
         assert_eq!(command_lines(history.iter()), ["a", "b", "c"]);
         assert_eq!(
-            history.iter().map(|item| item.id).collect::<Vec<_>>(),
+            history.iter().map(|event| event.id).collect::<Vec<_>>(),
             [0, 2, 4]
         );
         assert_eq!(
-            history.get_by_id(4).map(|item| item.command_line.as_str()),
+            history
+                .get_by_id(4)
+                .map(|event| event.command_line.as_str()),
             Some("c")
         );
 
-        history.retain(|item| item.command_line != "a");
+        history.retain(|event| event.command_line != "a");
         assert_eq!(command_lines(history.iter()), ["b", "c"]);
         history.retain(|_| false);
         assert!(history.is_empty());
@@ -1127,10 +1140,10 @@ mod tests {
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         let history = History::import(&b"#1700000000\nls\necho hi\n"[..])?;
 
-        let timestamps: Vec<_> = history.iter().map(|item| item.timestamp).collect();
+        let timestamps: Vec<_> = history.iter().map(|event| event.timestamp).collect();
         assert_eq!(
             timestamps[0],
-            ItemTimestamp::from_second(1_700_000_000).ok()
+            EventTimestamp::from_second(1_700_000_000).ok()
         );
         assert!(timestamps[1].is_some_and(|ts| ts >= before));
 

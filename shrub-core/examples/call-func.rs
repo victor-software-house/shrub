@@ -21,7 +21,7 @@ async fn define_func(shell: &mut shrub_core::Shell) -> Result<()> {
     let result = shell
         .run_string(
             script,
-            &shrub_core::SourceInfo::default(),
+            &shrub_core::SourceOrigin::default(),
             &shell.default_exec_params(),
         )
         .await?;

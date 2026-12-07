@@ -71,7 +71,7 @@ impl Display for Program {
 pub type CompleteCommand = CompoundList;
 
 /// Represents a complete shell command item.
-pub type CompleteCommandItem = CompoundListItem;
+pub type CompleteCommandTerm = CompoundTerm;
 
 // TODO(tracing): decide if we want to trace this location or consider it a
 // whitespace separator
@@ -573,8 +573,8 @@ impl Display for SubshellCommand {
 pub struct ForClauseCommand {
     /// The name of the iterator variable.
     pub variable_name: String,
-    /// The values being iterated over.
-    pub values: Option<Vec<Word>>,
+    /// The words being iterated over.
+    pub words: Option<Vec<Word>>,
     /// The command to run for each iteration of the loop.
     pub body: DoGroupCommand,
     /// Location of the for command.
@@ -593,13 +593,13 @@ impl Display for ForClauseCommand {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "for {} in ", self.variable_name)?;
 
-        if let Some(values) = &self.values {
-            for (i, value) in values.iter().enumerate() {
+        if let Some(words) = &self.words {
+            for (i, word) in words.iter().enumerate() {
                 if i > 0 {
                     write!(f, " ")?;
                 }
 
-                write!(f, "{value}")?;
+                write!(f, "{word}")?;
             }
         }
 
@@ -710,7 +710,7 @@ impl Display for CaseClauseCommand {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub struct CompoundList(pub Vec<CompoundListItem>);
+pub struct CompoundList(pub Vec<CompoundTerm>);
 
 impl Node for CompoundList {}
 
@@ -764,8 +764,7 @@ impl Display for TerminatedCompoundList<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.0)?;
 
-        if let Some(CompoundListItem(_, separator @ SeparatorOperator::Sequence)) = self.0.0.last()
-        {
+        if let Some(CompoundTerm(_, separator @ SeparatorOperator::Sequence)) = self.0.0.last() {
             write!(f, "{separator}")?;
         }
 
@@ -780,18 +779,18 @@ impl Display for TerminatedCompoundList<'_> {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub struct CompoundListItem(pub AndOrList, pub SeparatorOperator);
+pub struct CompoundTerm(pub AndOrList, pub SeparatorOperator);
 
-impl Node for CompoundListItem {}
+impl Node for CompoundTerm {}
 
 // TODO(source-location): Account for the location of the separator operator.
-impl SourceLocation for CompoundListItem {
+impl SourceLocation for CompoundTerm {
     fn location(&self) -> Option<SourceSpan> {
         self.0.location()
     }
 }
 
-impl Display for CompoundListItem {
+impl Display for CompoundTerm {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.0)?;
         write!(f, "{}", self.1)?;
@@ -1260,7 +1259,7 @@ impl Display for SimpleCommand {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub struct CommandPrefix(pub Vec<CommandPrefixOrSuffixItem>);
+pub struct CommandPrefix(pub Vec<CommandAffix>);
 
 impl Node for CommandPrefix {}
 
@@ -1294,7 +1293,7 @@ impl Display for CommandPrefix {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub struct CommandSuffix(pub Vec<CommandPrefixOrSuffixItem>);
+pub struct CommandSuffix(pub Vec<CommandAffix>);
 
 impl Node for CommandSuffix {}
 
@@ -1327,14 +1326,14 @@ impl Display for CommandSuffix {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub enum ProcessSubstitutionKind {
+pub enum ProcessSubstitutionDirection {
     /// The process is read from.
     Read,
     /// The process is written to.
     Write,
 }
 
-impl Display for ProcessSubstitutionKind {
+impl Display for ProcessSubstitutionDirection {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Read => write!(f, "<"),
@@ -1350,7 +1349,7 @@ impl Display for ProcessSubstitutionKind {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub enum CommandPrefixOrSuffixItem {
+pub enum CommandAffix {
     /// An I/O redirection.
     IoRedirect(IoRedirect),
     /// A word.
@@ -1358,12 +1357,12 @@ pub enum CommandPrefixOrSuffixItem {
     /// An assignment/declaration word.
     AssignmentWord(Assignment, Word),
     /// A process substitution.
-    ProcessSubstitution(ProcessSubstitutionKind, SubshellCommand),
+    ProcessSubstitution(ProcessSubstitutionDirection, SubshellCommand),
 }
 
-impl Node for CommandPrefixOrSuffixItem {}
+impl Node for CommandAffix {}
 
-impl SourceLocation for CommandPrefixOrSuffixItem {
+impl SourceLocation for CommandAffix {
     fn location(&self) -> Option<SourceSpan> {
         match self {
             Self::Word(w) => w.location(),
@@ -1375,7 +1374,7 @@ impl SourceLocation for CommandPrefixOrSuffixItem {
     }
 }
 
-impl Display for CommandPrefixOrSuffixItem {
+impl Display for CommandAffix {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::IoRedirect(io_redirect) => write!(f, "{io_redirect}"),
@@ -1558,7 +1557,7 @@ pub type IoFd = i32;
 )]
 pub enum IoRedirect {
     /// Redirection to a file.
-    File(Option<IoFd>, IoFileRedirectKind, IoFileRedirectTarget),
+    File(Option<IoFd>, IoFileRedirectOperator, IoFileRedirectTarget),
     /// Redirection from a here-document.
     HereDocument(Option<IoFd>, IoHereDocument),
     /// Redirection from a here-string.
@@ -1621,7 +1620,7 @@ impl Display for IoRedirect {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub enum IoFileRedirectKind {
+pub enum IoFileRedirectOperator {
     /// Read (`<`).
     Read,
     /// Write (`>`).
@@ -1638,7 +1637,7 @@ pub enum IoFileRedirectKind {
     DuplicateOutput,
 }
 
-impl Display for IoFileRedirectKind {
+impl Display for IoFileRedirectOperator {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Read => write!(f, "<"),
@@ -1666,7 +1665,7 @@ pub enum IoFileRedirectTarget {
     Fd(IoFd),
     /// Process substitution: substitution with the results of executing the
     /// given command in a subshell.
-    ProcessSubstitution(ProcessSubstitutionKind, SubshellCommand),
+    ProcessSubstitution(ProcessSubstitutionDirection, SubshellCommand),
     /// Item to duplicate in a word redirection. After expansion, this could be
     /// a filename, a file descriptor, or a file descriptor and a "-" to
     /// indicate requested closure.

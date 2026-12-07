@@ -25,7 +25,7 @@ use crate::{error, sys, traps};
 
 pub(crate) fn continue_process(pid: sys::process::ProcessId) -> Result<(), error::Error> {
     signal::kill(Pid::from_raw(pid), signal::SIGCONT)
-        .map_err(|_errno| error::ErrorKind::FailedToSendSignal)?;
+        .map_err(|_errno| error::Failure::FailedToSendSignal)?;
     Ok(())
 }
 
@@ -35,7 +35,7 @@ pub(crate) fn continue_process(pid: sys::process::ProcessId) -> Result<(), error
 /// * `pgid` - The process group's ID.
 pub(crate) fn continue_process_group(pgid: sys::process::ProcessId) -> Result<(), error::Error> {
     signal::killpg(Pid::from_raw(pgid), signal::SIGCONT)
-        .map_err(|_errno| error::ErrorKind::FailedToSendSignal)?;
+        .map_err(|_errno| error::Failure::FailedToSendSignal)?;
     Ok(())
 }
 
@@ -47,15 +47,15 @@ pub(crate) fn continue_process_group(pgid: sys::process::ProcessId) -> Result<()
 ///
 /// # Errors
 ///
-/// - [`crate::error::ErrorKind::InvalidSignal`] if `signal` is not a real
-///   signal (for example `DEBUG` or `EXIT`).
-/// - [`crate::error::ErrorKind::FailedToSendSignal`] if `kill` fails.
+/// - [`crate::error::Failure::InvalidSignal`] if `signal` is not a real signal
+///   (for example `DEBUG` or `EXIT`).
+/// - [`crate::error::Failure::FailedToSendSignal`] if `kill` fails.
 pub fn kill_process(
     pid: sys::process::ProcessId,
     signal: traps::TrapSignal,
 ) -> Result<(), error::Error> {
     signal::kill(Pid::from_raw(pid), real_signal(signal)?)
-        .map_err(|_errno| error::ErrorKind::FailedToSendSignal)?;
+        .map_err(|_errno| error::Failure::FailedToSendSignal)?;
 
     Ok(())
 }
@@ -70,7 +70,7 @@ pub(crate) fn kill_process_group(
     signal: traps::TrapSignal,
 ) -> Result<(), error::Error> {
     signal::killpg(Pid::from_raw(pgid), real_signal(signal)?)
-        .map_err(|_errno| error::ErrorKind::FailedToSendSignal)?;
+        .map_err(|_errno| error::Failure::FailedToSendSignal)?;
 
     Ok(())
 }
@@ -92,7 +92,7 @@ fn real_signal(signal: traps::TrapSignal) -> Result<Signal, error::Error> {
         | traps::TrapSignal::Err
         | traps::TrapSignal::Exit
         | traps::TrapSignal::Return => {
-            Err(error::ErrorKind::InvalidSignal(signal.to_string()).into())
+            Err(error::Failure::InvalidSignal(signal.to_string()).into())
         }
     }
 }
@@ -104,10 +104,10 @@ fn real_signal(signal: traps::TrapSignal) -> Result<Signal, error::Error> {
 ///
 /// # Errors
 ///
-/// - [`crate::error::ErrorKind::NoSuchProcess`] if no process has the given ID.
-/// - [`crate::error::ErrorKind::PermissionDenied`] if the process exists but
-///   the caller may not signal it.
-/// - [`crate::error::ErrorKind::FailedToSendSignal`] for any other failure.
+/// - [`crate::error::Failure::NoSuchProcess`] if no process has the given ID.
+/// - [`crate::error::Failure::PermissionDenied`] if the process exists but the
+///   caller may not signal it.
+/// - [`crate::error::Failure::FailedToSendSignal`] for any other failure.
 pub fn check_signalable(pid: sys::process::ProcessId) -> Result<(), error::Error> {
     signal::kill(Pid::from_raw(pid), None).map_err(signal_error)?;
     Ok(())
@@ -128,11 +128,11 @@ pub(crate) fn check_process_group_signalable(
     clippy::wildcard_enum_match_arm,
     reason = "Errno's variants differ by target"
 )]
-const fn signal_error(errno: Errno) -> error::ErrorKind {
+const fn signal_error(errno: Errno) -> error::Failure {
     match errno {
-        Errno::ESRCH => error::ErrorKind::NoSuchProcess,
-        Errno::EPERM => error::ErrorKind::PermissionDenied,
-        _ => error::ErrorKind::FailedToSendSignal,
+        Errno::ESRCH => error::Failure::NoSuchProcess,
+        Errno::EPERM => error::Failure::PermissionDenied,
+        _ => error::Failure::FailedToSendSignal,
     }
 }
 

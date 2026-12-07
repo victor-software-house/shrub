@@ -26,7 +26,7 @@
 //! command:
 //!
 //! ```no_run
-//! use shrub_core::{ProfileLoadBehavior, RcLoadBehavior, Shell, SourceInfo};
+//! use shrub_core::{ProfileLoadBehavior, RcLoadBehavior, Shell, SourceOrigin};
 //! use shrub_experimental_builtins::ShellBuilderExt as _;
 //!
 //! # use shrub_core::Error;
@@ -40,7 +40,7 @@
 //!
 //! let params = shell.default_exec_params();
 //! shell
-//!     .run_string("save", &SourceInfo::from("quick start"), &params)
+//!     .run_string("save", &SourceOrigin::from("quick start"), &params)
 //!     .await?;
 //! # Ok(())
 //! # }

@@ -323,7 +323,7 @@ async fn complete_quoted_filenames() -> Result<()> {
     results = test_shell.complete_end_of_line("ls 'item1 ").await?;
     assert_eq!(results, ["item1 item2"]);
 
-    results = test_shell.complete_end_of_line("ls \"item1 ").await?;
+    results = test_shell.complete_end_of_line(r#"ls "item1 "#).await?;
     assert_eq!(results, ["item1 item2"]);
 
     Ok(())

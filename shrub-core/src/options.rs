@@ -530,14 +530,14 @@ impl RuntimeOptions {
 
         // Update any options.
         for enabled_option in &create_options.enabled_options {
-            if let Some(option) = namedoptions::options(namedoptions::ShellOptionKind::SetO)
+            if let Some(option) = namedoptions::options(namedoptions::OptionNamespace::SetO)
                 .get(enabled_option.as_str())
             {
                 option.set(&mut options, true);
             }
         }
         for disabled_option in &create_options.disabled_options {
-            if let Some(option) = namedoptions::options(namedoptions::ShellOptionKind::SetO)
+            if let Some(option) = namedoptions::options(namedoptions::OptionNamespace::SetO)
                 .get(disabled_option.as_str())
             {
                 option.set(&mut options, false);
@@ -546,14 +546,14 @@ impl RuntimeOptions {
 
         // Update any shopt options.
         for enabled_option in &create_options.enabled_shopt_options {
-            if let Some(shopt_option) = namedoptions::options(namedoptions::ShellOptionKind::Shopt)
+            if let Some(shopt_option) = namedoptions::options(namedoptions::OptionNamespace::Shopt)
                 .get(enabled_option.as_str())
             {
                 shopt_option.set(&mut options, true);
             }
         }
         for disabled_option in &create_options.disabled_shopt_options {
-            if let Some(shopt_option) = namedoptions::options(namedoptions::ShellOptionKind::Shopt)
+            if let Some(shopt_option) = namedoptions::options(namedoptions::OptionNamespace::Shopt)
                 .get(disabled_option.as_str())
             {
                 shopt_option.set(&mut options, false);
@@ -569,7 +569,7 @@ impl RuntimeOptions {
     pub fn option_flags(&self) -> String {
         let mut cs = vec![];
 
-        for o in namedoptions::options(namedoptions::ShellOptionKind::Set).iter() {
+        for o in namedoptions::options(namedoptions::OptionNamespace::Set).iter() {
             if o.definition.get(self)
                 && let Some(c) = o.name.chars().next()
             {
@@ -588,7 +588,7 @@ impl RuntimeOptions {
     pub fn seto_optstr(&self) -> String {
         let mut cs = vec![];
 
-        for option in namedoptions::options(namedoptions::ShellOptionKind::SetO).iter() {
+        for option in namedoptions::options(namedoptions::OptionNamespace::SetO).iter() {
             if option.definition.get(self) {
                 cs.push(option.name);
             }
@@ -603,7 +603,7 @@ impl RuntimeOptions {
     pub fn shopt_optstr(&self) -> String {
         let mut cs = vec![];
 
-        for option in namedoptions::options(namedoptions::ShellOptionKind::Shopt).iter() {
+        for option in namedoptions::options(namedoptions::OptionNamespace::Shopt).iter() {
             if option.definition.get(self) {
                 cs.push(option.name);
             }

@@ -21,19 +21,19 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// - [`crate::error::ErrorKind::NotADirectory`] if the path exists but is
-    ///   not a directory.
-    /// - [`crate::error::ErrorKind::IoError`] if the path's metadata cannot be
+    /// - [`crate::error::Failure::NotADirectory`] if the path exists but is not
+    ///   a directory.
+    /// - [`crate::error::Failure::IoError`] if the path's metadata cannot be
     ///   read, for example because it does not exist.
     /// - The error from updating `PWD` or `OLDPWD`, such as
-    ///   [`crate::error::ErrorKind::ReadonlyVariable`] when either is readonly.
+    ///   [`crate::error::Failure::ReadonlyVariable`] when either is readonly.
     pub fn set_working_dir(&mut self, target_dir: impl AsRef<Path>) -> Result<(), error::Error> {
         let abs_path = self.absolute_path(target_dir.as_ref());
 
         match fs::metadata(&abs_path) {
             Ok(m) => {
                 if !m.is_dir() {
-                    return Err(error::ErrorKind::NotADirectory(abs_path).into());
+                    return Err(error::Failure::NotADirectory(abs_path).into());
                 }
             }
             Err(e) => {
@@ -266,7 +266,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::TooManyKeptDescriptors`] if the new set
+    /// Returns [`error::Failure::TooManyKeptDescriptors`] if the new set
     /// holds more descriptors above standard error than
     /// [`max_kept_descriptors`](crate::options::RuntimeOptions::max_kept_descriptors)
     /// allows, and more than the shell keeps now; the shell then keeps its
@@ -288,7 +288,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     pub(crate) fn check_kept_descriptors(&self, count: usize) -> Result<(), error::Error> {
         match self.options.max_kept_descriptors {
             Some(max) if count > max && count > self.open_files.count_above_stderr() => {
-                Err(error::ErrorKind::TooManyKeptDescriptors(max).into())
+                Err(error::Failure::TooManyKeptDescriptors(max).into())
             }
             _ => Ok(()),
         }

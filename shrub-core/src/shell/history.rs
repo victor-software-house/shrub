@@ -5,7 +5,7 @@ use std::fs::File;
 use std::path::PathBuf;
 
 use crate::extensions::ShellExtensions;
-use crate::history::{FlushOptions, History, HistoryControl, Item};
+use crate::history::{Event, FlushOptions, History, HistoryControl};
 use crate::{error, openfiles};
 
 impl<SE: ShellExtensions> crate::Shell<SE> {
@@ -38,7 +38,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             // Bail if the file is unrealistically large. For now we just refuse
             // to import it.
             if file_size > MAX_FILE_SIZE_FOR_HISTORY_IMPORT {
-                return Err(error::ErrorKind::HistoryFileTooLargeToImport.into());
+                return Err(error::Failure::HistoryFileTooLargeToImport.into());
             }
         }
 
@@ -63,7 +63,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::IoError`] if the history file cannot
+    /// Returns [`crate::error::Failure::IoError`] if the history file cannot
     /// be opened or written.
     pub fn save_history(&mut self) -> Result<(), error::Error> {
         if let Some(history_file_path) = self.history_file_path()
@@ -78,7 +78,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
                 history_file_path,
                 FlushOptions {
                     append: true,
-                    unsaved_items_only: true,
+                    unsaved_events_only: true,
                     write_timestamps,
                 },
             )?;
@@ -128,7 +128,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             history.retain(|item| item.command_line != command);
         }
 
-        history.add(Item {
+        history.add(Event {
             id: 0,
             command_line: command.to_owned(),
             timestamp: Some(jiff::Timestamp::now()),

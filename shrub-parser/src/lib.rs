@@ -99,7 +99,7 @@ pub use error::{
 };
 #[cfg(feature = "winnow-parser")]
 pub use parser::winnow_str;
-pub use parser::{Parser, ParserBuilder, ParserImpl, ParserOptions, SourceInfo, parse_tokens};
+pub use parser::{Parser, ParserBuilder, ParserImpl, ParserOptions, SourceName, parse_tokens};
 pub use source::{SourcePosition, SourcePositionOffset, SourceSpan};
 pub use tokenizer::{
     Token, TokenLocation, TokenizerError, TokenizerOptions, tokenize_str,

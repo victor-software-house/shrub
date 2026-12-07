@@ -94,7 +94,7 @@ impl<SE: extensions::ShellExtensions> Default for Shell<SE> {
             env: env::ShellEnvironment::default(),
             funcs: functions::FunctionEnv::default(),
             options: options::RuntimeOptions::default(),
-            jobs: jobs::JobManager::default(),
+            jobs: jobs::JobTable::default(),
             tasks: ShellTasks::default(),
             aliases: HashMap::default(),
             last_exit_status: 0,

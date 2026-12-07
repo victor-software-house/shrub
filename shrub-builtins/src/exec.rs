@@ -3,7 +3,7 @@ use std::io;
 
 use clap::Parser;
 use shrub_core::commands::CommandEnvironment;
-use shrub_core::{ErrorKind, ExecutionExitCode, ExecutionResult, builtins, commands, error};
+use shrub_core::{ExecutionExitCode, ExecutionResult, Failure, builtins, commands, error};
 
 use crate::command::CommandCommand;
 
@@ -71,7 +71,7 @@ impl builtins::Command for ExecCommand {
         // count would include every thread of the shell, so the shell is not
         // replaced while counts are set; nothing has run yet.
         if !context.shell.options().spawn.pids_limits.is_empty() {
-            return Err(ErrorKind::FailedToExecuteCommand(
+            return Err(Failure::FailedToExecuteCommand(
                 self.args[0].clone(),
                 io::Error::new(
                     io::ErrorKind::Unsupported,
@@ -86,7 +86,7 @@ impl builtins::Command for ExecCommand {
         // cannot raise again if the exec then failed, so the shell is not
         // replaced while one is set either.
         if context.shell.options().spawn.process_limit.is_some() {
-            return Err(ErrorKind::FailedToExecuteCommand(
+            return Err(Failure::FailedToExecuteCommand(
                 self.args[0].clone(),
                 io::Error::new(
                     io::ErrorKind::Unsupported,
@@ -122,9 +122,9 @@ impl builtins::Command for ExecCommand {
         };
 
         if exec_error.kind() != io::ErrorKind::NotFound {
-            Err(ErrorKind::from(exec_error).into())
+            Err(Failure::from(exec_error).into())
         } else if let Some(missing) = commands::missing_cgroup(context.shell.options()) {
-            Err(ErrorKind::FailedToExecuteCommand(self.args[0].clone(), missing).into())
+            Err(Failure::FailedToExecuteCommand(self.args[0].clone(), missing).into())
         } else {
             Ok(ExecutionExitCode::NotFound.into())
         }

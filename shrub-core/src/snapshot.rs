@@ -27,7 +27,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use crate::variables::{ShellValueUnsetType, ShellVariableUpdateTransform};
+use crate::variables::{DeclaredShape, ShellVariableUpdateTransform};
 
 /// What [`Shell::snapshot`](crate::Shell::snapshot) leaves out.
 #[derive(Clone, Debug, Default)]
@@ -100,7 +100,7 @@ pub struct SavedVariable {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SavedValue {
     /// Declared with no value, such as `declare -a name` or `export name`.
-    Unset(ShellValueUnsetType),
+    Unset(DeclaredShape),
     /// A string.
     String(String),
     /// An indexed array.
@@ -122,8 +122,8 @@ pub struct SavedFunction {
 /// An item a snapshot could not copy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NotKept {
-    /// What kind of item it is.
-    pub kind: NotKeptKind,
+    /// Which resource it is.
+    pub resource: UncopiedResource,
     /// Which one: a job spec and command name such as `%1 sleep`, a
     /// descriptor number, or a function name. Never a value.
     pub name: String,
@@ -131,7 +131,7 @@ pub struct NotKept {
 
 /// The kinds of item a snapshot cannot copy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NotKeptKind {
+pub enum UncopiedResource {
     /// A background or stopped job: a process cannot move to another shell.
     Job,
     /// A file descriptor above 2, opened with `exec`.
@@ -155,10 +155,10 @@ impl RestoreReport {
         self.failed.is_empty()
     }
 
-    /// Records that the item `name` of `kind` failed to apply.
-    pub(crate) fn fail(&mut self, kind: StateKind, name: &str, reason: RestoreFailureReason) {
+    /// Records that the item `name` failed to apply in `step`.
+    pub(crate) fn fail(&mut self, step: RestoreStep, name: &str, reason: RestoreFailureReason) {
         self.failed.push(RestoreFailure {
-            kind,
+            step,
             name: name.to_owned(),
             reason,
         });
@@ -168,8 +168,8 @@ impl RestoreReport {
 /// One item that could not be applied.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RestoreFailure {
-    /// What kind of item it is.
-    pub kind: StateKind,
+    /// Which step of the restore failed.
+    pub step: RestoreStep,
     /// Which one: a path, variable, function, alias, signal, option or
     /// builtin name. Never a value.
     pub name: String,
@@ -179,7 +179,7 @@ pub struct RestoreFailure {
 
 /// The kinds of state in a snapshot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StateKind {
+pub enum RestoreStep {
     /// The working directory.
     WorkingDir,
     /// A variable to set.

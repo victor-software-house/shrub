@@ -5,7 +5,7 @@ use std::io::Write;
 use clap::Parser;
 use shrub_core::builtins::try_parse_known;
 use shrub_core::env::{EnvironmentLookup, EnvironmentScope};
-use shrub_core::int_utils::parse;
+use shrub_core::radix::parse;
 use shrub_core::{ExecutionResult, builtins, env, variables};
 
 /// Parse command options.
@@ -33,7 +33,7 @@ const DEFAULT_NEXT_CHAR_INDEX: usize = 1;
 struct GetOptsResult {
     /// The value to assign to the target variable (the option char, `?`, or
     /// `:`).
-    variable_value: String,
+    reported_option: String,
     /// The value for OPTARG, if any (option's argument or, on error, the
     /// offending char).
     optarg: Option<String>,
@@ -177,7 +177,7 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
     // See if there are any args left to parse.
     if next_index > args_to_parse.len() {
         return Ok(GetOptsResult {
-            variable_value: String::from("?"),
+            reported_option: String::from("?"),
             optarg: None,
             // Normalize OPTIND to one past the last argument.
             optind: args_to_parse.len() + 1,
@@ -191,7 +191,7 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
     if !arg.starts_with('-') || arg == "--" || arg == "-" {
         // Not an option. If it was "--", skip past it.
         return Ok(GetOptsResult {
-            variable_value: String::from("?"),
+            reported_option: String::from("?"),
             optarg: None,
             optind: if arg == "--" { next_index + 1 } else { next_index },
             exit_code: ExecutionResult::general_error(),
@@ -216,7 +216,7 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
     let Some(c) = c else {
         // Arg is too short even at default index.
         return Ok(GetOptsResult {
-            variable_value: String::from("?"),
+            reported_option: String::from("?"),
             optarg: None,
             optind: next_index,
             exit_code: ExecutionResult::general_error(),
@@ -226,28 +226,29 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
     let arg_char_count = arg.chars().count();
     let mut is_last_char_in_option = next_char_index == arg_char_count - 1;
 
-    let mut variable_value;
+    let mut reported_option;
     let optarg;
 
     // Look up the char in the option spec.
     if let Some(takes_arg) = spec.defs.get(&c) {
-        variable_value = String::from(c);
+        reported_option = String::from(c);
 
         if *takes_arg {
-            (variable_value, optarg, is_last_char_in_option, next_index) = resolve_option_argument(
-                context,
-                spec,
-                c,
-                arg,
-                args_to_parse,
-                next_char_index,
-                next_index,
-            )?;
+            (reported_option, optarg, is_last_char_in_option, next_index) =
+                resolve_option_argument(
+                    context,
+                    spec,
+                    c,
+                    arg,
+                    args_to_parse,
+                    next_char_index,
+                    next_index,
+                )?;
         } else {
             optarg = None;
         }
     } else {
-        (variable_value, optarg) = report_unknown_option(context, spec, c)?;
+        (reported_option, optarg) = report_unknown_option(context, spec, c)?;
     }
 
     let optind = if is_last_char_in_option {
@@ -272,7 +273,7 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
     };
 
     Ok(GetOptsResult {
-        variable_value,
+        reported_option,
         optarg,
         optind,
         exit_code: ExecutionResult::success(),
@@ -280,7 +281,7 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
 }
 
 /// Resolves the argument for an option that takes a value. Returns the updated
-/// `(variable_value, optarg, is_last_char, next_index)` tuple.
+/// `(reported_option, optarg, is_last_char, next_index)` tuple.
 fn resolve_option_argument<SE: shrub_core::ShellExtensions>(
     context: &shrub_core::ExecutionContext<'_, SE>,
     spec: &OptionSpec,
@@ -296,7 +297,7 @@ fn resolve_option_argument<SE: shrub_core::ShellExtensions>(
     if next_char_index == arg.chars().count() - 1 {
         if next_index >= args_to_parse.len() {
             // Missing required argument.
-            let (variable_value, optarg) = if spec.silent_errors {
+            let (reported_option, optarg) = if spec.silent_errors {
                 (String::from(":"), Some(String::from(c)))
             } else {
                 if is_opterr_enabled(context) {
@@ -307,7 +308,7 @@ fn resolve_option_argument<SE: shrub_core::ShellExtensions>(
                 }
                 (String::from("?"), None)
             };
-            Ok((variable_value, optarg, true, next_index))
+            Ok((reported_option, optarg, true, next_index))
         } else {
             next_index += 1;
             Ok((
@@ -348,7 +349,7 @@ fn update_variables<SE: shrub_core::ShellExtensions>(
     // Update variable value.
     context.shell.env_mut().update_or_add(
         variable_name,
-        variables::ShellValueLiteral::Scalar(result.variable_value),
+        variables::ShellValueLiteral::Scalar(result.reported_option),
         |_| Ok(()),
         EnvironmentLookup::Anywhere,
         EnvironmentScope::Global,

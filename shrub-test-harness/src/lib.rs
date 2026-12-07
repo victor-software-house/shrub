@@ -22,10 +22,10 @@
 mod comparison;
 mod config;
 mod execution;
+pub mod host;
 mod reporting;
 mod runner;
 mod testcase;
-pub mod util;
 
 pub use comparison::{
     DirComparison, DirComparisonEntry, DurationComparison, ExitStatusComparison,

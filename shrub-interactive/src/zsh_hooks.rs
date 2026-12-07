@@ -169,7 +169,7 @@ fn pending_hooks<SE: shrub_core::ShellExtensions>(
     // scalar *is* element 0 in bash.
     let hook_names = shell
         .env_var(array_var_name)
-        .map_or_default(|var| var.value().element_values(shell));
+        .map_or_default(|var| var.value().elements(shell));
 
     hook_names
         .iter()
@@ -359,7 +359,7 @@ mod tests {
     /// Claiming the contract only partway would advertise hooks shrub never
     /// registered, so all four assignments are load-bearing and a rejection
     /// is fatal. Unit-tested because only an embedder assigning before us
-    /// can reach this state. The error kind is pinned too: a bare
+    /// can reach this state. The failure variant is pinned too: a bare
     /// `is_err()` would also pass on a panic or an unrelated failure.
     #[tokio::test]
     async fn init_fails_if_any_state_is_readonly() -> Result<(), ShellError> {
@@ -373,7 +373,7 @@ mod tests {
             let result = init(&mut shell, &hooks_enabled());
             assert!(
                 matches!(&result, Err(ShellError::Shell(e))
-                    if matches!(e.kind(), shrub_core::ErrorKind::ReadonlyVariable)),
+                    if matches!(e.failure(), shrub_core::Failure::ReadonlyVariable)),
                 "readonly '{name}' should have failed initialization as a readonly \
                  violation; got: {result:?}"
             );

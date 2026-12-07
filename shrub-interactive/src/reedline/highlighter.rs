@@ -94,32 +94,32 @@ impl<SE: shrub_core::ShellExtensions> reedline::Highlighter for ReedlineHighligh
         drop(shell);
 
         let mut styled = reedline::StyledText::new();
-        for (kind, text) in highlighted.iter() {
-            styled.push((kind_to_style(kind), text.to_owned()));
+        for (role, text) in highlighted.iter() {
+            styled.push((role_to_style(role), text.to_owned()));
         }
 
         styled
     }
 }
 
-fn kind_to_style(kind: highlighting::HighlightKind) -> Style {
-    match kind {
-        highlighting::HighlightKind::Default => styles::default(),
-        highlighting::HighlightKind::Comment => styles::comment(),
-        highlighting::HighlightKind::Arithmetic => styles::arithmetic(),
-        highlighting::HighlightKind::Parameter => styles::parameter(),
-        highlighting::HighlightKind::CommandSubstitution => styles::command_substitution(),
-        highlighting::HighlightKind::Quoted => styles::quoted(),
-        highlighting::HighlightKind::Operator => styles::operator(),
-        highlighting::HighlightKind::Assignment => styles::assignment(),
-        highlighting::HighlightKind::HyphenOption => styles::hyphen_option(),
-        highlighting::HighlightKind::Function => styles::function(),
-        highlighting::HighlightKind::Keyword => styles::keyword(),
-        highlighting::HighlightKind::Builtin => styles::builtin(),
-        highlighting::HighlightKind::Alias => styles::alias(),
-        highlighting::HighlightKind::ExternalCommand => styles::external_command(),
-        highlighting::HighlightKind::NotFoundCommand => styles::not_found_command(),
-        highlighting::HighlightKind::UnknownCommand => styles::unknown_command(),
+fn role_to_style(role: highlighting::SyntaxRole) -> Style {
+    match role {
+        highlighting::SyntaxRole::Default => styles::default(),
+        highlighting::SyntaxRole::Comment => styles::comment(),
+        highlighting::SyntaxRole::Arithmetic => styles::arithmetic(),
+        highlighting::SyntaxRole::Parameter => styles::parameter(),
+        highlighting::SyntaxRole::CommandSubstitution => styles::command_substitution(),
+        highlighting::SyntaxRole::Quoted => styles::quoted(),
+        highlighting::SyntaxRole::Operator => styles::operator(),
+        highlighting::SyntaxRole::Assignment => styles::assignment(),
+        highlighting::SyntaxRole::HyphenOption => styles::hyphen_option(),
+        highlighting::SyntaxRole::Function => styles::function(),
+        highlighting::SyntaxRole::Keyword => styles::keyword(),
+        highlighting::SyntaxRole::Builtin => styles::builtin(),
+        highlighting::SyntaxRole::Alias => styles::alias(),
+        highlighting::SyntaxRole::ExternalCommand => styles::external_command(),
+        highlighting::SyntaxRole::NotFoundCommand => styles::not_found_command(),
+        highlighting::SyntaxRole::UnknownCommand => styles::unknown_command(),
     }
 }
 

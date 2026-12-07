@@ -15,24 +15,24 @@ use crate::{functions, traps};
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScriptCall {
-    /// The type of script call.
-    pub call_type: ScriptCallType,
-    /// The source info for the script called.
-    pub source_info: crate::SourceInfo,
+    /// How the script was called.
+    pub invocation: ScriptInvocation,
+    /// The source origin for the script called.
+    pub source_origin: crate::SourceOrigin,
 }
 
 impl ScriptCall {
     /// Returns the name of the script that was called.
     #[must_use]
     pub fn name(&self) -> Cow<'_, str> {
-        self.source_info.source.as_str().into()
+        self.source_origin.source.as_str().into()
     }
 }
 
 /// The type of script call.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum ScriptCallType {
+pub enum ScriptInvocation {
     /// A script was sourced.
     Source,
     /// A script was executed.
@@ -41,9 +41,9 @@ pub enum ScriptCallType {
 
 impl Display for ScriptCall {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        match self.call_type {
-            ScriptCallType::Source => write!(f, "source({})", self.source_info),
-            ScriptCallType::Run => write!(f, "script({})", self.source_info),
+        match self.invocation {
+            ScriptInvocation::Source => write!(f, "source({})", self.source_origin),
+            ScriptInvocation::Run => write!(f, "script({})", self.source_origin),
         }
     }
 }
@@ -52,7 +52,7 @@ impl Display for ScriptCall {
 /// a different source context.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum FrameType {
+pub enum FrameOrigin {
     /// A script was called (sourced or executed).
     Script(ScriptCall),
     /// A function was called.
@@ -67,7 +67,7 @@ pub enum FrameType {
     InteractiveSession,
 }
 
-impl FrameType {
+impl FrameOrigin {
     /// Returns a name for the frame (i.e., script path or function name).
     #[must_use]
     pub fn name(&self) -> Cow<'_, str> {
@@ -114,17 +114,17 @@ impl FrameType {
     /// Returns `true` if the frame is for a sourced script.
     #[must_use]
     pub const fn is_sourced_script(&self) -> bool {
-        matches!(self, Self::Script(call) if matches!(call.call_type, ScriptCallType::Source))
+        matches!(self, Self::Script(call) if matches!(call.invocation, ScriptInvocation::Source))
     }
 
     /// Returns `true` if the frame is for a run script.
     #[must_use]
     pub const fn is_run_script(&self) -> bool {
-        matches!(self, Self::Script(call) if matches!(call.call_type, ScriptCallType::Run))
+        matches!(self, Self::Script(call) if matches!(call.invocation, ScriptInvocation::Run))
     }
 }
 
-impl Display for FrameType {
+impl Display for FrameOrigin {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Script(call) => call.fmt(f),
@@ -167,14 +167,13 @@ impl Display for FunctionCall {
 pub struct Frame {
     /// What entered the frame: a function or script call, a trap handler,
     /// `eval`, a command string, or an interactive session.
-    #[cfg_attr(feature = "serde", serde(rename = "frame_type"))]
-    pub origin: FrameType,
-    /// The source information for the frame. The locations associated with AST
+    pub origin: FrameOrigin,
+    /// The source origin for the frame. The locations associated with AST
     /// nodes executed in this frame should be interpreted as being relative
-    /// to this source info.
-    pub source_info: crate::SourceInfo,
+    /// to this source origin.
+    pub source_origin: crate::SourceOrigin,
     /// The location of the entry point into this frame, within the frame of
-    /// reference of `source_info`. May be `None` if the entry point is not
+    /// reference of `source_origin`. May be `None` if the entry point is not
     /// known.
     pub entry: Option<Arc<crate::SourcePosition>>,
     /// Information about the currently executing location. For the topmost
@@ -182,7 +181,7 @@ pub struct Frame {
     /// For older frames, this represents the site from which a control
     /// transfer was made to the next younger frame. May be `None` if the
     /// current location is not known. When present, it is relative to the
-    /// frame of reference of `source_info`.
+    /// frame of reference of `source_origin`.
     pub current: Option<Arc<crate::SourcePosition>>,
     /// Positional arguments (not including $0). May not be present for all
     /// frames.
@@ -193,22 +192,22 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// Returns the adjusted source info for this frame, combining the
-    /// frame's `source_info` and `current_line_offset`, if present.
+    /// Returns the adjusted source origin for this frame, combining the
+    /// frame's `source_origin` and `current_line_offset`, if present.
     #[must_use]
-    pub fn adjusted_source_info(&self) -> crate::SourceInfo {
-        self.pos_as_source_info(None)
+    pub fn adjusted_source_origin(&self) -> crate::SourceOrigin {
+        self.source_origin_at(None)
     }
 
-    /// Returns the current position as a new `SourceInfo`, combining the
-    /// frame's `source_info` and `current` position.
+    /// Returns the current position as a new `SourceOrigin`, combining the
+    /// frame's `source_origin` and `current` position.
     #[must_use]
-    pub fn current_pos_as_source_info(&self) -> crate::SourceInfo {
-        self.pos_as_source_info(self.current.as_ref())
+    pub fn current_source_origin(&self) -> crate::SourceOrigin {
+        self.source_origin_at(self.current.as_ref())
     }
 
-    fn pos_as_source_info(&self, pos: Option<&Arc<crate::SourcePosition>>) -> crate::SourceInfo {
-        let mut new_start = self.source_info.start.as_ref().map_or_else(
+    fn source_origin_at(&self, pos: Option<&Arc<crate::SourcePosition>>) -> crate::SourceOrigin {
+        let mut new_start = self.source_origin.start.as_ref().map_or_else(
             || pos.cloned(),
             |existing_start| {
                 Some(pos.map_or_else(
@@ -246,8 +245,8 @@ impl Frame {
             ));
         }
 
-        crate::SourceInfo {
-            source: self.source_info.source.clone(),
+        crate::SourceOrigin {
+            source: self.source_origin.source.clone(),
             start: new_start,
         }
     }
@@ -255,7 +254,7 @@ impl Frame {
     /// Returns the current line number.
     #[must_use]
     pub fn current_line(&self) -> Option<usize> {
-        let start_line = self.source_info.start.as_ref().map_or(1, |pos| pos.line);
+        let start_line = self.source_origin.start.as_ref().map_or(1, |pos| pos.line);
         let current_line = self.current.as_ref().map(|pos| pos.line)?;
 
         Some(start_line.saturating_sub(1) + current_line + self.current_line_offset)
@@ -346,7 +345,7 @@ impl CallStack {
         color_print::cwriteln!(f, "<underline>Call stack (most recent first):</underline>")?;
 
         for (index, frame) in self.iter().enumerate() {
-            let si = frame.current_pos_as_source_info();
+            let si = frame.current_source_origin();
 
             color_print::cwrite!(
                 f,
@@ -363,7 +362,7 @@ impl CallStack {
             if options.show_entry_points
                 && let Some(entry) = &frame.entry
             {
-                let entry_si = frame.pos_as_source_info(Some(entry));
+                let entry_si = frame.source_origin_at(Some(entry));
                 if let Some(entry_start) = &entry_si.start {
                     color_print::cwrite!(
                         f,
@@ -426,7 +425,7 @@ impl CallStack {
             self.script_source_depth = self.script_source_depth.saturating_sub(1);
         }
 
-        if let FrameType::TrapHandler(signal) = &frame.origin {
+        if let FrameOrigin::TrapHandler(signal) = &frame.origin {
             self.active_trap_signals.remove(signal);
         }
 
@@ -441,16 +440,16 @@ impl CallStack {
     }
 
     /// Returns the position in the current (topmost) call frame in the stack,
-    /// expressed as a new `SourceInfo`. Note that this may not be identical
-    /// to that frame's `SourceInfo` since it may include an offset representing
-    /// the current execution position within that source.
+    /// expressed as a new `SourceOrigin`. Note that this may not be identical
+    /// to that frame's `SourceOrigin` since it may include an offset
+    /// representing the current execution position within that source.
     #[must_use]
-    pub fn current_pos_as_source_info(&self) -> crate::SourceInfo {
+    pub fn current_source_origin(&self) -> crate::SourceOrigin {
         let Some(frame) = self.frames.front() else {
-            return crate::SourceInfo::default();
+            return crate::SourceOrigin::default();
         };
 
-        frame.current_pos_as_source_info()
+        frame.current_source_origin()
     }
 
     /// Updates the currently executing position in the top stack frame.
@@ -478,28 +477,28 @@ impl CallStack {
     ///
     /// # Arguments
     ///
-    /// * `call_type` - The type of script call (sourced or executed).
-    /// * `source_info` - The source of the script.
+    /// * `invocation` - How the script is called (sourced or executed).
+    /// * `source_origin` - The source of the script.
     /// * `args` - The positional arguments for the script call.
     pub fn push_script(
         &mut self,
-        call_type: ScriptCallType,
-        source_info: &crate::SourceInfo,
+        invocation: ScriptInvocation,
+        source_origin: &crate::SourceOrigin,
         args: impl IntoIterator<Item = String>,
     ) {
         self.frames.push_front(Frame {
-            origin: FrameType::Script(ScriptCall {
-                call_type,
-                source_info: source_info.to_owned(),
+            origin: FrameOrigin::Script(ScriptCall {
+                invocation,
+                source_origin: source_origin.to_owned(),
             }),
             args: args.into_iter().collect(),
-            source_info: source_info.to_owned(),
+            source_origin: source_origin.to_owned(),
             current_line_offset: 0,
             current: None, // TODO(source-info): fill this out
             entry: None,   // TODO(source-info): fill this out
         });
 
-        if matches!(call_type, ScriptCallType::Source) {
+        if matches!(invocation, ScriptInvocation::Source) {
             self.script_source_depth += 1;
         }
     }
@@ -515,13 +514,13 @@ impl CallStack {
         signal: traps::TrapSignal,
         handler: Option<&traps::TrapHandler>,
     ) {
-        let source_info =
-            handler.map_or_else(crate::SourceInfo::default, |h| h.source_info.clone());
+        let source_origin =
+            handler.map_or_else(crate::SourceOrigin::default, |h| h.source_origin.clone());
 
         self.frames.push_front(Frame {
-            origin: FrameType::TrapHandler(signal),
+            origin: FrameOrigin::TrapHandler(signal),
             args: vec![],
-            source_info,
+            source_origin,
             current_line_offset: 0,
             current: None, // TODO(source-info): fill this out
             entry: None,   // TODO(source-info): fill this out
@@ -533,9 +532,9 @@ impl CallStack {
     /// Pushes a new eval frame onto the stack.
     pub fn push_eval(&mut self) {
         self.frames.push_front(Frame {
-            origin: FrameType::Eval,
+            origin: FrameOrigin::Eval,
             args: vec![],
-            source_info: crate::SourceInfo::from("eval"), // TODO(source-info): fill this out
+            source_origin: crate::SourceOrigin::from("eval"), // TODO(source-info): fill this out
             current_line_offset: 0,
             current: None, // TODO(source-info): fill this out
             entry: None,   // TODO(source-info): fill this out
@@ -545,9 +544,9 @@ impl CallStack {
     /// Pushes a new command string frame onto the stack.
     pub fn push_command_string(&mut self) {
         self.frames.push_front(Frame {
-            origin: FrameType::CommandString,
+            origin: FrameOrigin::CommandString,
             args: vec![],
-            source_info: crate::SourceInfo::from("environment"),
+            source_origin: crate::SourceOrigin::from("environment"),
             current_line_offset: 0,
             current: None, // TODO(source-info): fill this out
             entry: None,   // TODO(source-info): fill this out
@@ -557,10 +556,10 @@ impl CallStack {
     /// Pushes a new interactive session frame onto the stack.
     pub fn push_interactive_session(&mut self) {
         self.frames.push_front(Frame {
-            origin: FrameType::InteractiveSession,
+            origin: FrameOrigin::InteractiveSession,
             args: vec![],
             current_line_offset: 0,
-            source_info: crate::SourceInfo::from("main"),
+            source_origin: crate::SourceOrigin::from("main"),
             current: None, // TODO(source-info): fill this out
             entry: None,   // TODO(source-info): fill this out
         });
@@ -580,12 +579,12 @@ impl CallStack {
         args: impl IntoIterator<Item = String>,
     ) {
         self.frames.push_front(Frame {
-            origin: FrameType::Function(FunctionCall {
+            origin: FrameOrigin::Function(FunctionCall {
                 function_name: name.into(),
                 function: function.to_owned(),
             }),
             args: args.into_iter().collect(),
-            source_info: function.source().clone(),
+            source_origin: function.source().clone(),
             entry: function.definition().location().map(|span| span.start),
             current: None, // TODO(source-info): fill this out
             current_line_offset: 0,
@@ -597,14 +596,14 @@ impl CallStack {
     /// Iterates through the function calls on the stack.
     pub fn iter_function_calls(&self) -> impl Iterator<Item = &FunctionCall> {
         self.iter().filter_map(|frame| {
-            if let FrameType::Function(call) = &frame.origin { Some(call) } else { None }
+            if let FrameOrigin::Function(call) = &frame.origin { Some(call) } else { None }
         })
     }
 
     /// Iterates through the script calls on the stack.
     pub fn iter_script_calls(&self) -> impl Iterator<Item = &ScriptCall> {
         self.iter().filter_map(|frame| {
-            if let FrameType::Script(call) = &frame.origin { Some(call) } else { None }
+            if let FrameOrigin::Script(call) = &frame.origin { Some(call) } else { None }
         })
     }
 
@@ -614,7 +613,7 @@ impl CallStack {
     pub fn in_sourced_script(&self) -> bool {
         self.iter_script_calls()
             .next()
-            .is_some_and(|call| matches!(call.call_type, ScriptCallType::Source))
+            .is_some_and(|call| matches!(call.invocation, ScriptInvocation::Source))
     }
 
     /// Returns the current depth of function calls in the call stack.
@@ -703,7 +702,7 @@ mod tests {
     use pretty_assertions::assert_matches;
 
     use super::*;
-    use crate::SourceInfo;
+    use crate::SourceOrigin;
 
     #[test]
     fn test_call_stack_new() {
@@ -724,16 +723,16 @@ mod tests {
         let mut stack = CallStack::new();
 
         stack.push_script(
-            ScriptCallType::Source,
-            &SourceInfo::from(PathBuf::from("script1.sh")),
+            ScriptInvocation::Source,
+            &SourceOrigin::from(PathBuf::from("script1.sh")),
             vec![],
         );
         assert!(!stack.is_empty());
         assert_eq!(stack.depth(), 1);
 
         stack.push_script(
-            ScriptCallType::Run,
-            &SourceInfo::from(PathBuf::from("script2.sh")),
+            ScriptInvocation::Run,
+            &SourceOrigin::from(PathBuf::from("script2.sh")),
             vec![],
         );
         assert_eq!(stack.depth(), 2);
@@ -741,9 +740,9 @@ mod tests {
         let frame = stack.pop().unwrap();
         assert_matches!(
             frame.origin,
-            FrameType::Script(ScriptCall {
-                call_type: ScriptCallType::Run,
-                source_info: SourceInfo {
+            FrameOrigin::Script(ScriptCall {
+                invocation: ScriptInvocation::Run,
+                source_origin: SourceOrigin {
                     source: file_path,
                     start: _
                 },
@@ -754,9 +753,9 @@ mod tests {
         let frame = stack.pop().unwrap();
         assert_matches!(
             frame.origin,
-            FrameType::Script(ScriptCall {
-                call_type: ScriptCallType::Source,
-                source_info: SourceInfo {
+            FrameOrigin::Script(ScriptCall {
+                invocation: ScriptInvocation::Source,
+                source_origin: SourceOrigin {
                     source: file_path,
                     start: _
                 },
@@ -778,15 +777,15 @@ mod tests {
         assert!(!stack.in_sourced_script());
 
         stack.push_script(
-            ScriptCallType::Run,
-            &SourceInfo::from(PathBuf::from("script1.sh")),
+            ScriptInvocation::Run,
+            &SourceOrigin::from(PathBuf::from("script1.sh")),
             vec![],
         );
         assert!(!stack.in_sourced_script());
 
         stack.push_script(
-            ScriptCallType::Source,
-            &SourceInfo::from(PathBuf::from("script2.sh")),
+            ScriptInvocation::Source,
+            &SourceOrigin::from(PathBuf::from("script2.sh")),
             vec![],
         );
         assert!(stack.in_sourced_script());
@@ -799,25 +798,25 @@ mod tests {
     fn test_call_stack_iter() {
         let mut stack = CallStack::new();
         stack.push_script(
-            ScriptCallType::Source,
-            &SourceInfo::from(PathBuf::from("script1.sh")),
+            ScriptInvocation::Source,
+            &SourceOrigin::from(PathBuf::from("script1.sh")),
             vec![],
         );
         stack.push_script(
-            ScriptCallType::Run,
-            &SourceInfo::from(PathBuf::from("script2.sh")),
+            ScriptInvocation::Run,
+            &SourceOrigin::from(PathBuf::from("script2.sh")),
             vec![],
         );
         stack.push_script(
-            ScriptCallType::Source,
-            &SourceInfo::from(PathBuf::from("script3.sh")),
+            ScriptInvocation::Source,
+            &SourceOrigin::from(PathBuf::from("script3.sh")),
             vec![],
         );
 
         let frames: Vec<_> = stack.iter().collect();
         assert_eq!(frames.len(), 3);
-        assert_matches!(&frames[0].origin, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script3.sh");
-        assert_matches!(&frames[1].origin, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script2.sh");
-        assert_matches!(&frames[2].origin, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script1.sh");
+        assert_matches!(&frames[0].origin, FrameOrigin::Script(ScriptCall { source_origin: SourceOrigin { source: file_path, start: _ }, invocation: _ }) if file_path == "script3.sh");
+        assert_matches!(&frames[1].origin, FrameOrigin::Script(ScriptCall { source_origin: SourceOrigin { source: file_path, start: _ }, invocation: _ }) if file_path == "script2.sh");
+        assert_matches!(&frames[2].origin, FrameOrigin::Script(ScriptCall { source_origin: SourceOrigin { source: file_path, start: _ }, invocation: _ }) if file_path == "script1.sh");
     }
 }

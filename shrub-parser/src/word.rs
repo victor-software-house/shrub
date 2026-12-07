@@ -103,7 +103,7 @@ pub enum TildeExpr {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub enum ParameterTestType {
+pub enum ParameterTest {
     /// Check for unset or null.
     UnsetOrNull,
     /// Check for unset.
@@ -225,10 +225,10 @@ pub enum ParameterExpr {
         /// reference, which should be subsequently dereferenced
         /// for the expansion.
         indirect: bool,
-        /// The type of test to perform.
-        test_type: ParameterTestType,
-        /// Default value to conditionally use.
-        default_value: Option<String>,
+        /// The test to perform.
+        test: ParameterTest,
+        /// Default word to conditionally use.
+        word: Option<String>,
     },
     /// Conditionally assign default values.
     AssignDefaultValues {
@@ -238,10 +238,10 @@ pub enum ParameterExpr {
         /// reference, which should be subsequently dereferenced
         /// for the expansion.
         indirect: bool,
-        /// The type of test to perform.
-        test_type: ParameterTestType,
-        /// Default value to conditionally assign.
-        default_value: Option<String>,
+        /// The test to perform.
+        test: ParameterTest,
+        /// Default word to conditionally assign.
+        word: Option<String>,
     },
     /// Indicate error if null or unset.
     IndicateErrorIfNullOrUnset {
@@ -251,8 +251,8 @@ pub enum ParameterExpr {
         /// reference, which should be subsequently dereferenced
         /// for the expansion.
         indirect: bool,
-        /// The type of test to perform.
-        test_type: ParameterTestType,
+        /// The test to perform.
+        test: ParameterTest,
         /// Error message to conditionally yield.
         error_message: Option<String>,
     },
@@ -264,10 +264,10 @@ pub enum ParameterExpr {
         /// reference, which should be subsequently dereferenced
         /// for the expansion.
         indirect: bool,
-        /// The type of test to perform.
-        test_type: ParameterTestType,
-        /// Alternative value to conditionally use.
-        alternative_value: Option<String>,
+        /// The test to perform.
+        test: ParameterTest,
+        /// Alternative word to conditionally use.
+        word: Option<String>,
     },
     /// Compute the length of the given parameter.
     ParameterLength {
@@ -409,8 +409,8 @@ pub enum ParameterExpr {
         pattern: String,
         /// Replacement string.
         replacement: Option<String>,
-        /// Kind of match to perform.
-        match_kind: SubstringMatchKind,
+        /// Where the pattern must match.
+        scope: MatchScope,
     },
     /// Select variable names from the environment with a given prefix.
     VariableNames {
@@ -434,7 +434,7 @@ pub enum ParameterExpr {
     any(test, feature = "serde"),
     derive(PartialEq, Eq, serde::Serialize, serde::Deserialize)
 )]
-pub enum SubstringMatchKind {
+pub enum MatchScope {
     /// Match the prefix of the string.
     Prefix,
     /// Match the suffix of the string.
@@ -627,7 +627,7 @@ pub fn parse_brace_expansions(
 /// Parses a scalar assignment from a given word.
 ///
 /// A parenthesized value is treated as scalar text; see
-/// [`parse_compound_assignment_value`] for reinterpreting such a value as a
+/// [`parse_compound_assignment`] for reinterpreting such a value as a
 /// compound one.
 ///
 /// # Arguments
@@ -661,11 +661,11 @@ pub fn parse_scalar_assignment(
 ///   parentheses.
 /// * `options` - The parser options to use.
 #[must_use]
-pub fn parse_compound_assignment_value(
+pub fn parse_compound_assignment(
     value: &str,
     options: &ParserOptions,
 ) -> Option<Vec<(Option<ast::Word>, ast::Word)>> {
-    let elements = parser::parse_compound_assignment_value(value, options)?;
+    let elements = parser::parse_compound_assignment(value, options)?;
     parse_array_elements(elements.iter(), options).ok()
 }
 
@@ -938,10 +938,10 @@ peg::parser! {
             double_quoted_text()
 
         rule double_quoted_sequence() -> Vec<WordPieceWithSource> =
-            "\"" i:double_quoted_sequence_inner()* "\"" { i }
+            r#"""# i:double_quoted_sequence_inner()* r#"""# { i }
 
         rule gettext_double_quoted_sequence() -> Vec<WordPieceWithSource> =
-            "$\"" i:double_quoted_sequence_inner()* "\"" { i }
+            r#"$""# i:double_quoted_sequence_inner()* r#"""# { i }
 
         rule double_quoted_sequence_inner() -> WordPieceWithSource =
             start_index:position!() piece:double_quoted_word_piece() end_index:position!() {
@@ -1078,17 +1078,17 @@ peg::parser! {
         rule expansion_opener() = "$" ['(' | '[']
 
         rule parameter_expression() -> ParameterExpr =
-            indirect:parameter_indirection() parameter:parameter() test_type:parameter_test_type() "-" default_value:parameter_expression_word()? {
-                ParameterExpr::UseDefaultValues { parameter, indirect, test_type, default_value }
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "-" word:parameter_expression_word()? {
+                ParameterExpr::UseDefaultValues { parameter, indirect, test, word }
             } /
-            indirect:parameter_indirection() parameter:parameter() test_type:parameter_test_type() "=" default_value:parameter_expression_word()? {
-                ParameterExpr::AssignDefaultValues { parameter, indirect, test_type, default_value }
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "=" word:parameter_expression_word()? {
+                ParameterExpr::AssignDefaultValues { parameter, indirect, test, word }
             } /
-            indirect:parameter_indirection() parameter:parameter() test_type:parameter_test_type() "?" error_message:parameter_expression_word()? {
-                ParameterExpr::IndicateErrorIfNullOrUnset { parameter, indirect, test_type, error_message }
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "?" error_message:parameter_expression_word()? {
+                ParameterExpr::IndicateErrorIfNullOrUnset { parameter, indirect, test, error_message }
             } /
-            indirect:parameter_indirection() parameter:parameter() test_type:parameter_test_type() "+" alternative_value:parameter_expression_word()? {
-                ParameterExpr::UseAlternativeValue { parameter, indirect, test_type, alternative_value }
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "+" word:parameter_expression_word()? {
+                ParameterExpr::UseAlternativeValue { parameter, indirect, test, word }
             } /
             "#" parameter:parameter() {
                 ParameterExpr::ParameterLength { parameter, indirect: false }
@@ -1111,12 +1111,12 @@ peg::parser! {
                 ParameterExpr::Parameter { parameter, indirect }
             }
 
-        rule parameter_test_type() -> ParameterTestType =
+        rule parameter_test() -> ParameterTest =
             colon:":"? {
                 if colon.is_some() {
-                    ParameterTestType::UnsetOrNull
+                    ParameterTest::UnsetOrNull
                 } else {
-                    ParameterTestType::Unset
+                    ParameterTest::Unset
                 }
             }
 
@@ -1140,16 +1140,16 @@ peg::parser! {
                 ParameterExpr::VariableNames { prefix: prefix.to_owned(), concatenate: false }
             } /
             indirect:parameter_indirection() parameter:parameter() "/#" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: SubstringMatchKind::Prefix }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, scope: MatchScope::Prefix }
             } /
             indirect:parameter_indirection() parameter:parameter() "/%" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: SubstringMatchKind::Suffix }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, scope: MatchScope::Suffix }
             } /
             indirect:parameter_indirection() parameter:parameter() "//" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: SubstringMatchKind::Anywhere }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, scope: MatchScope::Anywhere }
             } /
             indirect:parameter_indirection() parameter:parameter() "/" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: SubstringMatchKind::FirstOccurrence }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, scope: MatchScope::FirstOccurrence }
             } /
             indirect:parameter_indirection() parameter:parameter() "^^" pattern:parameter_expression_word()? {
                 ParameterExpr::UppercasePattern { parameter, indirect, pattern }
@@ -1618,7 +1618,13 @@ mod tests {
         // As in bash, a `$` before `(` or `[` always starts an expansion; if
         // none parses, the text is malformed, not literal text.
         let options = ParserOptions::default();
-        for word in ["a$(echo", "\"$(echo\"", "$((1 +", "$[1 +", "\"a $[1 + b\""] {
+        for word in [
+            "a$(echo",
+            r#""$(echo""#,
+            "$((1 +",
+            "$[1 +",
+            r#""a $[1 + b""#,
+        ] {
             assert!(parse(word, &options).is_err(), "for {word:?}");
         }
         for body in [
@@ -1646,7 +1652,7 @@ mod tests {
                 Err(WordParseError::Word(word, _)) if word == body
             );
         }
-        let quoted = std::format!("\"{}\"", nested("$[1").trim_end());
+        let quoted = std::format!(r#""{}""#, nested("$[1").trim_end());
         assert_matches!(
             parse(&quoted, &options),
             Err(WordParseError::Word(word, _)) if word == quoted
@@ -1657,7 +1663,14 @@ mod tests {
     fn parse_lone_dollar_signs_as_text() -> Result<()> {
         let options = ParserOptions::default();
         for word in [
-            "$", "a$", "$ b", "$%", "\"$\"", "\"a$ b\"", "\"$'x'\"", "${x}$",
+            "$",
+            "a$",
+            "$ b",
+            "$%",
+            r#""$""#,
+            r#""a$ b""#,
+            r#""$'x'""#,
+            "${x}$",
         ] {
             parse(word, &options)?;
         }
@@ -1746,9 +1759,9 @@ mod tests {
     }
 
     #[test]
-    fn parse_compound_assignment_value() {
+    fn parse_compound_assignment() {
         let options = ParserOptions::default();
-        let parse = |value| super::parse_compound_assignment_value(value, &options);
+        let parse = |value| super::parse_compound_assignment(value, &options);
 
         assert_matches!(parse("()").as_deref(), Some([]));
 

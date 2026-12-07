@@ -12,14 +12,14 @@ use crate::env::EnvironmentScope;
 use crate::parser::{BindingParseError, ParseError, TestCommandParseError, WordParseError};
 use crate::{Shell, ShellFd, extensions, results, sys};
 
-/// Unified error type for this crate. Contains just a kind for now,
+/// Unified error type for this crate. Contains just a failure for now,
 /// but will be extended later with additional context.
 #[derive(thiserror::Error, Debug)]
-#[error("{kind}")]
+#[error("{failure}")]
 pub struct Error {
-    /// The kind of error.
+    /// What failed.
     #[source]
-    kind: Box<ErrorKind>,
+    failure: Box<Failure>,
 
     /// Whether or not the error should be considered a "fatal" error that would
     /// result in abnormal exit of a non-interactive shell.
@@ -28,7 +28,7 @@ pub struct Error {
 
 /// Monolithic error type for the shell
 #[derive(thiserror::Error, Debug)]
-pub enum ErrorKind {
+pub enum Failure {
     /// A tilde expression was used without a valid HOME variable
     #[error("cannot expand tilde expression with HOME not set")]
     TildeWithoutValidHome,
@@ -91,7 +91,7 @@ pub enum ErrorKind {
 
     /// History item was not found.
     #[error("history item not found")]
-    HistoryItemNotFound,
+    HistoryEventNotFound,
 
     /// The requested functionality has not yet been implemented in this shell.
     #[error("not yet implemented: {0}")]
@@ -119,7 +119,7 @@ pub enum ErrorKind {
 
     /// An unexpected environment scope type was encountered.
     #[error("unexpected environment scope type: expected '{expected}', found '{actual}'")]
-    UnexpectedScopeType {
+    UnexpectedScope {
         /// The expected scope type.
         expected: EnvironmentScope,
         /// The actual scope type.
@@ -148,7 +148,7 @@ pub enum ErrorKind {
 
     /// An error occurred while redirecting input or output with the given file.
     #[error("failed to redirect to {0}: {1}")]
-    RedirectionFailure(String, String),
+    FailedRedirection(String, String),
 
     /// An error occurred evaluating an arithmetic expression.
     #[error("arithmetic evaluation error: {0}")]
@@ -205,7 +205,7 @@ pub enum ErrorKind {
 
     /// An error occurred while creating a child process.
     #[error("failed to create child process")]
-    ChildCreationFailure,
+    FailedToCreateChild,
 
     /// An error occurred while formatting a string.
     #[error(transparent)]
@@ -213,7 +213,7 @@ pub enum ErrorKind {
 
     /// An error occurred while parsing.
     #[error("{1}: {0}")]
-    ParseError(ParseError, crate::SourceInfo),
+    ParseError(ParseError, crate::SourceOrigin),
 
     /// An error occurred while parsing a function body.
     #[error("{0}: {1}")]
@@ -261,7 +261,7 @@ pub enum ErrorKind {
 
     /// Printf failure
     #[error("printf failure: {0}")]
-    PrintfFailure(i32),
+    FailedPrintf(i32),
 
     /// Printf invalid usage
     #[error("printf: {0}")]
@@ -326,7 +326,7 @@ pub enum ErrorKind {
 
     /// Too much data was provided to an operation.
     #[error("too much data")]
-    TooMuchData,
+    InputTooLarge,
 
     /// Cannot convert open file to native file descriptor.
     #[error("cannot convert open file to native file descriptor")]
@@ -389,94 +389,94 @@ where
     }
 }
 
-impl From<&ErrorKind> for results::ExecutionExitCode {
-    fn from(value: &ErrorKind) -> Self {
+impl From<&Failure> for results::ExecutionExitCode {
+    fn from(value: &Failure) -> Self {
         match value {
-            ErrorKind::CommandNotFound(..) => Self::NotFound,
-            ErrorKind::Unimplemented(..) | ErrorKind::UnimplementedAndTracked(..) => {
+            Failure::CommandNotFound(..) => Self::NotFound,
+            Failure::Unimplemented(..) | Failure::UnimplementedAndTracked(..) => {
                 Self::Unimplemented
             }
-            ErrorKind::ParseError(..)
-            | ErrorKind::FunctionParseError(..)
-            | ErrorKind::TestCommandParseError(..)
-            | ErrorKind::FunctionNameShadowsSpecialBuiltin { name: _ } => Self::InvalidUsage,
-            ErrorKind::FailedToExecuteCommand(..) => Self::CannotExecute,
-            ErrorKind::IoError(io_err) => io_err.into(),
-            ErrorKind::BuiltinError(inner, ..) => inner.as_exit_code(),
-            ErrorKind::TildeWithoutValidHome
-            | ErrorKind::AssigningListToArrayMember
-            | ErrorKind::ConvertingAssociativeArrayToIndexedArray
-            | ErrorKind::ConvertingIndexedArrayToAssociativeArray
-            | ErrorKind::FailedSourcingFile(..)
-            | ErrorKind::NoSuchProcess
-            | ErrorKind::PermissionDenied
-            | ErrorKind::FailedToSendSignal
-            | ErrorKind::CannotAssignToSpecialParameter
-            | ErrorKind::CheckedExpansionError(..)
-            | ErrorKind::FunctionNotFound(..)
-            | ErrorKind::BuiltinNotFound(..)
-            | ErrorKind::WorkingDirMissing(..)
-            | ErrorKind::HistoryItemNotFound
-            | ErrorKind::MissingScope
-            | ErrorKind::NotBetweenCommands
-            | ErrorKind::MissingScopeForNewVariable
-            | ErrorKind::UnexpectedScopeType {
+            Failure::ParseError(..)
+            | Failure::FunctionParseError(..)
+            | Failure::TestCommandParseError(..)
+            | Failure::FunctionNameShadowsSpecialBuiltin { name: _ } => Self::InvalidUsage,
+            Failure::FailedToExecuteCommand(..) => Self::CannotExecute,
+            Failure::IoError(io_err) => io_err.into(),
+            Failure::BuiltinError(inner, ..) => inner.as_exit_code(),
+            Failure::TildeWithoutValidHome
+            | Failure::AssigningListToArrayMember
+            | Failure::ConvertingAssociativeArrayToIndexedArray
+            | Failure::ConvertingIndexedArrayToAssociativeArray
+            | Failure::FailedSourcingFile(..)
+            | Failure::NoSuchProcess
+            | Failure::PermissionDenied
+            | Failure::FailedToSendSignal
+            | Failure::CannotAssignToSpecialParameter
+            | Failure::CheckedExpansionError(..)
+            | Failure::FunctionNotFound(..)
+            | Failure::BuiltinNotFound(..)
+            | Failure::WorkingDirMissing(..)
+            | Failure::HistoryEventNotFound
+            | Failure::MissingScope
+            | Failure::NotBetweenCommands
+            | Failure::MissingScopeForNewVariable
+            | Failure::UnexpectedScope {
                 expected: _,
                 actual: _,
             }
-            | ErrorKind::NotADirectory(..)
-            | ErrorKind::IsADirectory
-            | ErrorKind::NotArray
-            | ErrorKind::NoCurrentUser
-            | ErrorKind::InvalidRedirection
-            | ErrorKind::RedirectionFailure(..)
-            | ErrorKind::EvalError(..)
-            | ErrorKind::IntParseError {
+            | Failure::NotADirectory(..)
+            | Failure::IsADirectory
+            | Failure::NotArray
+            | Failure::NoCurrentUser
+            | Failure::InvalidRedirection
+            | Failure::FailedRedirection(..)
+            | Failure::EvalError(..)
+            | Failure::IntParseError {
                 s: _,
                 int_type_name: _,
                 radix: _,
                 inner: _,
             }
-            | ErrorKind::TryIntParseError(..)
-            | ErrorKind::FromUtf8Error(..)
-            | ErrorKind::Utf8Error(..)
-            | ErrorKind::ReadonlyVariable
-            | ErrorKind::InvalidPattern(..)
-            | ErrorKind::RegexError(..)
-            | ErrorKind::InvalidRegexError(..)
-            | ErrorKind::BadSubstitution(..)
-            | ErrorKind::ChildCreationFailure
-            | ErrorKind::FormattingError(..)
-            | ErrorKind::WordParseError(..)
-            | ErrorKind::BindingParseError(..)
-            | ErrorKind::TaskError(..)
-            | ErrorKind::InvalidSignal(..)
-            | ErrorKind::PlatformError(..)
-            | ErrorKind::InvalidUmask
-            | ErrorKind::OpenFileNotReadable(..)
-            | ErrorKind::OpenFileNotWritable(..)
-            | ErrorKind::BadFileDescriptor(..)
-            | ErrorKind::PrintfFailure(..)
-            | ErrorKind::PrintfInvalidUsage(..)
-            | ErrorKind::Interrupted
-            | ErrorKind::MaxFunctionCallDepthExceeded
-            | ErrorKind::TimeError(..)
-            | ErrorKind::TimeFormatError(..)
-            | ErrorKind::ArrayIndexOutOfRange(..)
-            | ErrorKind::UnhandledKeyCode(..)
-            | ErrorKind::NotSupportedOnThisPlatform(..)
-            | ErrorKind::HistoryNotEnabled
-            | ErrorKind::ExpandingUnsetVariable(..)
-            | ErrorKind::InternalError(..)
-            | ErrorKind::InvalidCompletionPosition(..)
-            | ErrorKind::NotInInteractiveSession
-            | ErrorKind::NotExecutingCommandString
-            | ErrorKind::TooMuchData
-            | ErrorKind::CannotConvertToNativeFd
-            | ErrorKind::HistoryFileTooLargeToImport
-            | ErrorKind::TooManyOpenFiles
-            | ErrorKind::TooManyKeptDescriptors(..)
-            | ErrorKind::NoMatch(..) => Self::GeneralError,
+            | Failure::TryIntParseError(..)
+            | Failure::FromUtf8Error(..)
+            | Failure::Utf8Error(..)
+            | Failure::ReadonlyVariable
+            | Failure::InvalidPattern(..)
+            | Failure::RegexError(..)
+            | Failure::InvalidRegexError(..)
+            | Failure::BadSubstitution(..)
+            | Failure::FailedToCreateChild
+            | Failure::FormattingError(..)
+            | Failure::WordParseError(..)
+            | Failure::BindingParseError(..)
+            | Failure::TaskError(..)
+            | Failure::InvalidSignal(..)
+            | Failure::PlatformError(..)
+            | Failure::InvalidUmask
+            | Failure::OpenFileNotReadable(..)
+            | Failure::OpenFileNotWritable(..)
+            | Failure::BadFileDescriptor(..)
+            | Failure::FailedPrintf(..)
+            | Failure::PrintfInvalidUsage(..)
+            | Failure::Interrupted
+            | Failure::MaxFunctionCallDepthExceeded
+            | Failure::TimeError(..)
+            | Failure::TimeFormatError(..)
+            | Failure::ArrayIndexOutOfRange(..)
+            | Failure::UnhandledKeyCode(..)
+            | Failure::NotSupportedOnThisPlatform(..)
+            | Failure::HistoryNotEnabled
+            | Failure::ExpandingUnsetVariable(..)
+            | Failure::InternalError(..)
+            | Failure::InvalidCompletionPosition(..)
+            | Failure::NotInInteractiveSession
+            | Failure::NotExecutingCommandString
+            | Failure::InputTooLarge
+            | Failure::CannotConvertToNativeFd
+            | Failure::HistoryFileTooLargeToImport
+            | Failure::TooManyOpenFiles
+            | Failure::TooManyKeptDescriptors(..)
+            | Failure::NoMatch(..) => Self::GeneralError,
         }
     }
 }
@@ -493,17 +493,17 @@ impl From<&io::Error> for results::ExecutionExitCode {
 
 impl From<&Error> for results::ExecutionExitCode {
     fn from(error: &Error) -> Self {
-        Self::from(&*error.kind)
+        Self::from(&*error.failure)
     }
 }
 
 impl<T> From<T> for Error
 where
-    ErrorKind: From<T>,
+    Failure: From<T>,
 {
-    fn from(convertible_to_kind: T) -> Self {
+    fn from(convertible_to_failure: T) -> Self {
         Self {
-            kind: Box::new(convertible_to_kind.into()),
+            failure: Box::new(convertible_to_failure.into()),
             fatal: false,
         }
     }
@@ -523,100 +523,100 @@ impl Error {
         self.fatal
     }
 
-    /// Returns a reference to the error kind.
+    /// Returns a reference to what failed.
     #[must_use]
-    pub fn kind(&self) -> &ErrorKind {
-        &self.kind
+    pub fn failure(&self) -> &Failure {
+        &self.failure
     }
 
     /// Try to extract a reference to the underlying `std::io::Error`, if any.
     #[must_use]
     pub fn as_io_error(&self) -> Option<&io::Error> {
-        match &*self.kind {
-            ErrorKind::IoError(io_err) => Some(io_err),
-            ErrorKind::BuiltinError(inner, _) => inner.as_io_error(),
-            ErrorKind::TildeWithoutValidHome
-            | ErrorKind::AssigningListToArrayMember
-            | ErrorKind::ConvertingAssociativeArrayToIndexedArray
-            | ErrorKind::ConvertingIndexedArrayToAssociativeArray
-            | ErrorKind::FailedSourcingFile(..)
-            | ErrorKind::NoSuchProcess
-            | ErrorKind::PermissionDenied
-            | ErrorKind::FailedToSendSignal
-            | ErrorKind::CannotAssignToSpecialParameter
-            | ErrorKind::CheckedExpansionError(..)
-            | ErrorKind::FunctionNotFound(..)
-            | ErrorKind::CommandNotFound(..)
-            | ErrorKind::BuiltinNotFound(..)
-            | ErrorKind::WorkingDirMissing(..)
-            | ErrorKind::FailedToExecuteCommand(..)
-            | ErrorKind::HistoryItemNotFound
-            | ErrorKind::Unimplemented(..)
-            | ErrorKind::UnimplementedAndTracked(..)
-            | ErrorKind::MissingScope
-            | ErrorKind::NotBetweenCommands
-            | ErrorKind::MissingScopeForNewVariable
-            | ErrorKind::UnexpectedScopeType {
+        match &*self.failure {
+            Failure::IoError(io_err) => Some(io_err),
+            Failure::BuiltinError(inner, _) => inner.as_io_error(),
+            Failure::TildeWithoutValidHome
+            | Failure::AssigningListToArrayMember
+            | Failure::ConvertingAssociativeArrayToIndexedArray
+            | Failure::ConvertingIndexedArrayToAssociativeArray
+            | Failure::FailedSourcingFile(..)
+            | Failure::NoSuchProcess
+            | Failure::PermissionDenied
+            | Failure::FailedToSendSignal
+            | Failure::CannotAssignToSpecialParameter
+            | Failure::CheckedExpansionError(..)
+            | Failure::FunctionNotFound(..)
+            | Failure::CommandNotFound(..)
+            | Failure::BuiltinNotFound(..)
+            | Failure::WorkingDirMissing(..)
+            | Failure::FailedToExecuteCommand(..)
+            | Failure::HistoryEventNotFound
+            | Failure::Unimplemented(..)
+            | Failure::UnimplementedAndTracked(..)
+            | Failure::MissingScope
+            | Failure::NotBetweenCommands
+            | Failure::MissingScopeForNewVariable
+            | Failure::UnexpectedScope {
                 expected: _,
                 actual: _,
             }
-            | ErrorKind::NotADirectory(..)
-            | ErrorKind::IsADirectory
-            | ErrorKind::NotArray
-            | ErrorKind::NoCurrentUser
-            | ErrorKind::InvalidRedirection
-            | ErrorKind::RedirectionFailure(..)
-            | ErrorKind::EvalError(..)
-            | ErrorKind::IntParseError {
+            | Failure::NotADirectory(..)
+            | Failure::IsADirectory
+            | Failure::NotArray
+            | Failure::NoCurrentUser
+            | Failure::InvalidRedirection
+            | Failure::FailedRedirection(..)
+            | Failure::EvalError(..)
+            | Failure::IntParseError {
                 s: _,
                 int_type_name: _,
                 radix: _,
                 inner: _,
             }
-            | ErrorKind::TryIntParseError(..)
-            | ErrorKind::FromUtf8Error(..)
-            | ErrorKind::Utf8Error(..)
-            | ErrorKind::ReadonlyVariable
-            | ErrorKind::InvalidPattern(..)
-            | ErrorKind::RegexError(..)
-            | ErrorKind::InvalidRegexError(..)
-            | ErrorKind::BadSubstitution(..)
-            | ErrorKind::ChildCreationFailure
-            | ErrorKind::FormattingError(..)
-            | ErrorKind::ParseError(..)
-            | ErrorKind::FunctionParseError(..)
-            | ErrorKind::WordParseError(..)
-            | ErrorKind::TestCommandParseError(..)
-            | ErrorKind::BindingParseError(..)
-            | ErrorKind::TaskError(..)
-            | ErrorKind::InvalidSignal(..)
-            | ErrorKind::PlatformError(..)
-            | ErrorKind::InvalidUmask
-            | ErrorKind::OpenFileNotReadable(..)
-            | ErrorKind::OpenFileNotWritable(..)
-            | ErrorKind::BadFileDescriptor(..)
-            | ErrorKind::PrintfFailure(..)
-            | ErrorKind::PrintfInvalidUsage(..)
-            | ErrorKind::Interrupted
-            | ErrorKind::MaxFunctionCallDepthExceeded
-            | ErrorKind::TimeError(..)
-            | ErrorKind::TimeFormatError(..)
-            | ErrorKind::ArrayIndexOutOfRange(..)
-            | ErrorKind::UnhandledKeyCode(..)
-            | ErrorKind::NotSupportedOnThisPlatform(..)
-            | ErrorKind::HistoryNotEnabled
-            | ErrorKind::ExpandingUnsetVariable(..)
-            | ErrorKind::InternalError(..)
-            | ErrorKind::InvalidCompletionPosition(..)
-            | ErrorKind::NotInInteractiveSession
-            | ErrorKind::NotExecutingCommandString
-            | ErrorKind::TooMuchData
-            | ErrorKind::CannotConvertToNativeFd
-            | ErrorKind::HistoryFileTooLargeToImport
-            | ErrorKind::TooManyOpenFiles
-            | ErrorKind::TooManyKeptDescriptors(..)
-            | ErrorKind::FunctionNameShadowsSpecialBuiltin { name: _ }
-            | ErrorKind::NoMatch(..) => None,
+            | Failure::TryIntParseError(..)
+            | Failure::FromUtf8Error(..)
+            | Failure::Utf8Error(..)
+            | Failure::ReadonlyVariable
+            | Failure::InvalidPattern(..)
+            | Failure::RegexError(..)
+            | Failure::InvalidRegexError(..)
+            | Failure::BadSubstitution(..)
+            | Failure::FailedToCreateChild
+            | Failure::FormattingError(..)
+            | Failure::ParseError(..)
+            | Failure::FunctionParseError(..)
+            | Failure::WordParseError(..)
+            | Failure::TestCommandParseError(..)
+            | Failure::BindingParseError(..)
+            | Failure::TaskError(..)
+            | Failure::InvalidSignal(..)
+            | Failure::PlatformError(..)
+            | Failure::InvalidUmask
+            | Failure::OpenFileNotReadable(..)
+            | Failure::OpenFileNotWritable(..)
+            | Failure::BadFileDescriptor(..)
+            | Failure::FailedPrintf(..)
+            | Failure::PrintfInvalidUsage(..)
+            | Failure::Interrupted
+            | Failure::MaxFunctionCallDepthExceeded
+            | Failure::TimeError(..)
+            | Failure::TimeFormatError(..)
+            | Failure::ArrayIndexOutOfRange(..)
+            | Failure::UnhandledKeyCode(..)
+            | Failure::NotSupportedOnThisPlatform(..)
+            | Failure::HistoryNotEnabled
+            | Failure::ExpandingUnsetVariable(..)
+            | Failure::InternalError(..)
+            | Failure::InvalidCompletionPosition(..)
+            | Failure::NotInInteractiveSession
+            | Failure::NotExecutingCommandString
+            | Failure::InputTooLarge
+            | Failure::CannotConvertToNativeFd
+            | Failure::HistoryFileTooLargeToImport
+            | Failure::TooManyOpenFiles
+            | Failure::TooManyKeptDescriptors(..)
+            | Failure::FunctionNameShadowsSpecialBuiltin { name: _ }
+            | Failure::NoMatch(..) => None,
         }
     }
 
@@ -666,9 +666,9 @@ impl Error {
 ///
 /// # Errors
 ///
-/// Always returns [`ErrorKind::Unimplemented`].
+/// Always returns [`Failure::Unimplemented`].
 pub fn unimp<T>(msg: &'static str) -> Result<T, Error> {
-    Err(ErrorKind::Unimplemented(msg).into())
+    Err(Failure::Unimplemented(msg).into())
 }
 
 /// Convenience function for returning an error for *tracked*, unimplemented
@@ -682,7 +682,7 @@ pub fn unimp<T>(msg: &'static str) -> Result<T, Error> {
 ///
 /// # Errors
 ///
-/// Always returns [`ErrorKind::UnimplementedAndTracked`].
+/// Always returns [`Failure::UnimplementedAndTracked`].
 pub fn unimp_with_issue<T>(msg: &'static str, project_issue_id: u32) -> Result<T, Error> {
-    Err(ErrorKind::UnimplementedAndTracked(msg, project_issue_id).into())
+    Err(Failure::UnimplementedAndTracked(msg, project_issue_id).into())
 }

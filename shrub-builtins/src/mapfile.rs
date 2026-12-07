@@ -3,7 +3,7 @@ use std::io::{Read, Write};
 use clap::Parser;
 use shrub_core::openfiles::OpenFile;
 use shrub_core::terminal::{AutoModeGuard, Settings};
-use shrub_core::{ErrorKind, ExecutionExitCode, ExecutionResult, builtins, env, error, variables};
+use shrub_core::{ExecutionExitCode, ExecutionResult, Failure, builtins, env, error, variables};
 
 /// Read lines from standard input into an indexed array variable.
 #[derive(Parser)]
@@ -81,7 +81,7 @@ impl builtins::Command for MapFileCommand {
 
         let input_file = context
             .try_fd(self.fd)
-            .ok_or_else(|| ErrorKind::BadFileDescriptor(self.fd))?;
+            .ok_or_else(|| Failure::BadFileDescriptor(self.fd))?;
 
         // Read!
         let results = self.read_entries(input_file)?;

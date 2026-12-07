@@ -607,7 +607,7 @@ fn assert_no_process_left(session: &mut ShellSession, pattern: &str) -> anyhow::
     // also finds processes that aren't the shell's children. It exits with
     // 1 when it finds nothing, and with 2 or more when it fails.)
     let output = session.exec_output(format!(
-        "t=$(tty); pgrep -f -t \"${{t#/dev/}}\" '{pattern}'; echo \"pgrep: $?\""
+        r#"t=$(tty); pgrep -f -t "${{t#/dev/}}" '{pattern}'; echo "pgrep: $?""#
     ))?;
     assert_eq!(output.trim(), "pgrep: 1", "every process should be gone");
     Ok(())

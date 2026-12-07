@@ -34,7 +34,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::MissingScopeForNewVariable`] if the
+    /// Returns [`crate::error::Failure::MissingScopeForNewVariable`] if the
     /// environment has no global scope.
     pub fn set_env_global(&mut self, name: &str, var: ShellVariable) -> Result<(), error::Error> {
         self.env.set_global(name, var)

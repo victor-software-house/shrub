@@ -3,14 +3,14 @@
 use anyhow::Result;
 use indoc::indoc;
 use shrub_builtins::ShellBuilderExt;
-use shrub_core::{Error, ErrorKind};
+use shrub_core::{Error, Failure};
 
 use crate::common::{TestShell, candidate_texts, replaced_range};
 
 /// Tests that interactive completion sets `COMP_KEY` and `COMP_TYPE` to 9
 /// (TAB).
 #[tokio::test(flavor = "multi_thread")]
-async fn interactive_completion_sets_comp_key_and_comp_type() -> Result<()> {
+async fn interactive_completion_sets_comp_type_and_comp_key() -> Result<()> {
     let mut shell = shrub_core::Shell::builder()
         .profile(shrub_core::ProfileLoadBehavior::Skip)
         .rc(shrub_core::RcLoadBehavior::Skip)
@@ -22,7 +22,7 @@ async fn interactive_completion_sets_comp_key_and_comp_type() -> Result<()> {
 
     // Register a completion function that captures COMP_KEY and COMP_TYPE.
     let exec_params = shell.default_exec_params();
-    let source_info = shrub_core::SourceInfo::default();
+    let source_origin = shrub_core::SourceOrigin::default();
     shell
         .run_string(
             indoc! {r"
@@ -35,7 +35,7 @@ async fn interactive_completion_sets_comp_key_and_comp_type() -> Result<()> {
                 complete -F _test_comp mycmd
             "}
             .to_string(),
-            &source_info,
+            &source_origin,
             &exec_params,
         )
         .await?;
@@ -185,8 +185,8 @@ async fn completion_function_args_match_bash() -> Result<()> {
         ),
         ("mycmd a:|", "$2=<> $3=<a> CWORD=2 WORDS=<mycmd,a,:>"),
         (
-            "mycmd \"a b|",
-            "$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,\"a b>",
+            r#"mycmd "a b|"#,
+            r#"$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a b>"#,
         ),
         (
             "mycmd 'a b|",
@@ -209,12 +209,12 @@ async fn completion_function_args_match_bash() -> Result<()> {
             r"$2=<a\ b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\ b>",
         ),
         (
-            "mycmd \"a:b|",
-            "$2=<a:b> $3=<mycmd> CWORD=1 WORDS=<mycmd,\"a:b>",
+            r#"mycmd "a:b|"#,
+            r#"$2=<a:b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a:b>"#,
         ),
         (
-            "mycmd x=\"a b|",
-            "$2=<a b> $3=<=> CWORD=3 WORDS=<mycmd,x,=,\"a b>",
+            r#"mycmd x="a b|"#,
+            r#"$2=<a b> $3=<=> CWORD=3 WORDS=<mycmd,x,=,"a b>"#,
         ),
         (
             "mycmd --opt='a b|",
@@ -233,8 +233,8 @@ async fn completion_function_args_match_bash() -> Result<()> {
             "$2=<> $3=<c> CWORD=3 WORDS=<mycmd,'a:b',c,:>",
         ),
         (
-            "mycmd a\"b\"c:d|",
-            "$2=<d> $3=<:> CWORD=3 WORDS=<mycmd,a\"b\"c,:,d>",
+            r#"mycmd a"b"c:d|"#,
+            r#"$2=<d> $3=<:> CWORD=3 WORDS=<mycmd,a"b"c,:,d>"#,
         ),
         ("mycmd a@b|", "$2=<@b> $3=<@> CWORD=3 WORDS=<mycmd,a,@,b>"),
         (
@@ -247,8 +247,8 @@ async fn completion_function_args_match_bash() -> Result<()> {
             r"$2=<a\@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\@b>",
         ),
         (
-            "mycmd \"a@b|",
-            "$2=<a@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,\"a@b>",
+            r#"mycmd "a@b|"#,
+            r#"$2=<a@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a@b>"#,
         ),
         (
             "mycmd $'a b|",
@@ -339,8 +339,8 @@ async fn completion_position_must_be_char_boundary() -> Result<()> {
         let error = test_shell.complete(line, pos).await.unwrap_err();
         assert!(
             matches!(
-                error.downcast_ref::<Error>().map(Error::kind),
-                Some(ErrorKind::InvalidCompletionPosition(at)) if *at == pos
+                error.downcast_ref::<Error>().map(Error::failure),
+                Some(Failure::InvalidCompletionPosition(at)) if *at == pos
             ),
             "{line:?} at {pos}: {error:?}"
         );
@@ -359,7 +359,7 @@ async fn completion_range_in_open_quote() -> Result<()> {
     for (line, start) in [
         ("mycmd a", 6),
         ("mycmd 'a", 6),
-        ("mycmd --x=\"a", 10),
+        (r#"mycmd --x="a"#, 10),
         ("mycmd x'a", 7),
     ] {
         let completions = test_shell.complete_end_of_line_full(line).await?;

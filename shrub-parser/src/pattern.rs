@@ -14,7 +14,7 @@ pub enum GlobSyntax {
 
 /// Represents the kind of an extended glob.
 #[derive(Debug)]
-pub enum ExtendedGlobKind {
+pub enum ExtglobOperator {
     /// The `+` extended glob; matches one or more occurrences of the inner
     /// pattern.
     Plus,
@@ -169,7 +169,7 @@ peg::parser! {
                 let mut s = String::new();
 
                 // fancy_regex uses ?! to indicate a negative lookahead.
-                if matches!(kind, ExtendedGlobKind::Exclamation) {
+                if matches!(kind, ExtglobOperator::Exclamation) {
                     if branches.is_empty() {
                         s.push_str("(?:.+)");
                     } else {
@@ -185,22 +185,22 @@ peg::parser! {
                     s.push(')');
 
                     match kind {
-                        ExtendedGlobKind::Plus => s.push('+'),
-                        ExtendedGlobKind::Question => s.push('?'),
-                        ExtendedGlobKind::Star => s.push('*'),
-                        ExtendedGlobKind::At | ExtendedGlobKind::Exclamation => (),
+                        ExtglobOperator::Plus => s.push('+'),
+                        ExtglobOperator::Question => s.push('?'),
+                        ExtglobOperator::Star => s.push('*'),
+                        ExtglobOperator::At | ExtglobOperator::Exclamation => (),
                     }
                 }
 
                 s
             }
 
-        rule extended_glob_prefix() -> ExtendedGlobKind =
-            "+" { ExtendedGlobKind::Plus } /
-            "@" { ExtendedGlobKind::At } /
-            "!" { ExtendedGlobKind::Exclamation } /
-            "?" { ExtendedGlobKind::Question } /
-            "*" { ExtendedGlobKind::Star }
+        rule extended_glob_prefix() -> ExtglobOperator =
+            "+" { ExtglobOperator::Plus } /
+            "@" { ExtglobOperator::At } /
+            "!" { ExtglobOperator::Exclamation } /
+            "?" { ExtglobOperator::Question } /
+            "*" { ExtglobOperator::Star }
 
         pub(crate) rule extended_glob_body() -> Vec<String> =
             // Cover case with *no* branches.

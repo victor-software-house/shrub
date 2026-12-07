@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use clap::Parser;
 use shrub_core::{
-    ExecutionExitCode, ExecutionResult, builtins, error, history, int_utils, time_format,
+    ExecutionExitCode, ExecutionResult, builtins, error, history, radix, time_format,
 };
 
 /// Query or manipulate the shell's command history.
@@ -76,7 +76,7 @@ impl builtins::Command for HistoryCommand {
         let stderr = context.stderr();
 
         context.shell.history_mut().map_or_else(
-            || Err(shrub_core::ErrorKind::HistoryNotEnabled.into()),
+            || Err(shrub_core::Failure::HistoryNotEnabled.into()),
             |history| self.execute_with_history(history, &config, stdout, stderr),
         )
     }
@@ -102,7 +102,7 @@ impl HistoryCommand {
 
             if offset > 0 {
                 // Convert to 0-based index.
-                if !usize::try_from(offset - 1).is_ok_and(|index| history.remove_nth_item(index)) {
+                if !usize::try_from(offset - 1).is_ok_and(|index| history.remove_nth_event(index)) {
                     writeln!(stderr, "index past end of history")?;
                     return Ok(ExecutionExitCode::InvalidUsage.into());
                 }
@@ -116,7 +116,7 @@ impl HistoryCommand {
                     return Ok(ExecutionExitCode::InvalidUsage.into());
                 };
 
-                let _ = history.remove_nth_item(index);
+                let _ = history.remove_nth_event(index);
             }
 
             return Ok(ExecutionResult::success());
@@ -131,7 +131,7 @@ impl HistoryCommand {
                     file_path,
                     history::FlushOptions {
                         append: true,
-                        unsaved_items_only: true,
+                        unsaved_events_only: true,
                         write_timestamps: config.time_format.is_some(),
                     },
                 )?;
@@ -157,7 +157,7 @@ impl HistoryCommand {
                     file_path,
                     history::FlushOptions {
                         append: false,
-                        unsaved_items_only: false,
+                        unsaved_events_only: false,
                         write_timestamps: config.time_format.is_some(),
                     },
                 )?;
@@ -171,12 +171,12 @@ impl HistoryCommand {
         }
 
         if let Some(args) = &self.append_args_to_session {
-            history.add(history::Item::new(args.join(" ")));
+            history.add(history::Event::new(args.join(" ")));
             return Ok(ExecutionResult::success());
         }
 
         let max_entries: Option<usize> = if let Some(arg) = self.args.first() {
-            Some(int_utils::parse(arg.as_str(), 10)?)
+            Some(radix::parse(arg.as_str(), 10)?)
         } else {
             None
         };
@@ -194,8 +194,8 @@ fn display_history(
     mut stdout: impl Write,
     _stderr: impl Write,
 ) -> Result<(), shrub_core::Error> {
-    let item_count = history.count();
-    let skip_count = item_count - max_entries.unwrap_or(item_count);
+    let event_count = history.count();
+    let skip_count = event_count - max_entries.unwrap_or(event_count);
 
     for (i, item) in history.iter().skip(skip_count).enumerate() {
         let formatted_timestamp = if let Some(timestamp) = item.timestamp

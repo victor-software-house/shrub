@@ -8,7 +8,7 @@ use itertools::Itertools;
 use shrub_core::openfiles::{OpenFile, OpenFiles};
 use shrub_core::sys::poll;
 use shrub_core::terminal::{AutoModeGuard, Settings};
-use shrub_core::{ErrorKind, builtins, env, error, variables};
+use shrub_core::{Failure, builtins, env, error, variables};
 use utf8_chars::BufReadCharsExt;
 
 /// Exit code returned when `read` times out.
@@ -107,7 +107,7 @@ impl builtins::Command for ReadCommand {
         // Retrieve the file.
         let input_stream = context
             .try_fd(fd_num)
-            .ok_or_else(|| ErrorKind::BadFileDescriptor(fd_num))?;
+            .ok_or_else(|| Failure::BadFileDescriptor(fd_num))?;
 
         // Retrieve effective value of IFS for splitting.
         // We convert to owned String to release the borrow before the mutable

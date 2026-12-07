@@ -4,15 +4,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::env::EnvironmentLookup;
-use crate::namedoptions::{self, ShellOptionKind};
+use crate::namedoptions::{self, OptionNamespace};
 use crate::openfiles::OpenFiles;
 use crate::snapshot::{
-    NotKept, NotKeptKind, RestoreFailureReason, RestoreReport, SavedFunction, SavedValue,
-    SavedVariable, ShellSnapshot, SnapshotOptions, StateKind,
+    NotKept, RestoreFailureReason, RestoreReport, RestoreStep, SavedFunction, SavedValue,
+    SavedVariable, ShellSnapshot, SnapshotOptions, UncopiedResource,
 };
 use crate::traps::{TrapHandlerConfig, TrapSignal};
 use crate::variables::{ShellValue, ShellVariable, ShellVariableUpdateTransform};
-use crate::{SourceInfo, error, extensions, wellknownvars};
+use crate::{SourceOrigin, error, extensions, wellknownvars};
 
 /// `shopt` options that record how the shell was started, which bash refuses
 /// to change; a snapshot neither copies nor restores them.
@@ -35,7 +35,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::NotBetweenCommands`] if a function or
+    /// Returns [`error::Failure::NotBetweenCommands`] if a function or
     /// command scope is open.
     pub fn snapshot(&self, options: &SnapshotOptions) -> Result<ShellSnapshot, error::Error> {
         self.check_between_commands()?;
@@ -82,7 +82,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
                 );
             } else {
                 snapshot.not_kept.push(NotKept {
-                    kind: NotKeptKind::Function,
+                    resource: UncopiedResource::Function,
                     name: name.clone(),
                 });
             }
@@ -100,8 +100,8 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             .map(|(signal, handler)| (signal.as_str().to_owned(), handler.command.clone()))
             .collect();
 
-        snapshot.set_options = self.option_values(ShellOptionKind::SetO);
-        snapshot.shopt_options = self.option_values(ShellOptionKind::Shopt);
+        snapshot.set_options = self.option_states(OptionNamespace::SetO);
+        snapshot.shopt_options = self.option_states(OptionNamespace::Shopt);
 
         snapshot.disabled_builtins = self
             .builtins
@@ -112,7 +112,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
 
         for job in &self.jobs.jobs {
             snapshot.not_kept.push(NotKept {
-                kind: NotKeptKind::Job,
+                resource: UncopiedResource::Job,
                 name: std::format!("%{} {}", job.id, job.command_name()),
             });
         }
@@ -126,7 +126,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
         descriptors.sort_unstable();
         for fd in descriptors {
             snapshot.not_kept.push(NotKept {
-                kind: NotKeptKind::OpenFile,
+                resource: UncopiedResource::OpenFile,
                 name: fd.to_string(),
             });
         }
@@ -151,7 +151,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::NotBetweenCommands`] if a function or
+    /// Returns [`error::Failure::NotBetweenCommands`] if a function or
     /// command scope is open; nothing is applied then.
     pub fn restore_snapshot(
         &mut self,
@@ -165,8 +165,8 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
         self.restore_variables(&snapshot.unset_variables, snapshot.variables, &mut report)?;
         // Options first: `posix` and `extglob` change how a function parses,
         // and the snapshot checked each function under its own shell's options.
-        self.restore_options(ShellOptionKind::SetO, snapshot.set_options, &mut report);
-        self.restore_options(ShellOptionKind::Shopt, snapshot.shopt_options, &mut report);
+        self.restore_options(OptionNamespace::SetO, snapshot.set_options, &mut report);
+        self.restore_options(OptionNamespace::Shopt, snapshot.shopt_options, &mut report);
         self.restore_functions(snapshot.functions, &mut report);
         self.aliases = snapshot.aliases.into_iter().collect();
         self.restore_traps(snapshot.traps, &mut report);
@@ -189,12 +189,12 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             .get_using_policy("OLDPWD", EnvironmentLookup::OnlyInGlobal)
             .cloned();
         if let Err(error) = self.set_working_dir(dir) {
-            let reason = if matches!(error.kind(), error::ErrorKind::ReadonlyVariable) {
+            let reason = if matches!(error.failure(), error::Failure::ReadonlyVariable) {
                 RestoreFailureReason::Readonly
             } else {
                 RestoreFailureReason::NotADirectory
             };
-            report.fail(StateKind::WorkingDir, &dir.to_string_lossy(), reason);
+            report.fail(RestoreStep::WorkingDir, &dir.to_string_lossy(), reason);
         }
         match oldpwd {
             Some(var) => self.env.set_global("OLDPWD", var)?,
@@ -214,7 +214,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
         for name in unset {
             if self.env.unset(name).is_err() {
                 report.fail(
-                    StateKind::UnsetVariable,
+                    RestoreStep::UnsetVariable,
                     name,
                     RestoreFailureReason::Readonly,
                 );
@@ -228,7 +228,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
                 && existing.is_readonly()
             {
                 if saved_variable(existing).as_ref() != Some(&saved) {
-                    report.fail(StateKind::Variable, &name, RestoreFailureReason::Readonly);
+                    report.fail(RestoreStep::Variable, &name, RestoreFailureReason::Readonly);
                 }
                 continue;
             }
@@ -250,7 +250,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
                 .is_err()
             {
                 report.fail(
-                    StateKind::Function,
+                    RestoreStep::Function,
                     &name,
                     RestoreFailureReason::DoesNotParse,
                 );
@@ -269,10 +269,10 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             match TrapSignal::try_from(signal.as_str()) {
                 Ok(signal) => {
                     self.traps
-                        .register_handler(signal, command, SourceInfo::default());
+                        .register_handler(signal, command, SourceOrigin::default());
                 }
                 Err(_) => report.fail(
-                    StateKind::Trap,
+                    RestoreStep::Trap,
                     &signal,
                     RestoreFailureReason::UnknownSignal,
                 ),
@@ -283,13 +283,13 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     /// Sets each option of `kind` in `values`.
     fn restore_options(
         &mut self,
-        kind: ShellOptionKind,
+        kind: OptionNamespace,
         values: BTreeMap<String, bool>,
         report: &mut RestoreReport,
     ) {
-        let state_kind = match kind {
-            ShellOptionKind::Shopt => StateKind::ShoptOption,
-            ShellOptionKind::Set | ShellOptionKind::SetO => StateKind::SetOption,
+        let restore_step = match kind {
+            OptionNamespace::Shopt => RestoreStep::ShoptOption,
+            OptionNamespace::Set | OptionNamespace::SetO => RestoreStep::SetOption,
         };
         let definitions = namedoptions::options(kind);
         for (name, value) in values {
@@ -298,7 +298,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             }
             match definitions.get(&name) {
                 Some(definition) => definition.set(&mut self.options, value),
-                None => report.fail(state_kind, &name, RestoreFailureReason::UnknownOption),
+                None => report.fail(restore_step, &name, RestoreFailureReason::UnknownOption),
             }
         }
     }
@@ -312,7 +312,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             match self.builtins.get_mut(name) {
                 Some(registration) => registration.disabled = true,
                 None => report.fail(
-                    StateKind::DisabledBuiltin,
+                    RestoreStep::DisabledBuiltin,
                     name,
                     RestoreFailureReason::UnknownBuiltin,
                 ),
@@ -325,7 +325,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
         if self.env.scope_depth() == 1 {
             Ok(())
         } else {
-            Err(error::ErrorKind::NotBetweenCommands.into())
+            Err(error::Failure::NotBetweenCommands.into())
         }
     }
 
@@ -339,7 +339,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     }
 
     /// Returns the value of every option of `kind` a command may change.
-    fn option_values(&self, kind: ShellOptionKind) -> BTreeMap<String, bool> {
+    fn option_states(&self, kind: OptionNamespace) -> BTreeMap<String, bool> {
         namedoptions::options(kind)
             .iter()
             .filter(|option| !STARTUP_SHOPT_OPTIONS.contains(&option.name))

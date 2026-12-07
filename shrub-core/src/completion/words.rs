@@ -225,7 +225,7 @@ mod tests {
         assert_eq!(word("ls --opt=val", 8), unquoted("--opt"));
         assert_eq!(word("ls a:=b", 5), unquoted(""));
         assert_eq!(word("ls a\\:b", 7), unquoted("a\\:b"));
-        assert_eq!(word("ls \"a b\"c=d", 11), unquoted("d"));
+        assert_eq!(word(r#"ls "a b"c=d"#, 11), unquoted("d"));
         assert_eq!(word("ls 'a b'c", 9), unquoted("'a b'c"));
         assert_eq!(word("ls é:ü", 8), unquoted("ü"));
 
@@ -241,7 +241,7 @@ mod tests {
         // opened.
         assert_eq!(word("ls 'a b:c", 9), quoted("a b:c", '\''));
         assert_eq!(word("ls x'a b", 8), quoted("a b", '\''));
-        assert_eq!(word("ls --x=\"a", 9), quoted("a", '"'));
+        assert_eq!(word(r#"ls --x="a"#, 9), quoted("a", '"'));
         assert_eq!(word(r#"ls "a\"b"#, 8), quoted(r#"a\"b"#, '"'));
         // A `$'...'` quote opens at its `$`, and a backslash in it escapes a
         // quote too.
@@ -333,9 +333,9 @@ mod tests {
             // Like bash, a quote opens anywhere, even after a word-break char,
             // and ends a run of them.
             (
-                "a'b c' x=\"d e",
-                " =\"'",
-                expected(&[("a'b c'", 0), ("x", 7), ("=", 8), ("\"d e", 9)]),
+                r#"a'b c' x="d e"#,
+                r#" ="'"#,
+                expected(&[("a'b c'", 0), ("x", 7), ("=", 8), (r#""d e"#, 9)]),
             ),
             (
                 "one 'two:three'",
@@ -345,7 +345,7 @@ mod tests {
             (
                 "one \\'two \"two four\"",
                 ": ",
-                expected(&[("one", 0), ("\\'two", 4), ("\"two four\"", 10)]),
+                expected(&[("one", 0), ("\\'two", 4), (r#""two four""#, 10)]),
             ),
         ] {
             assert_eq!(words(input, word_breaks), expected_words, "{input:?}");

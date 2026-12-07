@@ -38,7 +38,7 @@ async fn cancel<T>(run: impl Future<Output = T>) {
 
 async fn run_and_cancel(shell: &mut shrub_core::Shell, script: &str) {
     let params = shell.default_exec_params();
-    cancel(shell.run_string(script, &shrub_core::SourceInfo::default(), &params)).await;
+    cancel(shell.run_string(script, &shrub_core::SourceOrigin::default(), &params)).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -86,7 +86,7 @@ async fn cancelled_trap_handler_is_left() -> Result<()> {
     shell.traps_mut().register_handler(
         TrapSignal::Debug,
         format!("/bin/false; {BLOCK}"),
-        shrub_core::SourceInfo::default(),
+        shrub_core::SourceOrigin::default(),
     );
     shell.set_last_exit_status(7);
 

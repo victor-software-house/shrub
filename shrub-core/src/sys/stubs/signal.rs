@@ -35,7 +35,7 @@ impl Signal {
     ///
     /// # Errors
     ///
-    /// Always returns [`crate::error::ErrorKind::InvalidSignal`], because this
+    /// Always returns [`crate::error::Failure::InvalidSignal`], because this
     /// platform has no signals.
     #[cfg_attr(
         target_family = "wasm",
@@ -45,7 +45,7 @@ impl Signal {
         )
     )]
     pub fn from_str(s: &str) -> Result<Self, error::Error> {
-        Err(error::ErrorKind::InvalidSignal(s.into()).into())
+        Err(error::Failure::InvalidSignal(s.into()).into())
     }
 }
 
@@ -53,16 +53,16 @@ impl TryFrom<i32> for Signal {
     type Error = error::Error;
 
     fn try_from(value: i32) -> Result<Self, Self::Error> {
-        Err(error::ErrorKind::InvalidSignal(std::format!("{value}")).into())
+        Err(error::Failure::InvalidSignal(std::format!("{value}")).into())
     }
 }
 
 pub(crate) fn continue_process(_pid: sys::process::ProcessId) -> Result<(), error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("continuing process").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("continuing process").into())
 }
 
 pub(crate) fn continue_process_group(_pgid: sys::process::ProcessId) -> Result<(), error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("continuing process group").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("continuing process group").into())
 }
 
 /// Checks whether a specific process exists and can be signaled.
@@ -71,7 +71,7 @@ pub(crate) fn continue_process_group(_pgid: sys::process::ProcessId) -> Result<(
 ///
 /// # Errors
 ///
-/// Always returns [`crate::error::ErrorKind::NotSupportedOnThisPlatform`] on
+/// Always returns [`crate::error::Failure::NotSupportedOnThisPlatform`] on
 /// this platform (checking process).
 #[cfg_attr(
     windows,
@@ -81,7 +81,7 @@ pub(crate) fn continue_process_group(_pgid: sys::process::ProcessId) -> Result<(
     )
 )]
 pub fn check_signalable(_pid: sys::process::ProcessId) -> Result<(), error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("checking process").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("checking process").into())
 }
 
 /// Sends a signal to a specific process.
@@ -90,7 +90,7 @@ pub fn check_signalable(_pid: sys::process::ProcessId) -> Result<(), error::Erro
 ///
 /// # Errors
 ///
-/// Always returns [`crate::error::ErrorKind::NotSupportedOnThisPlatform`] on
+/// Always returns [`crate::error::Failure::NotSupportedOnThisPlatform`] on
 /// this platform (killing process).
 #[cfg_attr(
     windows,
@@ -103,20 +103,20 @@ pub fn kill_process(
     _pid: sys::process::ProcessId,
     _signal: traps::TrapSignal,
 ) -> Result<(), error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("killing process").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("killing process").into())
 }
 
 pub(crate) fn check_process_group_signalable(
     _pgid: sys::process::ProcessId,
 ) -> Result<(), error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("checking process group").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("checking process group").into())
 }
 
 pub(crate) fn kill_process_group(
     _pgid: sys::process::ProcessId,
     _signal: traps::TrapSignal,
 ) -> Result<(), error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("killing process group").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("killing process group").into())
 }
 
 pub(crate) const fn continue_stopped_on(_signal: traps::TrapSignal) -> bool {

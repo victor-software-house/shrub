@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use itertools::Itertools;
-use shrub_parser::ast::{self, CommandPrefixOrSuffixItem};
+use shrub_parser::ast::{self, CommandAffix};
 
 use self::substitution::setup_process_substitution;
 use crate::arithmetic::{self, ExpandAndEvaluate};
@@ -19,7 +19,7 @@ use crate::results::{
 use crate::shell::Shell;
 use crate::traps::TrapSignal;
 use crate::variables::{
-    ArrayLiteral, AssignmentMode, ShellValue, ShellValueLiteral, ShellValueUnsetType, ShellVariable,
+    ArrayLiteral, AssignmentMode, DeclaredShape, ShellValue, ShellValueLiteral, ShellVariable,
 };
 use crate::{
     ShellFd, error, expansion, extendedtests, extensions, ioutils, jobs, openfiles, sys, timing,
@@ -257,7 +257,7 @@ impl Execute for ast::CompoundList {
     ) -> Result<ExecutionResult, error::Error> {
         let mut result = ExecutionResult::success();
 
-        for ast::CompoundListItem(ao_list, sep) in &self.0 {
+        for ast::CompoundTerm(ao_list, sep) in &self.0 {
             let run_async = matches!(sep, ast::SeparatorOperator::Async);
 
             if run_async {
@@ -848,7 +848,7 @@ impl Execute for ast::ForClauseCommand {
 
         // If we were given explicit words to iterate over, then expand them
         // all, with splitting enabled.
-        let expanded_values = if let Some(unexpanded_values) = &self.values {
+        let expanded_values = if let Some(unexpanded_values) = &self.words {
             expand_words(shell, params, unexpanded_values).await?
         } else {
             // Otherwise, we use the current positional parameters.
@@ -857,7 +857,7 @@ impl Execute for ast::ForClauseCommand {
 
         for value in expanded_values {
             if shell.options().print_commands_and_arguments {
-                if let Some(unexpanded_values) = &self.values {
+                if let Some(unexpanded_values) = &self.words {
                     shell
                         .trace_command(
                             params,
@@ -1165,7 +1165,7 @@ impl Execute for ast::FunctionDefinition {
                 .is_some_and(|r| r.special_builtin)
         {
             return Err(
-                error::Error::from(error::ErrorKind::FunctionNameShadowsSpecialBuiltin {
+                error::Error::from(error::Failure::FunctionNameShadowsSpecialBuiltin {
                     name: func_name,
                 })
                 .into_fatal(),
@@ -1174,13 +1174,13 @@ impl Execute for ast::FunctionDefinition {
 
         // The function definition's source context should be the same as the
         // current frame so we directly pass that through.
-        let source_info = shell
+        let source_origin = shell
             .call_stack()
             .current_frame()
-            .map_or_else(crate::SourceInfo::default, |frame| {
-                frame.adjusted_source_info()
+            .map_or_else(crate::SourceOrigin::default, |frame| {
+                frame.adjusted_source_origin()
             });
-        shell.define_func(func_name, self.clone(), &source_info);
+        shell.define_func(func_name, self.clone(), &source_origin);
 
         let result = ExecutionResult::success();
         shell.set_last_exit_status(result.exit_code.into());
@@ -1205,7 +1205,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
         let cmd_name_items = self
             .word_or_name
             .as_ref()
-            .map(|won| CommandPrefixOrSuffixItem::Word(won.clone()));
+            .map(|won| CommandAffix::Word(won.clone()));
 
         let mut assignments = vec![];
         let mut args: Vec<CommandArg> = vec![];
@@ -1217,14 +1217,14 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
 
         for item in prefix_iter.chain(cmd_name_items.iter()).chain(suffix_iter) {
             match item {
-                CommandPrefixOrSuffixItem::IoRedirect(redirect) => {
+                CommandAffix::IoRedirect(redirect) => {
                     if let Err(e) = setup_redirect(&mut context.shell, &mut params, redirect).await
                     {
                         writeln!(params.stderr(&context.shell), "error: {e}")?;
                         return Ok(ExecutionResult::general_error().into());
                     }
                 }
-                CommandPrefixOrSuffixItem::ProcessSubstitution(kind, subshell_command) => {
+                CommandAffix::ProcessSubstitution(kind, subshell_command) => {
                     let (installed_fd_num, substitution_file) = setup_process_substitution(
                         &context.shell,
                         &params,
@@ -1240,7 +1240,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                         "/dev/fd/{installed_fd_num}"
                     )));
                 }
-                CommandPrefixOrSuffixItem::AssignmentWord(assignment, word) => {
+                CommandAffix::AssignmentWord(assignment, word) => {
                     if args.is_empty() {
                         // If we haven't yet seen any arguments, then this must
                         // be a proper
@@ -1274,7 +1274,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                         args.append(&mut next_args);
                     }
                 }
-                CommandPrefixOrSuffixItem::Word(arg) => {
+                CommandAffix::Word(arg) => {
                     let mut next_args =
                         expansion::full_expand_and_split_word(&mut context.shell, &params, arg)
                             .await?;
@@ -1509,7 +1509,7 @@ async fn expand_assignment(
     params: &ExecutionParameters,
     assignment: &ast::Assignment,
 ) -> Result<ast::Assignment, error::Error> {
-    let value = expand_assignment_value(shell, params, &assignment.value).await?;
+    let value = expand_assignment_literal(shell, params, &assignment.value).await?;
     Ok(ast::Assignment {
         name: basic_expand_assignment_name(shell, params, &assignment.name).await?,
         value,
@@ -1539,7 +1539,7 @@ async fn basic_expand_assignment_name(
     }
 }
 
-async fn expand_assignment_value(
+async fn expand_assignment_literal(
     shell: &mut Shell<impl extensions::ShellExtensions>,
     params: &ExecutionParameters,
     value: &ast::AssignmentValue,
@@ -1666,7 +1666,7 @@ async fn apply_assignment(
                 !matches!(
                     existing_value.value(),
                     ShellValue::AssociativeArray(_)
-                        | ShellValue::Unset(ShellValueUnsetType::AssociativeArray)
+                        | ShellValue::Unset(DeclaredShape::AssociativeArray)
                 )
             } else {
                 true
@@ -1692,7 +1692,7 @@ async fn apply_assignment(
             .get(variable_name.as_str())
             .is_some_and(|(_, var)| var.is_readonly())
     {
-        let err = error::Error::from(error::ErrorKind::ReadonlyVariable);
+        let err = error::Error::from(error::Failure::ReadonlyVariable);
         let _ = shell.display_error(&mut params.stderr(shell), &err);
         return Ok(());
     }
@@ -1791,7 +1791,7 @@ pub(crate) async fn setup_redirect(
             let mut expanded_fields =
                 expansion::full_expand_and_split_word(shell, params, f).await?;
             if expanded_fields.len() != 1 {
-                return Err(error::ErrorKind::InvalidRedirection.into());
+                return Err(error::Failure::InvalidRedirection.into());
             }
 
             let expanded_file_path = expanded_fields.remove(0);
@@ -1808,18 +1808,19 @@ pub(crate) async fn setup_redirect(
                         expansion::full_expand_and_split_word(shell, params, f).await?;
 
                     if expanded_fields.len() != 1 {
-                        return Err(error::ErrorKind::InvalidRedirection.into());
+                        return Err(error::Failure::InvalidRedirection.into());
                     }
 
                     let expanded_file_path: PathBuf =
                         shell.absolute_path(Path::new(expanded_fields.remove(0).as_str()));
 
-                    let default_fd_if_unspecified = get_default_fd_for_redirect_kind(kind);
+                    let default_fd_if_unspecified = default_fd_for(kind);
                     match kind {
-                        ast::IoFileRedirectKind::Read | ast::IoFileRedirectKind::DuplicateInput => {
+                        ast::IoFileRedirectOperator::Read
+                        | ast::IoFileRedirectOperator::DuplicateInput => {
                             options.read(true);
                         }
-                        ast::IoFileRedirectKind::Write => {
+                        ast::IoFileRedirectOperator::Write => {
                             if shell
                                 .options()
                                 .disallow_overwriting_regular_files_via_output_redirection
@@ -1839,21 +1840,21 @@ pub(crate) async fn setup_redirect(
                                 options.truncate(true);
                             }
                         }
-                        ast::IoFileRedirectKind::Append => {
+                        ast::IoFileRedirectOperator::Append => {
                             options.create(true);
                             options.append(true);
                         }
-                        ast::IoFileRedirectKind::ReadAndWrite => {
+                        ast::IoFileRedirectOperator::ReadAndWrite => {
                             options.create(true);
                             options.read(true);
                             options.write(true);
                         }
-                        ast::IoFileRedirectKind::Clobber => {
+                        ast::IoFileRedirectOperator::Clobber => {
                             options.create(true);
                             options.write(true);
                             options.truncate(true);
                         }
-                        ast::IoFileRedirectKind::DuplicateOutput => {
+                        ast::IoFileRedirectOperator::DuplicateOutput => {
                             options.create(true);
                             options.write(true);
                         }
@@ -1864,7 +1865,7 @@ pub(crate) async fn setup_redirect(
                     let opened_file = shell
                         .open_file(&options, &expanded_file_path, params)
                         .map_err(|err| {
-                            error::ErrorKind::RedirectionFailure(
+                            error::Failure::FailedRedirection(
                                 expanded_file_path.to_string_lossy().to_string(),
                                 err.to_string(),
                             )
@@ -1875,13 +1876,13 @@ pub(crate) async fn setup_redirect(
 
                 ast::IoFileRedirectTarget::Fd(fd) => {
                     let default_fd_if_unspecified = match kind {
-                        ast::IoFileRedirectKind::DuplicateInput => 0,
-                        ast::IoFileRedirectKind::DuplicateOutput => 1,
-                        ast::IoFileRedirectKind::Read
-                        | ast::IoFileRedirectKind::Write
-                        | ast::IoFileRedirectKind::Append
-                        | ast::IoFileRedirectKind::ReadAndWrite
-                        | ast::IoFileRedirectKind::Clobber => {
+                        ast::IoFileRedirectOperator::DuplicateInput => 0,
+                        ast::IoFileRedirectOperator::DuplicateOutput => 1,
+                        ast::IoFileRedirectOperator::Read
+                        | ast::IoFileRedirectOperator::Write
+                        | ast::IoFileRedirectOperator::Append
+                        | ast::IoFileRedirectOperator::ReadAndWrite
+                        | ast::IoFileRedirectOperator::Clobber => {
                             return error::unimp("unexpected redirect kind");
                         }
                     };
@@ -1891,19 +1892,19 @@ pub(crate) async fn setup_redirect(
                     if let Some(target_file) = params.try_fd(shell, *fd) {
                         params.open_files.set_fd(fd_num, target_file);
                     } else {
-                        return Err(error::ErrorKind::BadFileDescriptor(*fd).into());
+                        return Err(error::Failure::BadFileDescriptor(*fd).into());
                     }
                 }
 
                 ast::IoFileRedirectTarget::Duplicate(word) => {
                     let default_fd_if_unspecified = match kind {
-                        ast::IoFileRedirectKind::DuplicateInput => 0,
-                        ast::IoFileRedirectKind::DuplicateOutput => 1,
-                        ast::IoFileRedirectKind::Read
-                        | ast::IoFileRedirectKind::Write
-                        | ast::IoFileRedirectKind::Append
-                        | ast::IoFileRedirectKind::ReadAndWrite
-                        | ast::IoFileRedirectKind::Clobber => {
+                        ast::IoFileRedirectOperator::DuplicateInput => 0,
+                        ast::IoFileRedirectOperator::DuplicateOutput => 1,
+                        ast::IoFileRedirectOperator::Read
+                        | ast::IoFileRedirectOperator::Write
+                        | ast::IoFileRedirectOperator::Append
+                        | ast::IoFileRedirectOperator::ReadAndWrite
+                        | ast::IoFileRedirectOperator::Clobber => {
                             return error::unimp("unexpected redirect kind");
                         }
                     };
@@ -1914,7 +1915,7 @@ pub(crate) async fn setup_redirect(
                         expansion::full_expand_and_split_word(shell, params, word).await?;
 
                     if expanded_fields.len() != 1 {
-                        return Err(error::ErrorKind::InvalidRedirection.into());
+                        return Err(error::Failure::InvalidRedirection.into());
                     }
 
                     let mut expanded = expanded_fields.remove(0);
@@ -1931,16 +1932,16 @@ pub(crate) async fn setup_redirect(
                     } else if expanded.chars().all(|c: char| c.is_ascii_digit()) {
                         #[expect(
                             clippy::map_err_ignore,
-                            reason = "`ErrorKind::InvalidRedirection` has no place for a source"
+                            reason = "`Failure::InvalidRedirection` has no place for a source"
                         )]
                         let source_fd_num = expanded
                             .parse::<ShellFd>()
-                            .map_err(|_| error::ErrorKind::InvalidRedirection)?;
+                            .map_err(|_| error::Failure::InvalidRedirection)?;
 
                         // Reference the same open file as the source fd (shared
                         // handle; no OS-level duplication).
                         let Some(target_file) = params.try_fd(shell, source_fd_num) else {
-                            return Err(error::ErrorKind::BadFileDescriptor(source_fd_num).into());
+                            return Err(error::Failure::BadFileDescriptor(source_fd_num).into());
                         };
 
                         params.open_files.set_fd(fd_num, target_file);
@@ -1955,7 +1956,7 @@ pub(crate) async fn setup_redirect(
                             WriteMode::Truncate,
                         )?;
                     } else {
-                        return Err(error::ErrorKind::InvalidRedirection.into());
+                        return Err(error::Failure::InvalidRedirection.into());
                     }
 
                     if dash {
@@ -1966,11 +1967,11 @@ pub(crate) async fn setup_redirect(
 
                 ast::IoFileRedirectTarget::ProcessSubstitution(substitution_kind, subshell_cmd) => {
                     match kind {
-                        ast::IoFileRedirectKind::Read
-                        | ast::IoFileRedirectKind::Write
-                        | ast::IoFileRedirectKind::Append
-                        | ast::IoFileRedirectKind::ReadAndWrite
-                        | ast::IoFileRedirectKind::Clobber => {
+                        ast::IoFileRedirectOperator::Read
+                        | ast::IoFileRedirectOperator::Write
+                        | ast::IoFileRedirectOperator::Append
+                        | ast::IoFileRedirectOperator::ReadAndWrite
+                        | ast::IoFileRedirectOperator::Clobber => {
                             let (substitution_fd, substitution_file) = setup_process_substitution(
                                 shell,
                                 params,
@@ -1981,13 +1982,12 @@ pub(crate) async fn setup_redirect(
                             let target_file = substitution_file.clone();
                             params.open_files.set_fd(substitution_fd, substitution_file);
 
-                            let fd_num = specified_fd_num
-                                .unwrap_or_else(|| get_default_fd_for_redirect_kind(kind));
+                            let fd_num = specified_fd_num.unwrap_or_else(|| default_fd_for(kind));
 
                             params.open_files.set_fd(fd_num, target_file);
                         }
-                        ast::IoFileRedirectKind::DuplicateInput
-                        | ast::IoFileRedirectKind::DuplicateOutput => {
+                        ast::IoFileRedirectOperator::DuplicateInput
+                        | ast::IoFileRedirectOperator::DuplicateOutput => {
                             return error::unimp("invalid process substitution");
                         }
                     }
@@ -2058,7 +2058,7 @@ fn setup_redirect_output_and_error_to(
     let stdout_file = shell
         .open_file(&file_options, &abs_file_path, params)
         .map_err(|err| {
-            error::ErrorKind::RedirectionFailure(
+            error::Failure::FailedRedirection(
                 abs_file_path.to_string_lossy().to_string(),
                 err.to_string(),
             )
@@ -2072,15 +2072,15 @@ fn setup_redirect_output_and_error_to(
     Ok(())
 }
 
-const fn get_default_fd_for_redirect_kind(kind: &ast::IoFileRedirectKind) -> ShellFd {
+const fn default_fd_for(kind: &ast::IoFileRedirectOperator) -> ShellFd {
     match kind {
-        ast::IoFileRedirectKind::Read
-        | ast::IoFileRedirectKind::ReadAndWrite
-        | ast::IoFileRedirectKind::DuplicateInput => 0,
-        ast::IoFileRedirectKind::Write
-        | ast::IoFileRedirectKind::Append
-        | ast::IoFileRedirectKind::Clobber
-        | ast::IoFileRedirectKind::DuplicateOutput => 1,
+        ast::IoFileRedirectOperator::Read
+        | ast::IoFileRedirectOperator::ReadAndWrite
+        | ast::IoFileRedirectOperator::DuplicateInput => 0,
+        ast::IoFileRedirectOperator::Write
+        | ast::IoFileRedirectOperator::Append
+        | ast::IoFileRedirectOperator::Clobber
+        | ast::IoFileRedirectOperator::DuplicateOutput => 1,
     }
 }
 
@@ -2097,7 +2097,7 @@ fn setup_open_file_with_contents(contents: &str) -> Result<OpenFile, error::Erro
         use nix::fcntl::{self, FcntlArg};
 
         let len = i32::try_from(bytes.len())
-            .map_err(|_err| error::Error::from(error::ErrorKind::TooMuchData))?;
+            .map_err(|_err| error::Error::from(error::Failure::InputTooLarge))?;
         fcntl::fcntl(reader.as_fd(), FcntlArg::F_SETPIPE_SZ(len))?;
     }
 

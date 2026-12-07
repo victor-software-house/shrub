@@ -223,7 +223,7 @@ impl BindCommand {
             writeln!(
                 context.stdout(),
                 "{func_str} can be invoked via {}.",
-                seqs.iter().map(|seq| std::format!("\"{seq}\"")).join(", ")
+                seqs.iter().map(|seq| std::format!(r#""{seq}""#)).join(", ")
             )?;
         }
 
@@ -250,7 +250,7 @@ impl BindCommand {
                     continue;
                 };
 
-                writeln!(context.stdout(), "\"{seq}\" \"{cmd}\"")?;
+                writeln!(context.stdout(), r#""{seq}" "{cmd}""#)?;
             }
         }
 
@@ -476,14 +476,14 @@ fn display_funcs_and_bindings(
         match (sequences_by_func.get(&func), format) {
             (Some(seqs), ListingFormat::Reusable) => {
                 for seq in seqs {
-                    writeln!(context.stdout(), "\"{seq}\": {func}")?;
+                    writeln!(context.stdout(), r#""{seq}": {func}"#)?;
                 }
             }
             (Some(seqs), ListingFormat::Described) => {
                 writeln!(
                     context.stdout(),
                     "{func} can be found on {}.",
-                    seqs.iter().map(|seq| std::format!("\"{seq}\"")).join(", ")
+                    seqs.iter().map(|seq| std::format!(r#""{seq}""#)).join(", ")
                 )?;
             }
             (None, ListingFormat::Reusable) => {
@@ -505,7 +505,7 @@ fn display_macros(
 ) -> Result<(), BindError> {
     for (left, right) in bindings.get_macros() {
         match format {
-            ListingFormat::Reusable => writeln!(context.stdout(), "\"{left}\": \"{right}\"")?,
+            ListingFormat::Reusable => writeln!(context.stdout(), r#""{left}": "{right}""#)?,
             ListingFormat::Described => writeln!(context.stdout(), "{left} outputs {right}")?,
         }
     }

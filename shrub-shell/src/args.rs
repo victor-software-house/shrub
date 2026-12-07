@@ -44,7 +44,7 @@ const HEADING_EXPERIMENTAL_OPTIONS: &str = "*Experimental* options (unstable)";
 
 /// Identifies the input backend to use for the shell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
-pub enum InputBackendType {
+pub enum InputBackendName {
     /// Richest input backend, based on reedline. Not available on WASI or other
     /// wasm targets.
     Reedline,
@@ -231,7 +231,7 @@ pub struct CommandLineArgs {
 
     /// Input backend.
     #[clap(long = "input-backend", value_name = "BACKEND", help_heading = HEADING_UI_OPTIONS)]
-    pub input_backend: Option<InputBackendType>,
+    pub input_backend: Option<InputBackendName>,
 
     /// Load state from the given file; the saved state should be in JSON format
     /// and overrides any non-UI command-line options provided.
@@ -275,7 +275,7 @@ impl CommandLineArgs {
     /// Panics if clap cannot parse the program name alone, which would mean an
     /// argument was declared required without a default.
     #[must_use]
-    pub fn default_values() -> Self {
+    pub fn defaults() -> Self {
         // Parse with just the program name to get all defaults.
         // This won't fail because all arguments have defaults or are optional.
         #[expect(
@@ -358,7 +358,7 @@ mod tests {
 
     #[test]
     fn test_default_values() {
-        let args = CommandLineArgs::default_values();
+        let args = CommandLineArgs::defaults();
         // Verify some basic defaults
         assert!(!args.interactive);
         assert!(!args.login);

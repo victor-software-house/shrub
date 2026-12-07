@@ -35,18 +35,18 @@ impl builtins::Command for CallerCommand {
         };
 
         let line = calling_frame.current_line().unwrap_or(1);
-        let filename = &calling_frame.source_info.source;
+        let filename = &calling_frame.source_origin.source;
 
         // When the expr is provided, we display "LINE FUNCTION_NAME FILENAME"
         // When the expr is omitted, we only display "LINE FILENAME"
         if self.expr.is_some() {
             let function_name = match &calling_frame.origin {
-                callstack::FrameType::Function(func_call) => func_call.name(),
-                callstack::FrameType::Script(..) => "source".into(),
-                callstack::FrameType::TrapHandler(..)
-                | callstack::FrameType::Eval
-                | callstack::FrameType::CommandString
-                | callstack::FrameType::InteractiveSession => "".into(),
+                callstack::FrameOrigin::Function(func_call) => func_call.name(),
+                callstack::FrameOrigin::Script(..) => "source".into(),
+                callstack::FrameOrigin::TrapHandler(..)
+                | callstack::FrameOrigin::Eval
+                | callstack::FrameOrigin::CommandString
+                | callstack::FrameOrigin::InteractiveSession => "".into(),
             };
 
             writeln!(context.stdout(), "{line} {function_name} {filename}")?;

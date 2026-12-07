@@ -3,7 +3,7 @@ use std::io::Write;
 use clap::Parser;
 use shrub_core::builtins::try_parse_known;
 use shrub_core::{
-    ErrorKind, ExecutionExitCode, ExecutionParameters, ExecutionResult, Shell, builtins, tests,
+    ExecutionExitCode, ExecutionParameters, ExecutionResult, Failure, Shell, builtins, tests,
 };
 use shrub_parser::test_command;
 
@@ -64,6 +64,6 @@ fn execute_test(
     params: &ExecutionParameters,
     args: &[String],
 ) -> Result<bool, shrub_core::Error> {
-    let test_command = test_command::parse(args).map_err(ErrorKind::TestCommandParseError)?;
+    let test_command = test_command::parse(args).map_err(Failure::TestCommandParseError)?;
     tests::eval_expr(&test_command, shell, params)
 }

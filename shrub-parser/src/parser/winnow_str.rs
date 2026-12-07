@@ -3,7 +3,7 @@
 use winnow::error::{ContextError, ErrMode, StrContext};
 
 use crate::ast;
-use crate::parser::{ParserOptions, SourceInfo};
+use crate::parser::{ParserOptions, SourceName};
 
 /// Type alias for parser error
 type PError = ErrMode<ContextError>;
@@ -19,7 +19,7 @@ type PError = ErrMode<ContextError>;
 pub fn parse_program(
     _input: &str,
     _options: &ParserOptions,
-    _source_info: &SourceInfo,
+    _source_name: &SourceName,
 ) -> Result<ast::Program, PError> {
     let mut error = ContextError::new();
     error.push(StrContext::Label(

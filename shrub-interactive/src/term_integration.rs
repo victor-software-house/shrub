@@ -9,7 +9,7 @@ use crate::term_detection;
 /// Utility for integrating with terminal emulators.
 pub(crate) struct TerminalIntegration {
     /// Info about the hosting terminal.
-    term: term_detection::TerminalInfo,
+    term: term_detection::TerminalProfile,
 }
 
 impl TerminalIntegration {
@@ -19,7 +19,7 @@ impl TerminalIntegration {
     /// # Arguments
     ///
     /// * `term_info` - Information about the terminal capabilities.
-    pub(crate) fn init(term_info: term_detection::TerminalInfo) -> io::Result<Self> {
+    pub(crate) fn init(term_info: term_detection::TerminalProfile) -> io::Result<Self> {
         let integration = Self { term: term_info };
         Self::write(integration.initialize().as_ref())?;
         Ok(integration)
@@ -31,7 +31,7 @@ impl TerminalIntegration {
     /// integration is switched off, so it need not ask whether it has one.
     pub(crate) fn disabled() -> Self {
         Self {
-            term: term_detection::TerminalInfo::default(),
+            term: term_detection::TerminalProfile::default(),
         }
     }
 

@@ -13,7 +13,7 @@ use crate::error;
 ///
 /// # Errors
 ///
-/// Returns [`crate::error::ErrorKind::PlatformError`] wrapping the OS error if
+/// Returns [`crate::error::Failure::PlatformError`] wrapping the OS error if
 /// `getrusage` fails.
 pub fn get_self_user_and_system_time() -> Result<(Duration, Duration), error::Error> {
     let usage = resource::getrusage(UsageWho::RUSAGE_SELF)?;
@@ -28,7 +28,7 @@ pub fn get_self_user_and_system_time() -> Result<(Duration, Duration), error::Er
 ///
 /// # Errors
 ///
-/// Returns [`crate::error::ErrorKind::PlatformError`] wrapping the OS error if
+/// Returns [`crate::error::Failure::PlatformError`] wrapping the OS error if
 /// `getrusage` fails.
 pub fn get_children_user_and_system_time() -> Result<(Duration, Duration), error::Error> {
     let usage = resource::getrusage(UsageWho::RUSAGE_CHILDREN)?;

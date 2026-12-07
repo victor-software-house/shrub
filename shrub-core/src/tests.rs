@@ -16,8 +16,8 @@ use crate::{ExecutionParameters, Shell, error, extendedtests, extensions};
 ///
 /// # Errors
 ///
-/// Returns [`error::ErrorKind::Unimplemented`] for unsupported predicates, an
-/// [`error::ErrorKind::IoError`] if a file predicate cannot read metadata, or
+/// Returns [`error::Failure::Unimplemented`] for unsupported predicates, an
+/// [`error::Failure::IoError`] if a file predicate cannot read metadata, or
 /// any other error from evaluating a sub-expression.
 pub fn eval_expr(
     expr: &TestExpr,

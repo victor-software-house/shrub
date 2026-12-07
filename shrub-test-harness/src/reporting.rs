@@ -13,7 +13,7 @@ use crate::comparison::{
     TestComparison,
 };
 use crate::config::{OutputFormat, TestOptions};
-use crate::util::{make_expectrl_output_readable, write_diff};
+use crate::execution::make_expectrl_output_readable;
 
 /// Result of running a single test case.
 pub(crate) struct TestCaseResult {
@@ -511,6 +511,28 @@ fn report_results_junit(results: Vec<TestCaseSetResults>, options: &TestOptions)
 
     report.write_xml(io::stdout())?;
     writeln!(io::stdout())?;
+
+    Ok(())
+}
+
+/// Writes a diff between two strings to a writer.
+///
+/// # Errors
+///
+/// Returns an error when writing to `writer` fails.
+fn write_diff(writer: &mut impl Write, indent: usize, left: &str, right: &str) -> Result<()> {
+    let indent_str = " ".repeat(indent);
+
+    let diff = diff::lines(left, right);
+    for d in diff {
+        let formatted = match d {
+            diff::Result::Left(l) => std::format!("{indent_str}- {l}").red(),
+            diff::Result::Both(l, _) => std::format!("{indent_str}  {l}").bright_black(),
+            diff::Result::Right(r) => std::format!("{indent_str}+ {r}").green(),
+        };
+
+        writeln!(writer, "{formatted}")?;
+    }
 
     Ok(())
 }

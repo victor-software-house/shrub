@@ -7,7 +7,7 @@ use std::path::Path;
 
 use shrub_parser::pattern;
 use shrub_parser::pattern::GlobSyntax;
-use shrub_parser::word::SubstringMatchKind;
+use shrub_parser::word::MatchScope;
 
 use crate::pathsearch::CaseSensitivity;
 use crate::regex::LineMode;
@@ -48,11 +48,11 @@ pub(crate) enum MatchSpan {
 impl MatchSpan {
     /// Returns the span that a `${x/pattern/string}` substitution of `kind`
     /// matches.
-    pub(crate) const fn of_substitution(kind: &SubstringMatchKind) -> Self {
+    pub(crate) const fn of_substitution(kind: &MatchScope) -> Self {
         match kind {
-            SubstringMatchKind::Prefix => Self::Prefix,
-            SubstringMatchKind::Suffix => Self::Suffix,
-            SubstringMatchKind::FirstOccurrence | SubstringMatchKind::Anywhere => Self::Substring,
+            MatchScope::Prefix => Self::Prefix,
+            MatchScope::Suffix => Self::Suffix,
+            MatchScope::FirstOccurrence | MatchScope::Anywhere => Self::Substring,
         }
     }
 }
@@ -498,8 +498,8 @@ impl Pattern {
     ///
     /// Returns an error if the pattern cannot be translated to a regular
     /// expression (an invalid pattern), if that expression does not compile
-    /// ([`error::ErrorKind::InvalidRegexError`]), or if matching fails
-    /// ([`error::ErrorKind::RegexError`]).
+    /// ([`error::Failure::InvalidRegexError`]), or if matching fails
+    /// ([`error::Failure::RegexError`]).
     pub fn exactly_matches(&self, value: &str) -> Result<bool, error::Error> {
         let re = self.to_regex(MatchSpan::WholeString)?;
         Ok(re.is_match(value)?)

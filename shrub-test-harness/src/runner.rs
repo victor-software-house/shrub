@@ -625,7 +625,7 @@ fn format_yaml_string(output: &mut String, s: &str, indent: usize) {
     use std::fmt::Write;
 
     if s.is_empty() {
-        let _ = writeln!(output, "\"\"");
+        let _ = writeln!(output, r#""""#);
     } else if s.contains('\n') {
         // Use literal block style for multiline strings
         if s.ends_with('\n') {
@@ -669,7 +669,7 @@ fn format_yaml_string(output: &mut String, s: &str, indent: usize) {
                 .replace('\\', "\\\\")
                 .replace('"', "\\\"")
                 .replace('\t', "\\t");
-            let _ = writeln!(output, "\"{escaped}\"");
+            let _ = writeln!(output, r#""{escaped}""#);
         } else {
             let _ = writeln!(output, "{s}");
         }

@@ -14,7 +14,7 @@ use shrub_parser::word::{WordPiece, WordPieceWithSource};
 
 /// Semantic category for a highlighted span.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HighlightKind {
+pub enum SyntaxRole {
     /// Default text
     Default,
     /// Comment text
@@ -54,15 +54,15 @@ pub enum HighlightKind {
 pub struct HighlightSpan {
     /// Byte range of this span within the input string.
     pub range: Range<usize>,
-    /// Semantic category of this span.
-    pub kind: HighlightKind,
+    /// Syntax role of this span.
+    pub role: SyntaxRole,
 }
 
 impl HighlightSpan {
     /// Creates a new highlight span over the given byte range.
     #[must_use]
-    pub const fn new(range: Range<usize>, kind: HighlightKind) -> Self {
-        Self { range, kind }
+    pub const fn new(range: Range<usize>, role: SyntaxRole) -> Self {
+        Self { range, role }
     }
 }
 
@@ -111,9 +111,9 @@ impl<'a> Highlighted<'a> {
         self.line.get(span.range.clone()).unwrap_or("")
     }
 
-    /// Iterates `(kind, text)` for each span, with text borrowed from the line.
-    pub fn iter(&self) -> impl Iterator<Item = (HighlightKind, &'a str)> + '_ {
-        self.spans.iter().map(|span| (span.kind, self.text(span)))
+    /// Iterates `(role, text)` for each span, with text borrowed from the line.
+    pub fn iter(&self) -> impl Iterator<Item = (SyntaxRole, &'a str)> + '_ {
+        self.spans.iter().map(|span| (span.role, self.text(span)))
     }
 }
 
@@ -142,7 +142,7 @@ pub fn highlight_command<'a>(
     }
 }
 
-enum CommandType {
+enum CommandResolution {
     Function,
     Keyword,
     Builtin,
@@ -160,7 +160,7 @@ struct Highlighter<'a, SE: shrub_core::ShellExtensions> {
     cursor: usize,
     spans: Vec<HighlightSpan>,
     current_byte_index: usize,
-    next_missing_kind: Option<HighlightKind>,
+    next_missing_role: Option<SyntaxRole>,
 }
 
 impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
@@ -171,7 +171,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
             cursor,
             spans: Vec::new(),
             current_byte_index: 0,
-            next_missing_kind: None,
+            next_missing_role: None,
         }
     }
 
@@ -204,7 +204,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
                     shrub_parser::Token::Operator(_op, token_location) => {
                         let start = global_offset + byte_offset(token_location.start.index);
                         let end = global_offset + byte_offset(token_location.end.index);
-                        self.append_span(HighlightKind::Operator, start..end);
+                        self.append_span(SyntaxRole::Operator, start..end);
                     }
                     shrub_parser::Token::Word(w, token_location) => {
                         let start_byte = byte_offset(token_location.start.index);
@@ -226,7 +226,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
                             // logical word) so
                             // command lookups ignore mid-word line
                             // continuations.
-                            let default_text_kind = self.get_kind_for_word(
+                            let default_text_role = self.role_for_word(
                                 w.as_str(),
                                 &token_range,
                                 &mut saw_command_token,
@@ -235,7 +235,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
                             for word_piece in word_pieces {
                                 self.highlight_word_piece(
                                     word_piece,
-                                    default_text_kind,
+                                    default_text_role,
                                     token_range.start,
                                 );
                             }
@@ -247,7 +247,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
             self.skip_ahead(global_offset + line.len());
         } else {
             self.append_span(
-                HighlightKind::Default,
+                SyntaxRole::Default,
                 global_offset..global_offset + line.len(),
             );
         }
@@ -256,7 +256,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
     fn highlight_word_piece(
         &mut self,
         word_piece: WordPieceWithSource,
-        default_text_kind: HighlightKind,
+        default_text_role: SyntaxRole,
         global_offset: usize,
     ) {
         let piece =
@@ -267,46 +267,46 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
             WordPiece::SingleQuotedText(_)
             | WordPiece::AnsiCQuotedText(_)
             | WordPiece::EscapeSequence(_) => {
-                self.append_span(HighlightKind::Quoted, piece.clone());
+                self.append_span(SyntaxRole::Quoted, piece.clone());
             }
             WordPiece::DoubleQuotedSequence(subpieces)
             | WordPiece::GettextDoubleQuotedSequence(subpieces) => {
-                self.set_next_missing_kind(HighlightKind::Quoted);
+                self.set_next_missing_role(SyntaxRole::Quoted);
                 for subpiece in subpieces {
-                    self.highlight_word_piece(subpiece, HighlightKind::Quoted, global_offset);
+                    self.highlight_word_piece(subpiece, SyntaxRole::Quoted, global_offset);
                 }
-                self.set_next_missing_kind(HighlightKind::Quoted);
+                self.set_next_missing_role(SyntaxRole::Quoted);
             }
             WordPiece::ParameterExpansion(_) | WordPiece::TildeExpansion(_) => {
-                self.append_span(HighlightKind::Parameter, piece.clone());
+                self.append_span(SyntaxRole::Parameter, piece.clone());
             }
             WordPiece::BackquotedCommandSubstitution(command) => {
-                self.set_next_missing_kind(HighlightKind::CommandSubstitution);
+                self.set_next_missing_role(SyntaxRole::CommandSubstitution);
                 self.highlight_program(
                     command.as_str(),
                     piece.start + 1, /* opening backtick */
                 );
-                self.set_next_missing_kind(HighlightKind::CommandSubstitution);
+                self.set_next_missing_role(SyntaxRole::CommandSubstitution);
             }
             WordPiece::CommandSubstitution(command) => {
-                self.set_next_missing_kind(HighlightKind::CommandSubstitution);
+                self.set_next_missing_role(SyntaxRole::CommandSubstitution);
                 self.highlight_program(command.as_str(), piece.start + 2 /* opening $( */);
-                self.set_next_missing_kind(HighlightKind::CommandSubstitution);
+                self.set_next_missing_role(SyntaxRole::CommandSubstitution);
             }
             WordPiece::ArithmeticExpression(_) => {
                 // TODO(highlighting): Consider individually highlighting pieces
                 // of the expression itself.
-                self.append_span(HighlightKind::Arithmetic, piece.clone());
+                self.append_span(SyntaxRole::Arithmetic, piece.clone());
             }
             WordPiece::Text(_text) => {
-                self.append_span(default_text_kind, piece.clone());
+                self.append_span(default_text_role, piece.clone());
             }
         }
 
         self.skip_ahead(piece.end);
     }
 
-    fn append_span(&mut self, kind: HighlightKind, range: Range<usize>) {
+    fn append_span(&mut self, role: SyntaxRole, range: Range<usize>) {
         debug_assert!(
             self.input_line.is_char_boundary(range.start),
             "span start {} is not a UTF-8 char boundary in {:?}",
@@ -323,17 +323,17 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
         // See if we need to cover a gap between this substring and the one that
         // preceded it.
         if range.start > self.current_byte_index {
-            let missing_kind = self.next_missing_kind.unwrap_or(HighlightKind::Comment);
+            let missing_role = self.next_missing_role.unwrap_or(SyntaxRole::Comment);
             self.spans.push(HighlightSpan::new(
                 self.current_byte_index..range.start,
-                missing_kind,
+                missing_role,
             ));
             self.current_byte_index = range.start;
         }
 
         let end = range.end;
         if !range.is_empty() {
-            self.spans.push(HighlightSpan::new(range, kind));
+            self.spans.push(HighlightSpan::new(range, role));
         }
 
         self.current_byte_index = end;
@@ -342,75 +342,79 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
     fn skip_ahead(&mut self, dest: usize) {
         // Append a no-op span to make sure we cover any trailing gaps in the
         // input line not otherwise styled.
-        self.append_span(HighlightKind::Default, dest..dest);
+        self.append_span(SyntaxRole::Default, dest..dest);
     }
 
-    const fn set_next_missing_kind(&mut self, kind: HighlightKind) {
-        self.next_missing_kind = Some(kind);
+    const fn set_next_missing_role(&mut self, role: SyntaxRole) {
+        self.next_missing_role = Some(role);
     }
 
-    fn get_kind_for_word(
+    fn role_for_word(
         &self,
         w: &str,
         token_range: &Range<usize>,
         saw_command_token: &mut bool,
-    ) -> HighlightKind {
+    ) -> SyntaxRole {
         if *saw_command_token {
             if self.shell.is_keyword(w) {
-                HighlightKind::Keyword
+                SyntaxRole::Keyword
             } else if w.starts_with('-') {
-                HighlightKind::HyphenOption
+                SyntaxRole::HyphenOption
             } else {
-                HighlightKind::Default
+                SyntaxRole::Default
             }
         } else {
             if w.contains('=') {
-                HighlightKind::Assignment
+                SyntaxRole::Assignment
             } else {
                 *saw_command_token = true;
                 match self.classify_possible_command(w, token_range) {
-                    CommandType::Function => HighlightKind::Function,
-                    CommandType::Keyword => HighlightKind::Keyword,
-                    CommandType::Builtin => HighlightKind::Builtin,
-                    CommandType::Alias => HighlightKind::Alias,
-                    CommandType::External => HighlightKind::ExternalCommand,
-                    CommandType::NotFound => HighlightKind::NotFoundCommand,
-                    CommandType::Unknown => HighlightKind::UnknownCommand,
+                    CommandResolution::Function => SyntaxRole::Function,
+                    CommandResolution::Keyword => SyntaxRole::Keyword,
+                    CommandResolution::Builtin => SyntaxRole::Builtin,
+                    CommandResolution::Alias => SyntaxRole::Alias,
+                    CommandResolution::External => SyntaxRole::ExternalCommand,
+                    CommandResolution::NotFound => SyntaxRole::NotFoundCommand,
+                    CommandResolution::Unknown => SyntaxRole::UnknownCommand,
                 }
             }
         }
     }
 
-    fn classify_possible_command(&self, name: &str, token_range: &Range<usize>) -> CommandType {
+    fn classify_possible_command(
+        &self,
+        name: &str,
+        token_range: &Range<usize>,
+    ) -> CommandResolution {
         if self.shell.is_keyword(name) {
-            return CommandType::Keyword;
+            return CommandResolution::Keyword;
         } else if self.shell.aliases().contains_key(name) {
-            return CommandType::Alias;
+            return CommandResolution::Alias;
         } else if self.shell.funcs().get(name).is_some() {
-            return CommandType::Function;
+            return CommandResolution::Function;
         } else if self.shell.builtins().contains_key(name) {
-            return CommandType::Builtin;
+            return CommandResolution::Builtin;
         }
 
         // Short-circuit if the cursor is still in this token (inclusive of its
         // end, so a command still being typed isn't prematurely flagged
         // as not-found).
         if self.cursor >= token_range.start && self.cursor <= token_range.end {
-            return CommandType::Unknown;
+            return CommandResolution::Unknown;
         }
 
         if fs::contains_path_separator(name) {
             // TODO(highlighting): Should check for executable-ness.
             let candidate_path = self.shell.absolute_path(Path::new(name));
             if candidate_path.exists() {
-                CommandType::External
+                CommandResolution::External
             } else {
-                CommandType::NotFound
+                CommandResolution::NotFound
             }
         } else if self.shell.find_first_executable_in_path(name).is_some() {
-            CommandType::External
+            CommandResolution::External
         } else {
-            CommandType::NotFound
+            CommandResolution::NotFound
         }
     }
 }
@@ -458,7 +462,7 @@ mod tests {
             highlighted
                 .spans()
                 .iter()
-                .any(|s| s.kind == HighlightKind::Quoted)
+                .any(|s| s.role == SyntaxRole::Quoted)
         );
     }
 
@@ -473,7 +477,7 @@ mod tests {
             highlighted
                 .spans()
                 .iter()
-                .any(|s| s.kind == HighlightKind::Parameter)
+                .any(|s| s.role == SyntaxRole::Parameter)
         );
     }
 
@@ -581,7 +585,7 @@ mod tests {
             "x 爸",
             "echo 爸爸",
             "爸爸=value",
-            "\"爸爸\" /",
+            r#""爸爸" /"#,
             "$爸",
             "$(爸爸) /",
             "`爸爸` /",

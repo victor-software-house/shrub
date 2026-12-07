@@ -4,7 +4,7 @@ use cfg_if::cfg_if;
 use clap::Parser;
 use nix::sys::stat;
 use nix::sys::stat::Mode;
-use shrub_core::{ErrorKind, ExecutionResult, builtins, error, int_utils};
+use shrub_core::{ExecutionResult, Failure, builtins, error, radix};
 
 /// Manage the process umask.
 #[derive(Parser)]
@@ -30,7 +30,7 @@ impl builtins::Command for UmaskCommand {
     ) -> Result<ExecutionResult, Self::Error> {
         if let Some(mode) = &self.mode {
             if mode.starts_with(|c: char| c.is_digit(8)) {
-                let parsed = int_utils::parse(mode.as_str(), 8)?;
+                let parsed = radix::parse(mode.as_str(), 8)?;
                 set_umask(parsed)?;
             } else {
                 return error::unimp("umask setting mode from symbolic value");
@@ -64,7 +64,7 @@ cfg_if! {
             use procfs::process::Process;
 
             let umask = Process::myself().ok().and_then(|me| me.status().ok()).and_then(|status| status.umask);
-            umask.ok_or_else(|| ErrorKind::InvalidUmask.into())
+            umask.ok_or_else(|| Failure::InvalidUmask.into())
         }
     } else {
         #[expect(
@@ -81,7 +81,7 @@ cfg_if! {
 
 fn set_umask(value: stat::mode_t) -> Result<(), shrub_core::Error> {
     // value of mode_t can be platform dependent
-    let mode = Mode::from_bits(value).ok_or_else(|| ErrorKind::InvalidUmask)?;
+    let mode = Mode::from_bits(value).ok_or_else(|| Failure::InvalidUmask)?;
     stat::umask(mode);
     Ok(())
 }

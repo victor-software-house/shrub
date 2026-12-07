@@ -19,7 +19,7 @@ where
 {
     TaskHandle::from_future(
         tokio::spawn(future)
-            .map(|r| r.map_err(|err| error::ErrorKind::TaskError(Box::new(err)).into())),
+            .map(|r| r.map_err(|err| error::Failure::TaskError(Box::new(err)).into())),
     )
 }
 

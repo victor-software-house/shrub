@@ -6,16 +6,16 @@ pub(crate) struct ColonCommand {}
 impl builtins::SimpleCommand for ColonCommand {
     fn get_content(
         _name: &str,
-        content_type: builtins::ContentType,
+        content_type: builtins::HelpFormat,
         _options: &builtins::ContentOptions,
     ) -> Result<String, shrub_core::Error> {
         match content_type {
-            builtins::ContentType::DetailedHelp => {
+            builtins::HelpFormat::DetailedHelp => {
                 Ok("Null command; always returns success.".into())
             }
-            builtins::ContentType::ShortUsage => Ok(":: :".into()),
-            builtins::ContentType::ShortDescription => Ok(": - Null command".into()),
-            builtins::ContentType::ManPage => error::unimp("man page not yet implemented"),
+            builtins::HelpFormat::ShortUsage => Ok(":: :".into()),
+            builtins::HelpFormat::ShortDescription => Ok(": - Null command".into()),
+            builtins::HelpFormat::ManPage => error::unimp("man page not yet implemented"),
         }
     }
 

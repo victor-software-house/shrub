@@ -24,7 +24,7 @@ pub struct ShellOptionSet {
 
 /// Kind of shell option.
 #[derive(Clone, Copy, Debug)]
-pub enum ShellOptionKind {
+pub enum OptionNamespace {
     /// `set` option.
     Set,
     /// `set -o` option.
@@ -39,15 +39,15 @@ pub enum ShellOptionKind {
 ///
 /// * `kind` - The kind of shell options to retrieve.
 #[must_use]
-pub fn options(kind: ShellOptionKind) -> ShellOptionSet {
+pub fn options(kind: OptionNamespace) -> ShellOptionSet {
     match kind {
-        ShellOptionKind::Set => ShellOptionSet {
+        OptionNamespace::Set => ShellOptionSet {
             inner: &SET_OPTIONS,
         },
-        ShellOptionKind::SetO => ShellOptionSet {
+        OptionNamespace::SetO => ShellOptionSet {
             inner: &SET_O_OPTIONS,
         },
-        ShellOptionKind::Shopt => ShellOptionSet {
+        OptionNamespace::Shopt => ShellOptionSet {
             inner: &SHOPT_OPTIONS,
         },
     }

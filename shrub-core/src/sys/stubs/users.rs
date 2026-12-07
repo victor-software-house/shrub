@@ -20,19 +20,19 @@ pub(crate) const fn is_root() -> bool {
 }
 
 pub(crate) fn get_current_uid() -> Result<u32, error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("getting current uid").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("getting current uid").into())
 }
 
 pub(crate) fn get_effective_uid() -> Result<u32, error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("getting effective uid").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("getting effective uid").into())
 }
 
 pub(crate) fn get_effective_gid() -> Result<u32, error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("getting effective gid").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("getting effective gid").into())
 }
 
 pub(crate) fn get_current_username() -> Result<String, error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("getting current username").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("getting current username").into())
 }
 
 #[expect(

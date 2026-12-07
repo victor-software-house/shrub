@@ -7,15 +7,15 @@ ParseResult(
   result: Program(
     complete_commands: [
       CompoundList([
-        CompoundListItem(AndOrList(
+        CompoundTerm(AndOrList(
           first: Pipeline(
             seq: [
               Compound(ForClause(ForClauseCommand(
                 variable_name: "x",
-                values: None,
+                words: None,
                 body: DoGroupCommand(
                   list: CompoundList([
-                    CompoundListItem(AndOrList(
+                    CompoundTerm(AndOrList(
                       first: Pipeline(
                         seq: [
                           Simple(SimpleCommand(

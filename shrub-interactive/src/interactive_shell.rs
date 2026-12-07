@@ -137,7 +137,7 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
         // Otherwise a switched-off one, which every call site below can
         // report events to unconditionally.
         let terminal_integration = if options.terminal_shell_integration && stdin_is_terminal {
-            let terminfo = term_detection::get_terminal_info(&HostEnvironment);
+            let terminfo = term_detection::detect_terminal_profile(&HostEnvironment);
             TerminalIntegration::init(terminfo)?
         } else {
             TerminalIntegration::disabled()
@@ -371,8 +371,8 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
 
         // Execute the command.
         let params = shell.default_exec_params();
-        let source_info = shrub_core::SourceInfo::from("main");
-        let result = match shell.run_string(read_result, &source_info, &params).await {
+        let source_origin = shrub_core::SourceOrigin::from("main");
+        let result = match shell.run_string(read_result, &source_origin, &params).await {
             Ok(result) => Ok(InteractiveExecutionResult::Executed(result)),
             Err(e) => Ok(InteractiveExecutionResult::Failed(e)),
         };
@@ -468,8 +468,10 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
 
         // Run the command.
         let params = shell.default_exec_params();
-        let source_info = shrub_core::SourceInfo::from("PROMPT_COMMAND");
-        let result = shell.run_string(prompt_cmd, &source_info, &params).await?;
+        let source_origin = shrub_core::SourceOrigin::from("PROMPT_COMMAND");
+        let result = shell
+            .run_string(prompt_cmd, &source_origin, &params)
+            .await?;
         if result.is_exit() {
             return Ok(ControlFlow::Break(result));
         }

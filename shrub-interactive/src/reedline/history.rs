@@ -1,6 +1,6 @@
 use std::io;
 
-use shrub_core::history::{CommandLineFilter, Direction, History, Item, ItemTimestamp, Query};
+use shrub_core::history::{CommandLineFilter, Direction, Event, EventTimestamp, History, Query};
 use tokio::runtime::Handle;
 use tokio::sync::MutexGuard;
 use tokio::task;
@@ -31,17 +31,17 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
         // history in a non-reedline-specific way.
         //
 
-        // let shrub_item = reedline_history_item_to_shrub(&item);
+        // let shrub_event = event_from_reedline(&item);
         // let mut shell = self.lock_shell();
         // let history = get_shell_history_mut(&mut shell)?;
         //
         // if let Some(id) = &item.id {
         //     history
-        //         .update_by_id(id.0, shrub_item)
+        //         .update_by_id(id.0, shrub_event)
         //         .map_err(shrub_error_to_reedline)?;
         // } else {
         //     let id =
-        // history.add(shrub_item).map_err(shrub_error_to_reedline)?;
+        // history.add(shrub_event).map_err(shrub_error_to_reedline)?;
         //     item.id = Some(reedline::HistoryItemId(id));
         // }
 
@@ -65,7 +65,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
                     "history item not found",
                 ))
             })
-            .map(shrub_history_item_to_reedline)
+            .map(event_to_reedline)
     }
 
     /// Counts all history items matching the given query.
@@ -95,7 +95,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
             .search(query)
             .map(|item| {
                 // Translate the item into reedline's format.
-                shrub_history_item_to_reedline(item)
+                event_to_reedline(item)
             })
             .collect::<Vec<_>>();
         drop(shell);
@@ -117,8 +117,8 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     ) -> reedline::Result<()> {
         // TODO(history): Understand atomicity expectations of reedline.
         let item = self.load(id)?;
-        let updated_item = updater(item);
-        self.save(updated_item)?;
+        let updated_event = updater(item);
+        self.save(updated_event)?;
 
         Ok(())
     }
@@ -141,7 +141,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     fn delete(&mut self, h: reedline::HistoryItemId) -> reedline::Result<()> {
         let mut shell = self.lock_shell();
 
-        get_shell_history_mut(&mut shell)?.delete_item_by_id(h.0);
+        get_shell_history_mut(&mut shell)?.delete_event_by_id(h.0);
         Ok(())
     }
 
@@ -158,10 +158,10 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     }
 }
 
-fn shrub_history_item_to_reedline(item: &Item) -> reedline::HistoryItem {
-    let mut rl_item = reedline::HistoryItem::from_command_line(item.command_line.as_str());
-    rl_item.id = Some(reedline::HistoryItemId(item.id));
-    rl_item.start_timestamp = item
+fn event_to_reedline(event: &Event) -> reedline::HistoryItem {
+    let mut rl_item = reedline::HistoryItem::from_command_line(event.command_line.as_str());
+    rl_item.id = Some(reedline::HistoryItemId(event.id));
+    rl_item.start_timestamp = event
         .timestamp
         .map(|ts| reedline::HistoryTimestamp::from_millis(ts.as_millisecond()));
 
@@ -172,9 +172,9 @@ fn shrub_history_item_to_reedline(item: &Item) -> reedline::HistoryItem {
     unused,
     reason = "the conversion for saving reedline's items, which `save` leaves to shrub's own history"
 )]
-fn reedline_history_item_to_shrub(item: &reedline::HistoryItem) -> Item {
-    // TODO(history): implement more fields when they are added to Item
-    Item {
+fn event_from_reedline(item: &reedline::HistoryItem) -> Event {
+    // TODO(history): implement more fields when they are added to Event
+    Event {
         id: item.id.map_or(0, |id| id.0),
         command_line: item.command_line.clone(),
         timestamp: item.start_timestamp.map(reedline_timestamp_to_shrub),
@@ -185,12 +185,12 @@ fn reedline_history_item_to_shrub(item: &reedline::HistoryItem) -> Item {
 /// Converts a reedline timestamp to shrub's. One outside the years -9999 to
 /// 9999 that shrub's timestamps hold takes the nearer end of that range, so a
 /// far query bound still excludes every item beyond it.
-fn reedline_timestamp_to_shrub(timestamp: reedline::HistoryTimestamp) -> ItemTimestamp {
+fn reedline_timestamp_to_shrub(timestamp: reedline::HistoryTimestamp) -> EventTimestamp {
     let millis = timestamp.to_millis();
-    ItemTimestamp::from_millisecond(millis).unwrap_or(if millis > 0 {
-        ItemTimestamp::MAX
+    EventTimestamp::from_millisecond(millis).unwrap_or(if millis > 0 {
+        EventTimestamp::MAX
     } else {
-        ItemTimestamp::MIN
+        EventTimestamp::MIN
     })
 }
 
@@ -200,7 +200,7 @@ fn reedline_history_query_into_shrub(query: reedline::SearchQuery) -> reedline::
             reedline::SearchDirection::Forward => Direction::Forward,
             reedline::SearchDirection::Backward => Direction::Backward,
         },
-        max_items: query.limit,
+        max_events: query.limit,
         not_at_or_before_id: if matches!(query.direction, reedline::SearchDirection::Backward) {
             query.end_id.map(|id| id.0)
         } else {
@@ -289,7 +289,7 @@ mod tests {
 
     /// A count is of the items that match the query.
     #[tokio::test(flavor = "multi_thread")]
-    async fn count_counts_matching_items() -> Result<(), Box<dyn error::Error>> {
+    async fn count_counts_matching_events() -> Result<(), Box<dyn error::Error>> {
         // An interactive shell keeps history; with no HISTFILE, it's not loaded
         // or saved.
         let mut shell = shrub_core::Shell::builder()
@@ -301,7 +301,7 @@ mod tests {
             .await?;
         let history = shell.history_mut().ok_or("no history")?;
         for line in ["ls", "echo a", "echo b"] {
-            history.add(Item::new(line));
+            history.add(Event::new(line));
         }
         let history = ReedlineHistory {
             shell: Arc::new(Mutex::new(shell)),
@@ -328,23 +328,23 @@ mod tests {
         let years = 31_556_952_000 * 20_000;
         assert_eq!(
             reedline_timestamp_to_shrub(reedline::HistoryTimestamp::from_millis(years)),
-            ItemTimestamp::MAX
+            EventTimestamp::MAX
         );
         assert_eq!(
             reedline_timestamp_to_shrub(reedline::HistoryTimestamp::from_millis(-years)),
-            ItemTimestamp::MIN
+            EventTimestamp::MIN
         );
     }
 
     /// A shrub timestamp reaches reedline with its milliseconds.
     #[test]
     fn timestamps_keep_their_milliseconds() {
-        let item = Item {
-            timestamp: ItemTimestamp::from_millisecond(1_700_000_000_123).ok(),
-            ..Item::new("ls")
+        let item = Event {
+            timestamp: EventTimestamp::from_millisecond(1_700_000_000_123).ok(),
+            ..Event::new("ls")
         };
         assert_eq!(
-            shrub_history_item_to_reedline(&item).start_timestamp,
+            event_to_reedline(&item).start_timestamp,
             Some(reedline::HistoryTimestamp::from_millis(1_700_000_000_123))
         );
     }

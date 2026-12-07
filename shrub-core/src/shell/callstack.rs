@@ -2,7 +2,7 @@
 
 use std::ops::{Deref, DerefMut};
 
-use crate::callstack::FrameType;
+use crate::callstack::FrameOrigin;
 use crate::extensions::ShellExtensions;
 use crate::traps::{TrapHandler, TrapSignal};
 use crate::{callstack, env, error, functions, trace_categories};
@@ -31,7 +31,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::NotInInteractiveSession`] if the
+    /// Returns [`crate::error::Failure::NotInInteractiveSession`] if the
     /// current call stack frame is not an interactive session.
     pub fn end_interactive_session(&mut self) -> Result<(), error::Error> {
         if self
@@ -39,7 +39,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             .current_frame()
             .is_none_or(|frame| !frame.origin.is_interactive_session())
         {
-            return Err(error::ErrorKind::NotInInteractiveSession.into());
+            return Err(error::Failure::NotInInteractiveSession.into());
         }
 
         self.call_stack.pop();
@@ -58,7 +58,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::NotExecutingCommandString`] if the
+    /// Returns [`crate::error::Failure::NotExecutingCommandString`] if the
     /// current call stack frame is not a command string.
     pub fn end_command_string_mode(&mut self) -> Result<(), error::Error> {
         if self
@@ -66,7 +66,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             .current_frame()
             .is_none_or(|frame| !frame.origin.is_command_string())
         {
-            return Err(error::ErrorKind::NotExecutingCommandString.into());
+            return Err(error::Failure::NotExecutingCommandString.into());
         }
 
         self.call_stack.pop();
@@ -97,11 +97,11 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     /// Enters a script on the shell, until the returned guard is dropped.
     pub(crate) fn enter_script(
         &mut self,
-        call_type: callstack::ScriptCallType,
-        source_info: &crate::SourceInfo,
+        invocation: callstack::ScriptInvocation,
+        source_origin: &crate::SourceOrigin,
         args: impl IntoIterator<Item = String>,
     ) -> ShellGuard<'_, SE> {
-        self.call_stack.push_script(call_type, source_info, args);
+        self.call_stack.push_script(invocation, source_origin, args);
         let frames = self.call_stack.depth();
         ShellGuard::new(self, Leave::Script { frames })
     }
@@ -123,7 +123,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         if let Some(max_call_depth) = self.options.max_function_call_depth
             && self.call_stack.function_call_depth() >= max_call_depth
         {
-            return Err(error::ErrorKind::MaxFunctionCallDepthExceeded.into());
+            return Err(error::Failure::MaxFunctionCallDepthExceeded.into());
         }
 
         if tracing::enabled!(target: trace_categories::FUNCTIONS, tracing::Level::DEBUG) {
@@ -163,7 +163,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         for frame in self.call_stack.iter() {
             match frame.origin {
                 // Function calls always shadow positional parameters.
-                FrameType::Function(..) => return &frame.args,
+                FrameOrigin::Function(..) => return &frame.args,
                 // Executed scripts always shadow positional parameters.
                 _ if frame.origin.is_run_script() => return &frame.args,
                 // Sourced scripts shadow positional parameters if they have
@@ -171,11 +171,11 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
                 _ if frame.origin.is_sourced_script() && !frame.args.is_empty() => {
                     return &frame.args;
                 }
-                FrameType::Script(..)
-                | FrameType::TrapHandler(..)
-                | FrameType::Eval
-                | FrameType::CommandString
-                | FrameType::InteractiveSession => (),
+                FrameOrigin::Script(..)
+                | FrameOrigin::TrapHandler(..)
+                | FrameOrigin::Eval
+                | FrameOrigin::CommandString
+                | FrameOrigin::InteractiveSession => (),
             }
         }
 
@@ -188,7 +188,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         for frame in self.call_stack.iter_mut() {
             match frame.origin {
                 // Function calls always shadow positional parameters.
-                FrameType::Function(..) => return &mut frame.args,
+                FrameOrigin::Function(..) => return &mut frame.args,
                 // Executed scripts always shadow positional parameters.
                 _ if frame.origin.is_run_script() => return &mut frame.args,
                 // Sourced scripts shadow positional parameters if they have
@@ -196,11 +196,11 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
                 _ if frame.origin.is_sourced_script() && !frame.args.is_empty() => {
                     return &mut frame.args;
                 }
-                FrameType::Script(..)
-                | FrameType::TrapHandler(..)
-                | FrameType::Eval
-                | FrameType::CommandString
-                | FrameType::InteractiveSession => (),
+                FrameOrigin::Script(..)
+                | FrameOrigin::TrapHandler(..)
+                | FrameOrigin::Eval
+                | FrameOrigin::CommandString
+                | FrameOrigin::InteractiveSession => (),
             }
         }
 
@@ -268,7 +268,7 @@ impl<SE: ShellExtensions> DerefMut for ShellGuard<'_, SE> {
 impl<SE: ShellExtensions> ShellGuard<'_, SE> {
     /// Returns whether this guard's frame is on top of the call stack, `depth`
     /// frames deep.
-    fn frame_on_top(&self, depth: usize, is_expected: fn(&FrameType) -> bool) -> bool {
+    fn frame_on_top(&self, depth: usize, is_expected: fn(&FrameOrigin) -> bool) -> bool {
         let stack = &self.shell.call_stack;
         stack.depth() == depth
             && stack
@@ -278,7 +278,7 @@ impl<SE: ShellExtensions> ShellGuard<'_, SE> {
 
     /// Pops this guard's frame if it's on top, `depth` frames deep; returns
     /// whether it was.
-    fn pop_frame(&mut self, depth: usize, is_expected: fn(&FrameType) -> bool) -> bool {
+    fn pop_frame(&mut self, depth: usize, is_expected: fn(&FrameOrigin) -> bool) -> bool {
         let on_top = self.frame_on_top(depth, is_expected);
         if on_top {
             self.shell.call_stack.pop();
@@ -313,11 +313,11 @@ impl<SE: ShellExtensions> Drop for ShellGuard<'_, SE> {
         let left = match self.leave {
             Leave::Function { frames, scopes } => {
                 // Pop the frame and its scope together, or neither.
-                let left = self.frame_on_top(frames, FrameType::is_function)
+                let left = self.frame_on_top(frames, FrameOrigin::is_function)
                     && self.pop_scope(scopes, env::EnvironmentScope::Local);
                 if left
                     && let Some(frame) = self.shell.call_stack.pop()
-                    && let FrameType::Function(call) = frame.origin
+                    && let FrameOrigin::Function(call) = frame.origin
                     && tracing::enabled!(target: trace_categories::FUNCTIONS, tracing::Level::DEBUG)
                 {
                     let depth = self.shell.call_stack.function_call_depth();
@@ -326,13 +326,13 @@ impl<SE: ShellExtensions> Drop for ShellGuard<'_, SE> {
                 }
                 left
             }
-            Leave::Script { frames } => self.pop_frame(frames, FrameType::is_script),
+            Leave::Script { frames } => self.pop_frame(frames, FrameOrigin::is_script),
             Leave::TrapHandler {
                 frames,
                 last_exit_status,
             } => {
                 self.shell.last_exit_status = last_exit_status;
-                self.pop_frame(frames, FrameType::is_trap_handler)
+                self.pop_frame(frames, FrameOrigin::is_trap_handler)
             }
             Leave::Scope { scopes, scope } => self.pop_scope(scopes, scope),
             Leave::TrapBlock => {
@@ -368,13 +368,13 @@ mod tests {
             .await?;
         let params = shell.default_exec_params();
         shell
-            .run_string("f() { :; }", &crate::SourceInfo::default(), &params)
+            .run_string("f() { :; }", &crate::SourceOrigin::default(), &params)
             .await?;
         let f = shell
             .funcs()
             .get("f")
             .cloned()
-            .ok_or_else(|| error::ErrorKind::FunctionNotFound("f".into()))?;
+            .ok_or_else(|| error::Failure::FunctionNotFound("f".into()))?;
         let frames = shell.call_stack.depth();
         let scopes = shell.env.scope_depth();
 
@@ -387,8 +387,8 @@ mod tests {
 
         // A script whose frame was replaced by another.
         let mut script = shell.enter_script(
-            callstack::ScriptCallType::Source,
-            &crate::SourceInfo::default(),
+            callstack::ScriptInvocation::Source,
+            &crate::SourceOrigin::default(),
             iter::empty(),
         );
         script.call_stack.pop();

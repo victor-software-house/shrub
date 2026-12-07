@@ -233,11 +233,11 @@ fn eval_expr_impl(
     Ok(value)
 }
 
-fn get_var_value<'a>(
+fn variable_text<'a>(
     shell: &'a Shell<impl extensions::ShellExtensions>,
     name: &str,
 ) -> Result<Cow<'a, str>, EvalError> {
-    let value = shell.env_var(name).map(|var| var.resolve_value(shell));
+    let value = shell.env_var(name).map(|var| var.resolve(shell));
 
     if let Some(value) = value
         && value.is_set()
@@ -258,7 +258,7 @@ fn deref_lvalue(
     depth: u32,
 ) -> Result<i64, EvalError> {
     let value_str: Cow<'_, str> = match lvalue {
-        ast::ArithmeticTarget::Variable(name) => get_var_value(shell, name.as_str())?,
+        ast::ArithmeticTarget::Variable(name) => variable_text(shell, name.as_str())?,
         ast::ArithmeticTarget::ArrayElement(name, index_expr) => {
             let index_str = eval_expr_impl(index_expr, shell, depth)?.to_string();
 

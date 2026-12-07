@@ -5,7 +5,7 @@ use std::collections::{HashMap, hash_map};
 use std::fmt;
 use std::fmt::{Display, Formatter};
 
-use crate::variables::{self, AssignmentMode, ShellValue, ShellValueUnsetType, ShellVariable};
+use crate::variables::{self, AssignmentMode, DeclaredShape, ShellValue, ShellVariable};
 use crate::{Shell, error, extensions};
 
 /// Represents the policy for looking up variables in a shell environment.
@@ -124,9 +124,9 @@ impl ShellEnvironment {
     ///
     /// # Errors
     ///
-    /// * [`error::ErrorKind::MissingScope`] if there are no scopes to pop.
-    /// * [`error::ErrorKind::UnexpectedScopeType`] if the innermost scope is
-    ///   not of `expected_scope_type`; the scope is left in place.
+    /// * [`error::Failure::MissingScope`] if there are no scopes to pop.
+    /// * [`error::Failure::UnexpectedScope`] if the innermost scope is not of
+    ///   `expected_scope_type`; the scope is left in place.
     pub fn pop_scope(&mut self, expected_scope_type: EnvironmentScope) -> Result<(), error::Error> {
         // TODO(env): Should we panic instead on failure? It's effectively a
         // broken invariant. Either way, don't pop a scope that isn't
@@ -136,12 +136,12 @@ impl ShellEnvironment {
                 self.scopes.pop();
                 Ok(())
             }
-            Some((actual_scope_type, _)) => Err(error::ErrorKind::UnexpectedScopeType {
+            Some((actual_scope_type, _)) => Err(error::Failure::UnexpectedScope {
                 expected: expected_scope_type,
                 actual: *actual_scope_type,
             }
             .into()),
-            None => Err(error::ErrorKind::MissingScope.into()),
+            None => Err(error::Failure::MissingScope.into()),
         }
     }
 
@@ -280,7 +280,7 @@ impl ShellEnvironment {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::ReadonlyVariable`] if a matching variable is
+    /// Returns [`error::Failure::ReadonlyVariable`] if a matching variable is
     /// read-only.
     pub fn unset(&mut self, name: &str) -> Result<Option<ShellVariable>, error::Error> {
         let mut local_count = 0;
@@ -297,7 +297,7 @@ impl ShellEnvironment {
                 if matches!(scope_type, EnvironmentScope::Local) && local_count == 1 {
                     map.set(
                         name,
-                        ShellVariable::new(ShellValue::Unset(ShellValueUnsetType::Untyped)),
+                        ShellVariable::new(ShellValue::Unset(DeclaredShape::Untyped)),
                     );
                 } else if self.entry_count > 0 {
                     // Entry count should never be 0 here, but we're being
@@ -324,7 +324,7 @@ impl ShellEnvironment {
     /// # Errors
     ///
     /// Returns the errors of [`ShellVariable::unset_index`], such as
-    /// [`error::ErrorKind::NotArray`] when the variable is not an array.
+    /// [`error::Failure::NotArray`] when the variable is not an array.
     pub fn unset_index(&mut self, name: &str, index: &str) -> Result<bool, error::Error> {
         if let Some((_, var)) = self.get_mut(name) {
             var.unset_index(index)
@@ -338,7 +338,7 @@ impl ShellEnvironment {
         name: &str,
     ) -> Result<Option<ShellVariable>, error::Error> {
         match map.get(name).map(ShellVariable::is_readonly) {
-            Some(true) => Err(error::ErrorKind::ReadonlyVariable.into()),
+            Some(true) => Err(error::Failure::ReadonlyVariable.into()),
             Some(false) => Ok(map.unset(name)),
             None => Ok(None),
         }
@@ -400,7 +400,7 @@ impl ShellEnvironment {
     /// # Errors
     ///
     /// Returns any error from [`ShellVariable::assign`], such as
-    /// [`error::ErrorKind::ReadonlyVariable`], or any error returned by
+    /// [`error::Failure::ReadonlyVariable`], or any error returned by
     /// `updater`.
     pub fn update_or_add<N: Into<String>>(
         &mut self,
@@ -420,7 +420,7 @@ impl ShellEnvironment {
             }
             updater(var)
         } else {
-            let mut var = ShellVariable::new(ShellValue::Unset(ShellValueUnsetType::Untyped));
+            let mut var = ShellVariable::new(ShellValue::Unset(DeclaredShape::Untyped));
             var.assign(value, AssignmentMode::Replace)?;
             if auto_export {
                 var.export();
@@ -449,7 +449,7 @@ impl ShellEnvironment {
     ///
     /// Returns any error from [`ShellVariable::assign_at_index`] or
     /// [`ShellVariable::assign`], such as
-    /// [`error::ErrorKind::ReadonlyVariable`], or any error returned by
+    /// [`error::Failure::ReadonlyVariable`], or any error returned by
     /// `updater`.
     pub fn update_or_add_array_element<N: Into<String>>(
         &mut self,
@@ -466,7 +466,7 @@ impl ShellEnvironment {
             var.assign_at_index(index, value, AssignmentMode::Replace)?;
             updater(var)
         } else {
-            let mut var = ShellVariable::new(ShellValue::Unset(ShellValueUnsetType::Untyped));
+            let mut var = ShellVariable::new(ShellValue::Unset(DeclaredShape::Untyped));
             var.assign(
                 variables::ShellValueLiteral::Array(variables::ArrayLiteral(vec![(
                     Some(index),
@@ -490,7 +490,7 @@ impl ShellEnvironment {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::MissingScopeForNewVariable`] if no scope of
+    /// Returns [`error::Failure::MissingScopeForNewVariable`] if no scope of
     /// type `target_scope` exists.
     pub fn add<N: Into<String>>(
         &mut self,
@@ -513,7 +513,7 @@ impl ShellEnvironment {
             }
         }
 
-        Err(error::ErrorKind::MissingScopeForNewVariable.into())
+        Err(error::Failure::MissingScopeForNewVariable.into())
     }
 
     /// Sets a global variable in the environment.
@@ -525,7 +525,7 @@ impl ShellEnvironment {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::MissingScopeForNewVariable`] if there is no
+    /// Returns [`error::Failure::MissingScopeForNewVariable`] if there is no
     /// global scope.
     pub fn set_global<N: Into<String>>(
         &mut self,

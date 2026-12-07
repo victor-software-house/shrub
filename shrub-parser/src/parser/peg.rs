@@ -27,7 +27,7 @@ peg::parser! {
                 // N.B. We default to synchronous if no separator op is given.
                 seps.push(last_sep.unwrap_or(SeparatorOperator::Sequence));
 
-                let items = and_ors.into_iter().enumerate().map(|(i, ao)| ast::CompoundListItem(ao, seps[i].clone())).collect();
+                let items = and_ors.into_iter().enumerate().map(|(i, ao)| ast::CompoundTerm(ao, seps[i].clone())).collect();
 
                 ast::CompoundList(items)
             }
@@ -156,7 +156,7 @@ peg::parser! {
                 let last_sep = last_sep.unwrap_or(None);
                 seps.push(last_sep.unwrap_or(SeparatorOperator::Sequence));
 
-                let items = and_ors.into_iter().enumerate().map(|(i, ao)| ast::CompoundListItem(ao, seps[i].clone())).collect();
+                let items = and_ors.into_iter().enumerate().map(|(i, ao)| ast::CompoundTerm(ao, seps[i].clone())).collect();
 
                 ast::CompoundList(items)
             }
@@ -166,13 +166,13 @@ peg::parser! {
                 let start = s.location();
                 let end = &d.loc;
                 let loc = SourceSpan::within(start, end);
-                ast::ForClauseCommand { variable_name: n.to_owned(), values: w, body: d, loc }
+                ast::ForClauseCommand { variable_name: n.to_owned(), words: w, body: d, loc }
             } /
             s:specific_word("for") n:name() sequential_sep()? d:do_group() {
                 let start = s.location();
                 let end = &d.loc;
                 let loc = SourceSpan::within(start, end);
-                ast::ForClauseCommand { variable_name: n.to_owned(), values: None, body: d, loc }
+                ast::ForClauseCommand { variable_name: n.to_owned(), words: None, body: d, loc }
             }
 
         // N.B. The arithmetic for loop is a non-sh extension.
@@ -503,10 +503,10 @@ peg::parser! {
 
         rule cmd_prefix() -> ast::CommandPrefix =
             p:(
-                i:io_redirect() { ast::CommandPrefixOrSuffixItem::IoRedirect(i) } /
+                i:io_redirect() { ast::CommandAffix::IoRedirect(i) } /
                 assignment_and_word:assignment_word() {
                     let (assignment, word) = assignment_and_word;
-                    ast::CommandPrefixOrSuffixItem::AssignmentWord(assignment, word)
+                    ast::CommandAffix::AssignmentWord(assignment, word)
                 }
             )+ { ast::CommandPrefix(p) }
 
@@ -514,17 +514,17 @@ peg::parser! {
             s:(
                 non_posix_extensions_enabled() sub:process_substitution() {
                     let (kind, subshell) = sub;
-                    ast::CommandPrefixOrSuffixItem::ProcessSubstitution(kind, subshell)
+                    ast::CommandAffix::ProcessSubstitution(kind, subshell)
                 } /
                 i:io_redirect() {
-                    ast::CommandPrefixOrSuffixItem::IoRedirect(i)
+                    ast::CommandAffix::IoRedirect(i)
                 } /
                 assignment_and_word:assignment_word() {
                     let (assignment, word) = assignment_and_word;
-                    ast::CommandPrefixOrSuffixItem::AssignmentWord(assignment, word)
+                    ast::CommandAffix::AssignmentWord(assignment, word)
                 } /
                 w:word() {
-                    ast::CommandPrefixOrSuffixItem::Word(ast::Word::from(w))
+                    ast::CommandAffix::Word(ast::Word::from(w))
                 }
             )+ { ast::CommandSuffix(s) }
 
@@ -545,14 +545,14 @@ peg::parser! {
             expected!("I/O redirect")
 
         // N.B. Process substitution forms are extensions to the POSIX standard.
-        rule io_file() -> (ast::IoFileRedirectKind, ast::IoFileRedirectTarget) =
-            specific_operator("<")  f:io_filename() { (ast::IoFileRedirectKind::Read, f) } /
-            specific_operator("<&") f:io_fd_duplication_source() { (ast::IoFileRedirectKind::DuplicateInput, f) } /
-            specific_operator(">")  f:io_filename() { (ast::IoFileRedirectKind::Write, f) } /
-            specific_operator(">&") f:io_fd_duplication_source() { (ast::IoFileRedirectKind::DuplicateOutput, f) } /
-            specific_operator(">>") f:io_filename() { (ast::IoFileRedirectKind::Append, f) } /
-            specific_operator("<>") f:io_filename() { (ast::IoFileRedirectKind::ReadAndWrite, f) } /
-            specific_operator(">|") f:io_filename() { (ast::IoFileRedirectKind::Clobber, f) }
+        rule io_file() -> (ast::IoFileRedirectOperator, ast::IoFileRedirectTarget) =
+            specific_operator("<")  f:io_filename() { (ast::IoFileRedirectOperator::Read, f) } /
+            specific_operator("<&") f:io_fd_duplication_source() { (ast::IoFileRedirectOperator::DuplicateInput, f) } /
+            specific_operator(">")  f:io_filename() { (ast::IoFileRedirectOperator::Write, f) } /
+            specific_operator(">&") f:io_fd_duplication_source() { (ast::IoFileRedirectOperator::DuplicateOutput, f) } /
+            specific_operator(">>") f:io_filename() { (ast::IoFileRedirectOperator::Append, f) } /
+            specific_operator("<>") f:io_filename() { (ast::IoFileRedirectOperator::ReadAndWrite, f) } /
+            specific_operator(">|") f:io_filename() { (ast::IoFileRedirectOperator::Clobber, f) }
 
         rule io_fd_duplication_source() -> ast::IoFileRedirectTarget =
             w:word() { ast::IoFileRedirectTarget::Duplicate(ast::Word::from(w)) }
@@ -593,9 +593,9 @@ peg::parser! {
         rule here_tag() -> &'input Token =
             word()
 
-        rule process_substitution() -> (ast::ProcessSubstitutionKind, ast::SubshellCommand) =
-            specific_operator("<") s:subshell() { (ast::ProcessSubstitutionKind::Read, s) } /
-            specific_operator(">") s:subshell() { (ast::ProcessSubstitutionKind::Write, s) }
+        rule process_substitution() -> (ast::ProcessSubstitutionDirection, ast::SubshellCommand) =
+            specific_operator("<") s:subshell() { (ast::ProcessSubstitutionDirection::Read, s) } /
+            specific_operator(">") s:subshell() { (ast::ProcessSubstitutionDirection::Write, s) }
 
         rule newline_list() -> () =
             newline()+ {}
@@ -753,13 +753,13 @@ fn add_pipe_extension_redirection(c: &mut ast::Command) {
 
     let r = ast::IoRedirect::File(
         Some(2),
-        ast::IoFileRedirectKind::DuplicateOutput,
+        ast::IoFileRedirectOperator::DuplicateOutput,
         ast::IoFileRedirectTarget::Fd(1),
     );
 
     match c {
         ast::Command::Simple(c) => {
-            let r = ast::CommandPrefixOrSuffixItem::IoRedirect(r);
+            let r = ast::CommandAffix::IoRedirect(r);
             if let Some(l) = &mut c.suffix {
                 l.0.push(r);
             } else {

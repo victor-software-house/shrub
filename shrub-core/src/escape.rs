@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use itertools::Itertools;
 
-use crate::{error, int_utils};
+use crate::{error, radix};
 
 /// Escape expansion mode.
 #[derive(Clone, Copy, Debug)]
@@ -24,7 +24,7 @@ pub enum EscapeExpansionMode {
 ///
 /// # Errors
 ///
-/// Returns [`error::ErrorKind::IntParseError`] if an octal or hexadecimal
+/// Returns [`error::Failure::IntParseError`] if an octal or hexadecimal
 /// escape digit sequence cannot be parsed into a value of its width.
 #[expect(clippy::too_many_lines, reason = "one arm per backslash escape")]
 pub fn expand_backslash_escapes(
@@ -129,7 +129,7 @@ pub fn expand_backslash_escapes(
                     octal_chars.push('0');
                 }
 
-                let value = int_utils::parse::<u8>(octal_chars.as_str(), 8)?;
+                let value = radix::parse::<u8>(octal_chars.as_str(), 8)?;
                 result.push(value);
             }
             'x' => {
@@ -179,7 +179,7 @@ pub fn expand_backslash_escapes(
                         result.append(escape_cmd.to_string().into_bytes().as_mut());
                     }
                 } else {
-                    let value32 = int_utils::parse::<u32>(hex_chars.as_str(), 16)?;
+                    let value32 = radix::parse::<u32>(hex_chars.as_str(), 16)?;
                     let [value8, ..] = value32.to_le_bytes();
                     result.push(value8);
                 }
@@ -202,7 +202,7 @@ pub fn expand_backslash_escapes(
                     result.push(b'\\');
                     result.append(escape_cmd.to_string().into_bytes().as_mut());
                 } else {
-                    let value = int_utils::parse::<u16>(hex_chars.as_str(), 16)?;
+                    let value = radix::parse::<u16>(hex_chars.as_str(), 16)?;
                     if let Some(decoded) = char::from_u32(u32::from(value)) {
                         result.append(decoded.to_string().into_bytes().as_mut());
                     } else {
@@ -229,7 +229,7 @@ pub fn expand_backslash_escapes(
                     result.push(b'\\');
                     result.append(escape_cmd.to_string().into_bytes().as_mut());
                 } else {
-                    let value = int_utils::parse::<u32>(hex_chars.as_str(), 16)?;
+                    let value = radix::parse::<u32>(hex_chars.as_str(), 16)?;
                     if let Some(decoded) = char::from_u32(value) {
                         result.append(decoded.to_string().into_bytes().as_mut());
                     } else {
@@ -256,7 +256,7 @@ pub fn expand_backslash_escapes(
                     octal_chars.push(next_c);
                 }
 
-                let value = int_utils::parse::<u8>(octal_chars.as_str(), 8)?;
+                let value = radix::parse::<u8>(octal_chars.as_str(), 8)?;
                 result.push(value);
             }
             unknown => {

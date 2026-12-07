@@ -24,6 +24,7 @@ use std::{env, fs};
 
 use anyhow::{Context, Result};
 use assert_fs::fixture::{FileWriteStr, PathChild};
+use descape::UnescapeExt;
 #[cfg(pty)]
 use expectrl::process::unix::{Signal, WaitStatus};
 #[cfg(pty)]
@@ -253,8 +254,6 @@ impl TestCase {
         use expectrl::Expect;
         use expectrl::process::Termios as _;
 
-        use crate::util::{make_expectrl_output_readable, read_expectrl_log};
-
         let mut log = Vec::new();
         let writer = Cursor::new(&mut log);
 
@@ -380,4 +379,54 @@ impl TestCase {
             duration,
         })
     }
+}
+
+/// Reads and processes the expectrl log output.
+///
+/// # Errors
+///
+/// Returns an error when the log is not valid UTF-8.
+///
+/// # Panics
+///
+/// Panics when a line starting with `read:` is not of the form
+/// `read: "..."`, that is, lacks the opening `read: "` prefix or the closing
+/// quote.
+#[cfg(pty)]
+#[expect(
+    clippy::unwrap_used,
+    reason = r#"expectrl logs each read as `read: "..."`, as documented under Panics"#
+)]
+pub(crate) fn read_expectrl_log(log: Vec<u8>) -> Result<String> {
+    let output_str = String::from_utf8(log)?;
+    let output: String = output_str
+        .lines()
+        .filter(|line| line.starts_with("read:"))
+        .map(|line| {
+            line.strip_prefix(r#"read: ""#)
+                .unwrap()
+                .strip_suffix('"')
+                .unwrap()
+        })
+        .collect();
+
+    Ok(output)
+}
+
+/// Makes expectrl output human-readable by unescaping and stripping ANSI codes.
+///
+/// # Panics
+///
+/// Panics when `output` contains an invalid escape sequence, which expectrl's
+/// logging does not produce.
+pub(crate) fn make_expectrl_output_readable<S: AsRef<str>>(output: S) -> String {
+    // Unescape the escaping done by expectrl's logging mechanism.
+    #[expect(
+        clippy::unwrap_used,
+        reason = "expectrl's logging writes only valid escape sequences"
+    )]
+    let unescaped = output.as_ref().to_unescaped().unwrap().to_string();
+
+    // Remove VT escape sequences.
+    strip_ansi_escapes::strip_str(unescaped)
 }

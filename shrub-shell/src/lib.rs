@@ -18,7 +18,7 @@
 //! use shrub_shell::args::CommandLineArgs;
 //! use shrub_shell::config::{self, ConfigLoadBehavior};
 //!
-//! let args = CommandLineArgs::default_values();
+//! let args = CommandLineArgs::defaults();
 //! let config = config::load_config(ConfigLoadBehavior::Skip, None).into_config_or_log()?;
 //! let ui = config.to_ui_options(&args);
 //! assert!(!ui.disable_color);
@@ -34,7 +34,7 @@
 //! [`args::CommandLineArgs`] describes the options `shrub` accepts. They follow
 //! bash: `-c` runs a command string, a script path runs a file, and with
 //! neither the shell reads commands from standard input and is interactive on
-//! a terminal. [`args::InputBackendType`] selects the line editor.
+//! a terminal. [`args::InputBackendName`] selects the line editor.
 //!
 //! ## Configuration file
 //!

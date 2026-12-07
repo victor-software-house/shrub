@@ -25,7 +25,7 @@ pub enum PlatformError {
     ErrnoError(#[from] Errno),
 }
 
-impl From<Errno> for error::ErrorKind {
+impl From<Errno> for error::Failure {
     fn from(err: Errno) -> Self {
         PlatformError::ErrnoError(err).into()
     }

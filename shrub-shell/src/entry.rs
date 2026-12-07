@@ -31,7 +31,7 @@ use shrub_experimental_builtins::ShellBuilderExt as _;
 use tokio::runtime::Builder;
 use tokio::sync::Mutex;
 
-use crate::args::{CommandLineArgs, InputBackendType};
+use crate::args::{CommandLineArgs, InputBackendName};
 use crate::shrubctl::ShellBuilderShrubBuiltinExt as _;
 use crate::{bundled, config, error_formatter, events, productinfo};
 
@@ -240,7 +240,7 @@ async fn run_async(
     // Run with the selected input backend. Each branch instantiates the
     // concrete backend type and calls `run_in_shell`, preserving static
     // dispatch.
-    let default_backend = get_default_input_backend_type(&args);
+    let default_backend = default_input_backend_for(&args);
     let selected_backend = args.input_backend.unwrap_or(default_backend);
 
     // Build UI options by merging config file with CLI args.
@@ -252,39 +252,39 @@ async fn run_async(
 
     let result = match selected_backend {
         #[cfg(reedline_backend)]
-        InputBackendType::Reedline => {
+        InputBackendName::Reedline => {
             let mut input_backend =
                 shrub_interactive::ReedlineInputBackend::new(&ui_options, &shell);
             run_in_shell(&shell, args, &mut input_backend, &ui_options).await
         }
         #[cfg(not(reedline_backend))]
-        InputBackendType::Reedline => Err(shrub_interactive::ShellError::InputBackendNotSupported),
+        InputBackendName::Reedline => Err(shrub_interactive::ShellError::InputBackendNotSupported),
 
         #[cfg(basic_backend)]
-        InputBackendType::Basic => {
+        InputBackendName::Basic => {
             let mut input_backend = shrub_interactive::VtInputBackend::default().with_basic_style();
             input_backend.install_key_bindings(&mut *shell.lock().await);
             run_in_shell(&shell, args, &mut input_backend, &ui_options).await
         }
         #[cfg(not(basic_backend))]
-        InputBackendType::Basic => Err(shrub_interactive::ShellError::InputBackendNotSupported),
+        InputBackendName::Basic => Err(shrub_interactive::ShellError::InputBackendNotSupported),
 
         #[cfg(minimal_backend)]
-        InputBackendType::Minimal => {
+        InputBackendName::Minimal => {
             let mut input_backend = shrub_interactive::MinimalInputBackend;
             run_in_shell(&shell, args, &mut input_backend, &ui_options).await
         }
         #[cfg(not(minimal_backend))]
-        InputBackendType::Minimal => Err(shrub_interactive::ShellError::InputBackendNotSupported),
+        InputBackendName::Minimal => Err(shrub_interactive::ShellError::InputBackendNotSupported),
 
         #[cfg(vt_backend)]
-        InputBackendType::Vt => {
+        InputBackendName::Vt => {
             let mut input_backend = shrub_interactive::VtInputBackend::default();
             input_backend.install_key_bindings(&mut *shell.lock().await);
             run_in_shell(&shell, args, &mut input_backend, &ui_options).await
         }
         #[cfg(not(vt_backend))]
-        InputBackendType::Vt => Err(shrub_interactive::ShellError::InputBackendNotSupported),
+        InputBackendName::Vt => Err(shrub_interactive::ShellError::InputBackendNotSupported),
     };
 
     // Display any error that percolated up.
@@ -616,22 +616,22 @@ const fn new_error_behavior(args: &CommandLineArgs) -> error_formatter::Formatte
 compile_error!("no input backend is enabled that works on this target; enable `minimal`");
 
 /// Whether this build offers the given input backend; see `build.rs`.
-const fn is_input_backend_available(backend: InputBackendType) -> bool {
+const fn is_input_backend_available(backend: InputBackendName) -> bool {
     match backend {
-        InputBackendType::Reedline => cfg!(reedline_backend),
-        InputBackendType::Basic => cfg!(basic_backend),
-        InputBackendType::Minimal => cfg!(minimal_backend),
-        InputBackendType::Vt => cfg!(vt_backend),
+        InputBackendName::Reedline => cfg!(reedline_backend),
+        InputBackendName::Basic => cfg!(basic_backend),
+        InputBackendName::Minimal => cfg!(minimal_backend),
+        InputBackendName::Vt => cfg!(vt_backend),
     }
 }
 
-fn get_default_input_backend_type(args: &CommandLineArgs) -> InputBackendType {
+fn default_input_backend_for(args: &CommandLineArgs) -> InputBackendName {
     let input = if io::stdin().is_terminal() && args.will_read_commands_from_stdin() {
         CommandInput::Typed
     } else {
         CommandInput::Scripted
     };
-    default_input_backend_type(input)
+    default_input_backend(input)
 }
 
 /// Where the shell's commands come from, as far as choosing an input backend
@@ -652,8 +652,8 @@ enum CommandInput {
 /// # Arguments
 ///
 /// * `input` - Where the shell's commands come from.
-fn default_input_backend_type(input: CommandInput) -> InputBackendType {
-    use InputBackendType as B;
+fn default_input_backend(input: CommandInput) -> InputBackendName {
+    use InputBackendName as B;
 
     // If stdin isn't a terminal, then `reedline` doesn't do the right thing
     // (reference: https://github.com/nushell/reedline/issues/509), so it comes last.
@@ -1034,7 +1034,7 @@ mod tests {
     #[test]
     fn defaults_to_an_available_input_backend() {
         for input in [CommandInput::Typed, CommandInput::Scripted] {
-            let backend = default_input_backend_type(input);
+            let backend = default_input_backend(input);
             assert!(is_input_backend_available(backend), "{backend:?}");
         }
     }
@@ -1043,8 +1043,8 @@ mod tests {
     #[test]
     fn defaults_to_reedline_at_a_terminal() {
         assert_eq!(
-            default_input_backend_type(CommandInput::Typed),
-            InputBackendType::Reedline
+            default_input_backend(CommandInput::Typed),
+            InputBackendName::Reedline
         );
     }
 
@@ -1052,8 +1052,8 @@ mod tests {
     #[test]
     fn defaults_to_vt_at_a_terminal_without_reedline() {
         assert_eq!(
-            default_input_backend_type(CommandInput::Typed),
-            InputBackendType::Vt
+            default_input_backend(CommandInput::Typed),
+            InputBackendName::Vt
         );
     }
 
@@ -1061,8 +1061,8 @@ mod tests {
     #[test]
     fn defaults_to_minimal_away_from_a_terminal() {
         assert_eq!(
-            default_input_backend_type(CommandInput::Scripted),
-            InputBackendType::Minimal
+            default_input_backend(CommandInput::Scripted),
+            InputBackendName::Minimal
         );
     }
 }

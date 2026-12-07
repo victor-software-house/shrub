@@ -26,7 +26,7 @@ impl DirectoryLister for Fake {
             vec![ListedEntry {
                 name: "412.md".to_owned(),
                 is_dir: false,
-                line: "412.md  user  \"fix the login\"".to_owned(),
+                line: r#"412.md  user  "fix the login""#.to_owned(),
             }]
         })
     }
@@ -48,7 +48,7 @@ async fn output(listed: &Path, command: &str) -> Result<Vec<String>> {
     let script = format!("{command} > '{}'", out.path().display());
     let params = shell.default_exec_params();
     let result = shell
-        .run_string(&script, &shrub_core::SourceInfo::default(), &params)
+        .run_string(&script, &shrub_core::SourceOrigin::default(), &params)
         .await?;
     assert!(result.is_success(), "{command} failed");
     let text = fs::read_to_string(out.path())?;
@@ -61,7 +61,7 @@ async fn ls_prints_the_listers_lines_for_a_directory_it_answers_for() -> Result<
     let listed = suite.scenario("listed");
     let command = format!("ls '{}'", listed.path().display());
     let lines = output(listed.path(), &command).await?;
-    assert_eq!(lines, ["412.md  user  \"fix the login\""]);
+    assert_eq!(lines, [r#"412.md  user  "fix the login""#]);
     Ok(())
 }
 
@@ -88,7 +88,7 @@ async fn tree_prints_the_listers_lines_and_a_count() -> Result<()> {
         lines,
         [
             root.as_str(),
-            "└── 412.md  user  \"fix the login\"",
+            r#"└── 412.md  user  "fix the login""#,
             "",
             "0 directories, 1 file",
         ]
@@ -117,7 +117,7 @@ async fn ls_lists_mixed_operands_in_order_each_under_its_header() -> Result<()> 
             "plain.txt",
             "",
             second.as_str(),
-            "412.md  user  \"fix the login\""
+            r#"412.md  user  "fix the login""#
         ]
     );
     Ok(())

@@ -40,8 +40,8 @@ mod unix {
 
     #[cfg(feature = "winnow-parser")]
     fn parse_winnow_str(content: &str) -> Program {
-        use shrub_parser::{ParserOptions, SourceInfo, winnow_str};
-        winnow_str::parse_program(content, &ParserOptions::default(), &SourceInfo::default())
+        use shrub_parser::{ParserOptions, SourceName, winnow_str};
+        winnow_str::parse_program(content, &ParserOptions::default(), &SourceName::default())
             .unwrap()
     }
 

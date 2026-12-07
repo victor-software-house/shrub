@@ -48,19 +48,19 @@ impl PathExt for Path {
     }
 
     fn exists_and_is_block_device(&self) -> bool {
-        try_get_file_type(self).is_some_and(|ft| ft.is_block_device())
+        file_type_of(self).is_some_and(|ft| ft.is_block_device())
     }
 
     fn exists_and_is_char_device(&self) -> bool {
-        try_get_file_type(self).is_some_and(|ft| ft.is_char_device())
+        file_type_of(self).is_some_and(|ft| ft.is_char_device())
     }
 
     fn exists_and_is_fifo(&self) -> bool {
-        try_get_file_type(self).is_some_and(|ft: FileType| ft.is_fifo())
+        file_type_of(self).is_some_and(|ft: FileType| ft.is_fifo())
     }
 
     fn exists_and_is_socket(&self) -> bool {
-        try_get_file_type(self).is_some_and(|ft| ft.is_socket())
+        file_type_of(self).is_some_and(|ft| ft.is_socket())
     }
 
     fn exists_and_is_setgid(&self) -> bool {
@@ -87,7 +87,7 @@ impl PathExt for Path {
     }
 }
 
-fn try_get_file_type(path: &Path) -> Option<FileType> {
+fn file_type_of(path: &Path) -> Option<FileType> {
     path.metadata().map(|metadata| metadata.file_type()).ok()
 }
 
@@ -240,7 +240,7 @@ fn confstr(name: libc::c_int) -> Result<Option<OsString>, io::Error> {
 ///
 /// # Errors
 ///
-/// Returns [`crate::error::ErrorKind::IoError`] if `/dev/null` cannot be opened
+/// Returns [`crate::error::Failure::IoError`] if `/dev/null` cannot be opened
 /// for reading and writing.
 pub fn open_null_file() -> Result<File, error::Error> {
     let f = File::options().read(true).write(true).open("/dev/null")?;

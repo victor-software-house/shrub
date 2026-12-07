@@ -11,7 +11,7 @@ use crate::{Shell, ShellFd, error, extensions, sys};
 pub(super) fn setup_process_substitution(
     shell: &Shell<impl extensions::ShellExtensions>,
     params: &ExecutionParameters,
-    kind: &ast::ProcessSubstitutionKind,
+    kind: &ast::ProcessSubstitutionDirection,
     subshell_cmd: &ast::SubshellCommand,
 ) -> Result<(ShellFd, OpenFile), error::Error> {
     // TODO(execute): Don't execute synchronously!
@@ -27,11 +27,11 @@ pub(super) fn setup_process_substitution(
     let (reader, writer) = (reader.into(), writer.into());
 
     let target_file = match kind {
-        ast::ProcessSubstitutionKind::Read => {
+        ast::ProcessSubstitutionDirection::Read => {
             child_params.open_files.set_fd(OpenFiles::STDOUT_FD, writer);
             reader
         }
-        ast::ProcessSubstitutionKind::Write => {
+        ast::ProcessSubstitutionDirection::Write => {
             child_params.open_files.set_fd(OpenFiles::STDIN_FD, reader);
             writer
         }

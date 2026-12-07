@@ -34,7 +34,7 @@ async fn exec_with_a_missing_join_file_fails_without_reading_as_not_found() -> R
     let result = shell
         .run_string(
             "exec /bin/sh -c 'exit 3'",
-            &shrub_core::SourceInfo::default(),
+            &shrub_core::SourceOrigin::default(),
             &params,
         )
         .await;
@@ -80,7 +80,7 @@ async fn exec_with_process_limits_is_refused_and_the_shell_lives_on() -> Result<
     let result = shell
         .run_string(
             "exec /bin/sh -c 'exit 3'",
-            &shrub_core::SourceInfo::default(),
+            &shrub_core::SourceOrigin::default(),
             &params,
         )
         .await?;
@@ -109,7 +109,7 @@ async fn exec_with_a_process_limit_is_refused_and_the_shell_lives_on() -> Result
     let result = shell
         .run_string(
             "exec /bin/sh -c 'exit 3'",
-            &shrub_core::SourceInfo::default(),
+            &shrub_core::SourceOrigin::default(),
             &params,
         )
         .await?;

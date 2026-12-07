@@ -14,7 +14,7 @@
 //!
 //! ```
 //! use shrub_builtins::{BuiltinSet, ShellBuilderExt as _};
-//! use shrub_core::{ProfileLoadBehavior, RcLoadBehavior, Shell, SourceInfo};
+//! use shrub_core::{ProfileLoadBehavior, RcLoadBehavior, Shell, SourceOrigin};
 //!
 //! # use shrub_core::Error;
 //! # #[tokio::main(flavor = "current_thread")]
@@ -28,7 +28,7 @@
 //!
 //! let params = shell.default_exec_params();
 //! let result = shell
-//!     .run_string("true", &SourceInfo::from("quick start"), &params)
+//!     .run_string("true", &SourceOrigin::from("quick start"), &params)
 //!     .await?;
 //! assert!(result.is_success());
 //! # Ok(())

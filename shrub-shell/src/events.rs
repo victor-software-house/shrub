@@ -161,7 +161,7 @@ impl TraceEventConfig {
     ///
     /// # Errors
     ///
-    /// Returns [`shrub_core::ErrorKind::Unimplemented`] when the event was not
+    /// Returns [`shrub_core::Failure::Unimplemented`] when the event was not
     /// already enabled and tracing was never initialized or the filter cannot
     /// be reloaded.
     pub(crate) fn enable(&mut self, event: TraceEvent) -> Result<(), Error> {
@@ -177,7 +177,7 @@ impl TraceEventConfig {
     ///
     /// # Errors
     ///
-    /// Returns [`shrub_core::ErrorKind::Unimplemented`] when the event was
+    /// Returns [`shrub_core::Failure::Unimplemented`] when the event was
     /// enabled and tracing was never initialized or the filter cannot be
     /// reloaded.
     pub(crate) fn disable(&mut self, event: TraceEvent) -> Result<(), Error> {
@@ -191,13 +191,13 @@ impl TraceEventConfig {
 
     fn reload_filter(&self) -> Result<(), Error> {
         self.handle.as_ref().map_or_else(
-            || Err(shrub_core::ErrorKind::Unimplemented("tracing not initialized").into()),
+            || Err(shrub_core::Failure::Unimplemented("tracing not initialized").into()),
             |handle| {
                 if handle.reload(self.compose_filter()).is_ok() {
                     Ok(())
                 } else {
                     Err(
-                        shrub_core::ErrorKind::Unimplemented("failed to enable tracing events")
+                        shrub_core::Failure::Unimplemented("failed to enable tracing events")
                             .into(),
                     )
                 }
