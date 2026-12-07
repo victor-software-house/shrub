@@ -449,7 +449,10 @@ pub(crate) fn init_well_known_vars(
         ShellVariable::new(ShellValue::Dynamic {
             getter: |shell| {
                 ShellValue::indexed_array_from_strings(
-                    shell.last_pipeline_statuses().iter().map(|s| s.to_string()),
+                    shell
+                        .last_pipeline_statuses()
+                        .iter()
+                        .map(ToString::to_string),
                 )
             },
             setter: |_| (),
@@ -574,14 +577,13 @@ fn get_current_user_gids() -> Vec<u32> {
 
     // If the effective GID is present but not in the first position in the
     // list, then move it there.
-    if let Ok(gid) = sys::users::get_effective_gid() {
-        if let Some(index) = groups.iter().position(|&g| g == gid) {
-            if index > 0 {
-                // Move it to the front.
-                groups.remove(index);
-                groups.insert(0, gid);
-            }
-        }
+    if let Ok(gid) = sys::users::get_effective_gid()
+        && let Some(index) = groups.iter().position(|&g| g == gid)
+        && index > 0
+    {
+        // Move it to the front.
+        groups.remove(index);
+        groups.insert(0, gid);
     }
 
     groups
@@ -601,7 +603,7 @@ fn get_srandom_value(_shell: &dyn ShellState) -> ShellValue {
     str.into()
 }
 
-fn get_funcname_value(shell: &dyn ShellState) -> variables::ShellValue {
+fn get_funcname_value(shell: &dyn ShellState) -> ShellValue {
     let stack = shell.call_stack();
 
     if stack.iter_function_calls().next().is_none() {
@@ -615,11 +617,7 @@ fn get_funcname_value(shell: &dyn ShellState) -> variables::ShellValue {
                 FrameType::Function(func) => Some(func.function_name.as_str()),
                 FrameType::Script(script) => {
                     // Only include sourced scripts, not run scripts
-                    if matches!(script.call_type, ScriptCallType::Source) {
-                        Some("source")
-                    } else {
-                        None
-                    }
+                    matches!(script.call_type, ScriptCallType::Source).then_some("source")
                 }
                 FrameType::TrapHandler(_)
                 | FrameType::Eval
@@ -631,7 +629,7 @@ fn get_funcname_value(shell: &dyn ShellState) -> variables::ShellValue {
     }
 }
 
-fn get_bash_lineno_value(shell: &dyn ShellState) -> variables::ShellValue {
+fn get_bash_lineno_value(shell: &dyn ShellState) -> ShellValue {
     let stack = shell.call_stack();
 
     // BASH_LINENO[$i] contains the line number where FUNCNAME[$i] was called
@@ -645,17 +643,13 @@ fn get_bash_lineno_value(shell: &dyn ShellState) -> variables::ShellValue {
             .filter_map(|(frame_idx, frame)| match &frame.frame_type {
                 FrameType::Function(..) | FrameType::Script(..) => {
                     let caller_idx = frame_idx + 1;
-                    if caller_idx < stack.depth() {
+                    (caller_idx < stack.depth()).then(|| {
                         let caller_frame = &stack[caller_idx];
-                        Some(
-                            caller_frame
-                                .current_line()
-                                .unwrap_or(DEFAULT_LINENO)
-                                .to_string(),
-                        )
-                    } else {
-                        None
-                    }
+                        caller_frame
+                            .current_line()
+                            .unwrap_or(DEFAULT_LINENO)
+                            .to_string()
+                    })
                 }
                 FrameType::TrapHandler(_)
                 | FrameType::Eval
@@ -667,7 +661,7 @@ fn get_bash_lineno_value(shell: &dyn ShellState) -> variables::ShellValue {
     }
 }
 
-fn get_bash_source_value(shell: &dyn ShellState) -> variables::ShellValue {
+fn get_bash_source_value(shell: &dyn ShellState) -> ShellValue {
     let stack = shell.call_stack();
 
     if stack.iter_function_calls().next().is_none() {
@@ -686,11 +680,8 @@ fn get_bash_source_value(shell: &dyn ShellState) -> variables::ShellValue {
                 FrameType::Script(script) => {
                     // Only include sourced scripts (matching the "source" in
                     // FUNCNAME)
-                    if matches!(script.call_type, ScriptCallType::Source) {
-                        Some(script.source_info.source.clone())
-                    } else {
-                        None
-                    }
+                    matches!(script.call_type, ScriptCallType::Source)
+                        .then(|| script.source_info.source.clone())
                 }
                 FrameType::TrapHandler(_) | FrameType::Eval => None,
                 FrameType::CommandString | FrameType::InteractiveSession => None,
@@ -734,7 +725,7 @@ fn bash_args_suppressed(shell: &dyn ShellState) -> bool {
     !shell.options().enable_debugger && shell.call_stack().in_function()
 }
 
-fn get_bash_argc_value(shell: &dyn ShellState) -> variables::ShellValue {
+fn get_bash_argc_value(shell: &dyn ShellState) -> ShellValue {
     if bash_args_suppressed(shell) {
         return ShellValue::indexed_array_from_strs(&[]);
     }
@@ -748,7 +739,7 @@ fn get_bash_argc_value(shell: &dyn ShellState) -> variables::ShellValue {
         .into()
 }
 
-fn get_bash_argv_value(shell: &dyn ShellState) -> variables::ShellValue {
+fn get_bash_argv_value(shell: &dyn ShellState) -> ShellValue {
     if bash_args_suppressed(shell) {
         return ShellValue::indexed_array_from_strs(&[]);
     }
@@ -771,6 +762,6 @@ fn get_lineno(shell: &dyn ShellState) -> usize {
     shell
         .call_stack()
         .current_frame()
-        .and_then(|frame| frame.current_line())
+        .and_then(Frame::current_line)
         .unwrap_or(DEFAULT_LINENO)
 }

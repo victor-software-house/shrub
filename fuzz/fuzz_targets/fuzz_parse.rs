@@ -58,12 +58,12 @@ async fn parse_async(shell: shrub_core::Shell, input: String) -> Result<()> {
     //
     // Compare results.
     //
-    if our_parse_result.is_ok() != oracle_result.status.success() {
+    if our_parse_result.is_ok() == oracle_result.status.success() {
+        Ok(())
+    } else {
         Err(anyhow::anyhow!(
             "Mismatched parse results: {oracle_result:?} vs {our_parse_result:?}"
         ))
-    } else {
-        Ok(())
     }
 }
 

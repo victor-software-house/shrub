@@ -400,7 +400,7 @@ impl From<&ErrorKind> for results::ExecutionExitCode {
             ErrorKind::FunctionParseError(..) => Self::InvalidUsage,
             ErrorKind::TestCommandParseError(..) => Self::InvalidUsage,
             ErrorKind::FailedToExecuteCommand(..) => Self::CannotExecute,
-            ErrorKind::FunctionNameShadowsSpecialBuiltin { .. } => Self::InvalidUsage,
+            ErrorKind::FunctionNameShadowsSpecialBuiltin { name: _ } => Self::InvalidUsage,
             ErrorKind::IoError(io_err) => io_err.into(),
             ErrorKind::BuiltinError(inner, ..) => inner.as_exit_code(),
             _ => Self::GeneralError,
@@ -445,16 +445,19 @@ impl Error {
     }
 
     /// Returns whether or not this error is fatal.
+    #[must_use]
     pub const fn is_fatal(&self) -> bool {
         self.fatal
     }
 
     /// Returns a reference to the error kind.
+    #[must_use]
     pub fn kind(&self) -> &ErrorKind {
         &self.kind
     }
 
     /// Try to extract a reference to the underlying `std::io::Error`, if any.
+    #[must_use]
     pub fn as_io_error(&self) -> Option<&io::Error> {
         match &*self.kind {
             ErrorKind::IoError(io_err) => Some(io_err),

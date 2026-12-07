@@ -17,12 +17,12 @@ mod unix {
     use shrub_parser::Token;
     use shrub_parser::ast::Program;
 
-    fn uncached_tokenize(content: &str) -> Vec<shrub_parser::Token> {
+    fn uncached_tokenize(content: &str) -> Vec<Token> {
         shrub_parser::uncached_tokenize_str(content, &shrub_parser::TokenizerOptions::default())
             .unwrap()
     }
 
-    fn cacheable_tokenize(content: &str) -> Vec<shrub_parser::Token> {
+    fn cacheable_tokenize(content: &str) -> Vec<Token> {
         shrub_parser::tokenize_str_with_options(content, &shrub_parser::TokenizerOptions::default())
             .unwrap()
     }
@@ -100,19 +100,19 @@ backtick=`echo (nested parens)`
 ";
 
     // Extended test expression benchmarks - various patterns
-    #[allow(dead_code)]
+    #[expect(dead_code)]
     const EXTENDED_TEST_SIMPLE: &str = "[[ -f file.txt ]]";
-    #[allow(dead_code)]
+    #[expect(dead_code)]
     const EXTENDED_TEST_BINARY: &str = "[[ $a == $b ]]";
-    #[allow(dead_code)]
+    #[expect(dead_code)]
     const EXTENDED_TEST_REGEX: &str = "[[ $str =~ ^[0-9]+$ ]]";
-    #[allow(dead_code)]
+    #[expect(dead_code)]
     const EXTENDED_TEST_COMPLEX_REGEX: &str = "[[ $input =~ ^(foo|bar)[0-9]+(baz|qux)$ ]]";
-    #[allow(dead_code)]
+    #[expect(dead_code)]
     const EXTENDED_TEST_LOGICAL: &str = "[[ -f file.txt && -r file.txt || -w other.txt ]]";
-    #[allow(dead_code)]
+    #[expect(dead_code)]
     const EXTENDED_TEST_NESTED: &str = "[[ ( -f $file && -r $file ) || ( -d $dir && -x $dir ) ]]";
-    #[allow(dead_code)]
+    #[expect(dead_code)]
     const EXTENDED_TEST_COMPLEX: &str =
         "[[ ! ( $a -eq 5 && $b -gt 10 ) || ( $c =~ pattern && -f $file ) ]]";
 

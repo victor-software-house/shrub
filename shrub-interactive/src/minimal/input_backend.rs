@@ -10,7 +10,7 @@ use crate::{InputBackend, ShellError, completeness};
 pub struct MinimalInputBackend;
 
 impl InputBackend for MinimalInputBackend {
-    #[allow(
+    #[expect(
         clippy::unused_async_trait_impl,
         reason = "this backend reads synchronously; the trait is async for those that don't"
     )]

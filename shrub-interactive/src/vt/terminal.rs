@@ -87,7 +87,7 @@ impl<'a, T: Terminal> RawMode<'a, T> {
     /// # Arguments
     ///
     /// * `terminal` - The terminal to switch.
-    pub fn enable(terminal: &'a mut T) -> io::Result<Self> {
+    pub(super) fn enable(terminal: &'a mut T) -> io::Result<Self> {
         terminal.enable_raw_mode()?;
         Ok(Self {
             terminal,
@@ -96,7 +96,7 @@ impl<'a, T: Terminal> RawMode<'a, T> {
     }
 
     /// Restores the mode the terminal was in before.
-    pub fn restore(mut self) -> io::Result<()> {
+    pub(super) fn restore(mut self) -> io::Result<()> {
         self.terminal.disable_raw_mode()?;
         self.restored = true;
         Ok(())

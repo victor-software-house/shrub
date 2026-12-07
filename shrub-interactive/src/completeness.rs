@@ -17,7 +17,7 @@ use shrub_core::Shell;
 ///
 /// * `shell_ref` - The shell whose parsing options should be used.
 /// * `input` - The input accumulated so far.
-#[allow(dead_code)]
+#[expect(dead_code)]
 pub(crate) fn needs_more_input(
     shell_ref: &crate::ShellRef<impl shrub_core::ShellExtensions>,
     input: &str,
@@ -31,7 +31,7 @@ pub(crate) fn needs_more_input(
 }
 
 /// Returns whether more input is needed, given an already-acquired shell.
-#[allow(dead_code)]
+#[expect(dead_code)]
 fn needs_more_input_locked(shell: &Shell<impl shrub_core::ShellExtensions>, input: &str) -> bool {
     match shell.parse_string(input) {
         // Mid-token: unclosed quotes, unterminated here documents, and the
@@ -85,7 +85,7 @@ mod tests {
     use super::*;
 
     async fn test_shell() -> Shell<DefaultShellExtensions> {
-        shrub_core::Shell::builder().build().await.unwrap()
+        Shell::builder().build().await.unwrap()
     }
 
     #[tokio::test]

@@ -51,7 +51,10 @@ pub struct InteractiveOptions {
 fn read_prompt_commands<SE: shrub_core::ShellExtensions>(
     shell: &shrub_core::Shell<SE>,
 ) -> Vec<String> {
-    match shell.env_var("PROMPT_COMMAND").map(|var| var.value()) {
+    match shell
+        .env_var("PROMPT_COMMAND")
+        .map(shrub_core::ShellVariable::value)
+    {
         Some(shrub_core::ShellValue::String(cmd)) => vec![cmd.to_owned()],
         Some(shrub_core::ShellValue::IndexedArray(cmds)) => cmds.values().cloned().collect(),
         _ => vec![],
@@ -155,7 +158,7 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
                 }
                 InteractiveExecutionResult::Executed(shrub_core::ExecutionResult {
                     next_control_flow: ExecutionControlFlow::ReturnFromFunctionOrScript,
-                    ..
+                    exit_code: _,
                 }) => {
                     tracing::error!("return from non-function/script");
                 }
@@ -456,7 +459,7 @@ impl TerminalEnvironment for HostEnvironment {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::io;
@@ -470,7 +473,7 @@ mod tests {
     struct FailingInput;
 
     impl InputBackend for FailingInput {
-        #[allow(clippy::unused_async_trait_impl, reason = "a test double")]
+        #[expect(clippy::unused_async_trait_impl, reason = "a test double")]
         async fn read_line(
             &mut self,
             _shell: &crate::ShellRef<impl shrub_core::ShellExtensions>,

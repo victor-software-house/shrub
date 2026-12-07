@@ -115,10 +115,10 @@ enum ProcessCommand {
 impl Command for ShrubCtlCommand {
     type Error = shrub_core::Error;
 
-    async fn execute<SE: shrub_core::ShellExtensions>(
+    async fn execute<SE: ShellExtensions>(
         &self,
         mut context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         match &self.command_group {
             CommandGroup::Call(call) => call.execute(&context),
             CommandGroup::Complete(complete) => complete.execute(&mut context).await,
@@ -131,8 +131,8 @@ impl Command for ShrubCtlCommand {
 impl CallCommand {
     fn execute(
         &self,
-        context: &shrub_core::ExecutionContext<'_, impl shrub_core::ShellExtensions>,
-    ) -> Result<shrub_core::ExecutionResult, shrub_core::Error> {
+        context: &shrub_core::ExecutionContext<'_, impl ShellExtensions>,
+    ) -> Result<ExecutionResult, shrub_core::Error> {
         match self {
             Self::ShowCallStack { detailed } => {
                 let stack = context.shell.call_stack();
@@ -152,8 +152,8 @@ impl CallCommand {
 impl CompleteCommand {
     async fn execute(
         &self,
-        context: &mut shrub_core::ExecutionContext<'_, impl shrub_core::ShellExtensions>,
-    ) -> Result<shrub_core::ExecutionResult, shrub_core::Error> {
+        context: &mut shrub_core::ExecutionContext<'_, impl ShellExtensions>,
+    ) -> Result<ExecutionResult, shrub_core::Error> {
         match self {
             Self::Line { cursor_index, line } => {
                 let completions = context
@@ -172,8 +172,8 @@ impl CompleteCommand {
 impl EventsCommand {
     fn execute(
         &self,
-        context: &shrub_core::ExecutionContext<'_, impl shrub_core::ShellExtensions>,
-    ) -> Result<shrub_core::ExecutionResult, shrub_core::Error> {
+        context: &shrub_core::ExecutionContext<'_, impl ShellExtensions>,
+    ) -> Result<ExecutionResult, shrub_core::Error> {
         let event_config = entry::get_event_config();
 
         let mut event_config = event_config.try_lock().map_err(|_| {
@@ -194,7 +194,7 @@ impl EventsCommand {
                 Self::Disable { event } => event_config.disable(*event)?,
             }
 
-            Ok(shrub_core::ExecutionResult::success())
+            Ok(ExecutionResult::success())
         } else {
             Err(shrub_core::ErrorKind::Unimplemented("event configuration not initialized").into())
         }
@@ -204,8 +204,8 @@ impl EventsCommand {
 impl ProcessCommand {
     fn execute(
         &self,
-        context: &shrub_core::ExecutionContext<'_, impl shrub_core::ShellExtensions>,
-    ) -> Result<shrub_core::ExecutionResult, shrub_core::Error> {
+        context: &shrub_core::ExecutionContext<'_, impl ShellExtensions>,
+    ) -> Result<ExecutionResult, shrub_core::Error> {
         match self {
             Self::ShowProcessId => {
                 writeln!(context.stdout(), "{}", process::id())?;

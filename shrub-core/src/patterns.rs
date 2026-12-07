@@ -19,7 +19,7 @@ pub(crate) enum PatternPiece {
 }
 
 impl PatternPiece {
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         match self {
             Self::Pattern(s) => s,
             Self::Literal(s) => s,
@@ -48,7 +48,7 @@ pub(crate) enum PatternExpansionResult {
 
 impl PatternExpansionResult {
     /// Returns the expansion results, regardless of variant.
-    pub fn into_paths(self) -> Vec<String> {
+    pub(crate) fn into_paths(self) -> Vec<String> {
         match self {
             Self::NoGlob => vec![],
             Self::Expanded(paths) => paths,
@@ -56,7 +56,7 @@ impl PatternExpansionResult {
     }
 
     /// Returns true if glob expansion was attempted but produced no results.
-    pub const fn is_unmatched_glob(&self) -> bool {
+    pub(crate) const fn is_unmatched_glob(&self) -> bool {
         matches!(self, Self::Expanded(paths) if paths.is_empty())
     }
 }
@@ -152,6 +152,7 @@ impl Pattern {
     }
 
     /// Returns whether or not the pattern is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.pieces.iter().all(|p| p.as_str().is_empty())
     }
@@ -195,7 +196,7 @@ impl Pattern {
             matches!(piece, PatternPiece::Pattern(_))
                 && requires_expansion(piece.as_str(), self.enable_extended_globbing)
         }) {
-            let concatenated: String = self.pieces.iter().map(|piece| piece.as_str()).collect();
+            let concatenated: String = self.pieces.iter().map(PatternPiece::as_str).collect();
 
             if let Some(filter) = path_filter
                 && !filter(Path::new(&concatenated))
@@ -239,7 +240,7 @@ impl Pattern {
         // also recognized. The platform-specific logic lives in
         // `sys::fs::pattern_path_root`.
         let absolute_root = components.first().and_then(|first_component| {
-            let flattened: String = first_component.iter().map(|p| p.as_str()).collect();
+            let flattened: String = first_component.iter().map(PatternPiece::as_str).collect();
             sys::fs::pattern_path_root(&flattened)
         });
 
@@ -274,7 +275,7 @@ impl Pattern {
             }) {
                 let flattened = component
                     .iter()
-                    .map(|piece| piece.as_str())
+                    .map(PatternPiece::as_str)
                     .collect::<String>();
                 paths_so_far.retain_mut(|p| {
                     sys::fs::push_path_for_pattern(p, &flattened);
@@ -323,7 +324,7 @@ impl Pattern {
                     .read_dir()
                     .map_or_else(|_| vec![], |dir| dir.into_iter().collect())
                     .into_iter()
-                    .filter_map(|result| result.ok())
+                    .filter_map(Result::ok)
                     .filter(matches_regex)
                     .filter(matches_dotfile_policy)
                     .map(|entry| entry.path())
@@ -488,7 +489,7 @@ pub(crate) fn remove_largest_matching_prefix<'a>(
         let indices = s.char_indices().rev();
         let mut last_idx = s.len();
 
-        #[allow(
+        #[expect(
             clippy::string_slice,
             reason = "because we get the indices from char_indices()"
         )]
@@ -519,7 +520,7 @@ pub(crate) fn remove_smallest_matching_prefix<'a>(
         let re = pattern.to_regex(true, true)?;
         let mut indices = s.char_indices();
 
-        #[allow(
+        #[expect(
             clippy::string_slice,
             reason = "because we get the indices from char_indices()"
         )]
@@ -547,7 +548,7 @@ pub(crate) fn remove_largest_matching_suffix<'a>(
 ) -> Result<&'a str, error::Error> {
     if let Some(pattern) = pattern {
         let re = pattern.to_regex(true, true)?;
-        #[allow(
+        #[expect(
             clippy::string_slice,
             reason = "because we get the indices from char_indices()"
         )]
@@ -574,7 +575,7 @@ pub(crate) fn remove_smallest_matching_suffix<'a>(
 ) -> Result<&'a str, error::Error> {
     if let Some(pattern) = pattern {
         let re = pattern.to_regex(true, true)?;
-        #[allow(
+        #[expect(
             clippy::string_slice,
             reason = "because we get the indices from char_indices()"
         )]

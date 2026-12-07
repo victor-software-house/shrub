@@ -16,7 +16,7 @@ impl builtins::Command for ContinueCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         _context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         // If specified, which_loop needs to be positive.
         if self.which_loop <= 0 {
             return Ok(ExecutionExitCode::InvalidUsage.into());

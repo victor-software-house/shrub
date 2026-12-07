@@ -16,10 +16,19 @@ impl builtins::Command for BgCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let mut exit_code = ExecutionResult::success();
 
-        if !self.job_specs.is_empty() {
+        if self.job_specs.is_empty() {
+            if let Some(job) = context.shell.jobs_mut().current_job_mut() {
+                let running = running_job_id(job);
+                job.move_to_background()?;
+                warn_if_running(&context, running)?;
+            } else {
+                writeln!(context.stderr(), "{}: no current job", context.command_name)?;
+                exit_code = ExecutionResult::general_error();
+            }
+        } else {
             for job_spec in &self.job_specs {
                 if let Some(job) = context.shell.jobs_mut().resolve_job_spec(job_spec) {
                     let running = running_job_id(job);
@@ -34,15 +43,6 @@ impl builtins::Command for BgCommand {
                     )?;
                     exit_code = ExecutionResult::general_error();
                 }
-            }
-        } else {
-            if let Some(job) = context.shell.jobs_mut().current_job_mut() {
-                let running = running_job_id(job);
-                job.move_to_background()?;
-                warn_if_running(&context, running)?;
-            } else {
-                writeln!(context.stderr(), "{}: no current job", context.command_name)?;
-                exit_code = ExecutionResult::general_error();
             }
         }
 

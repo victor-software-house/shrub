@@ -69,6 +69,7 @@ impl TrapSignal {
 
     /// Converts [`TrapSignal`] into its corresponding signal name as a
     /// [`&'static str`](str)
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Signal(s) => s.as_str(),
@@ -136,7 +137,7 @@ impl TryFrom<i32> for TrapSignal {
 impl TryFrom<&str> for TrapSignal {
     type Error = error::Error;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        #[allow(unused_mut, reason = "only mutated on some platforms")]
+        #[expect(unused_mut, reason = "only mutated on some platforms")]
         let mut s = value.to_ascii_uppercase();
 
         Ok(match s.as_str() {
@@ -205,11 +206,13 @@ impl TrapHandlerConfig {
     /// # Arguments
     ///
     /// * `signal_type` - The type of signal to get the handler for.
+    #[must_use]
     pub fn get_handler(&self, signal_type: TrapSignal) -> Option<&TrapHandler> {
         self.handlers.get(&signal_type)
     }
 
     /// Returns whether a handler is registered for the given signal.
+    #[must_use]
     pub fn handles(&self, signal_type: TrapSignal) -> bool {
         self.handlers.contains_key(&signal_type)
     }

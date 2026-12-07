@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
-#[allow(unused_imports, reason = "not all builtins are used in all configs")]
+#[expect(unused_imports, reason = "not all builtins are used in all configs")]
 use shrub_core::builtins::{self, builtin, decl_builtin, raw_arg_builtin, simple_builtin};
 
-#[allow(clippy::wildcard_imports)]
+#[expect(clippy::wildcard_imports)]
 use super::*;
 
 /// Identifies well-known sets of builtins.
@@ -21,7 +21,8 @@ pub enum BuiltinSet {
 /// # Arguments
 ///
 /// * `set` - The set of built-ins to return.
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines)]
+#[must_use]
 pub fn default_builtins<SE: shrub_core::ShellExtensions>(
     set: BuiltinSet,
 ) -> HashMap<String, builtins::Registration<SE>> {

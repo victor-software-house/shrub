@@ -16,12 +16,12 @@ use shrub_process::{Group, Spawn, Spawned, Terminal};
 
 use crate::extensions::{self, ShellExtensions};
 use crate::interp::{self, Execute, ProcessGroupPolicy};
-use crate::openfiles::{self, OpenFile, OpenFiles};
+use crate::openfiles::{OpenFile, OpenFiles};
 use crate::results::ExecutionSpawnResult;
 use crate::{
     ErrorKind, ExecutionControlFlow, ExecutionExitCode, ExecutionParameters, ExecutionResult,
-    Shell, ShellFd, builtins, commands, env, error, escape, functions, options, pathsearch,
-    processes, sys, trace_categories, traps, variables,
+    Shell, ShellFd, builtins, env, error, escape, functions, options, pathsearch, processes, sys,
+    trace_categories, traps, variables,
 };
 
 /// Encapsulates the result of waiting for a command to complete.
@@ -44,16 +44,19 @@ pub struct ExecutionContext<'a, SE: ShellExtensions = extensions::DefaultShellEx
 
 impl<SE: ShellExtensions> ExecutionContext<'_, SE> {
     /// Returns the standard input file; usable with `write!` et al.
+    #[must_use]
     pub fn stdin(&self) -> impl Read + 'static {
         self.params.stdin(self.shell)
     }
 
     /// Returns the standard output file; usable with `write!` et al.
+    #[must_use]
     pub fn stdout(&self) -> impl Write + 'static {
         self.params.stdout(self.shell)
     }
 
     /// Returns the standard error file; usable with `write!` et al.
+    #[must_use]
     pub fn stderr(&self) -> impl Write + 'static {
         self.params.stderr(self.shell)
     }
@@ -64,12 +67,13 @@ impl<SE: ShellExtensions> ExecutionContext<'_, SE> {
     /// # Arguments
     ///
     /// * `fd` - The file descriptor number to retrieve.
-    pub fn try_fd(&self, fd: ShellFd) -> Option<openfiles::OpenFile> {
+    #[must_use]
+    pub fn try_fd(&self, fd: ShellFd) -> Option<OpenFile> {
         self.params.try_fd(self.shell, fd)
     }
 
     /// Iterates over all open file descriptors.
-    pub fn iter_fds(&self) -> impl Iterator<Item = (ShellFd, openfiles::OpenFile)> {
+    pub fn iter_fds(&self) -> impl Iterator<Item = (ShellFd, OpenFile)> {
         self.params.iter_fds(self.shell)
     }
 }
@@ -131,7 +135,7 @@ impl CommandArg {
 }
 
 /// Encapsulates a possibly-owned reference to a `Shell` for command execution.
-pub enum ShellForCommand<'a, SE: extensions::ShellExtensions> {
+pub enum ShellForCommand<'a, SE: ShellExtensions> {
     /// The command is run in the same shell as its parent; the provided
     /// mutable reference allows modifying the parent shell.
     ParentShell(&'a mut Shell<SE>),
@@ -144,22 +148,22 @@ pub enum ShellForCommand<'a, SE: extensions::ShellExtensions> {
     },
 }
 
-impl<SE: extensions::ShellExtensions> Deref for ShellForCommand<'_, SE> {
+impl<SE: ShellExtensions> Deref for ShellForCommand<'_, SE> {
     type Target = Shell<SE>;
 
     fn deref(&self) -> &Self::Target {
         match self {
             ShellForCommand::ParentShell(shell) => shell,
-            ShellForCommand::OwnedShell { target, .. } => target,
+            ShellForCommand::OwnedShell { target, parent: _ } => target,
         }
     }
 }
 
-impl<SE: extensions::ShellExtensions> DerefMut for ShellForCommand<'_, SE> {
+impl<SE: ShellExtensions> DerefMut for ShellForCommand<'_, SE> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         match self {
             ShellForCommand::ParentShell(shell) => shell,
-            ShellForCommand::OwnedShell { target, .. } => target,
+            ShellForCommand::OwnedShell { target, parent: _ } => target,
         }
     }
 }
@@ -188,7 +192,7 @@ impl<SE: extensions::ShellExtensions> DerefMut for ShellForCommand<'_, SE> {
 /// child, [`error::ErrorKind::NotSupportedOnThisPlatform`] when there is one.
 /// A setup step the platform cannot take fails the spawn, in
 /// [`shrub_process::spawn`] or [`shrub_process::exec`].
-pub fn compose_spawn<S: AsRef<OsStr>, SE: extensions::ShellExtensions>(
+pub fn compose_spawn<S: AsRef<OsStr>, SE: ShellExtensions>(
     context: &ExecutionContext<'_, SE>,
     command_name: &str,
     argv0: &str,
@@ -272,20 +276,21 @@ pub fn compose_spawn<S: AsRef<OsStr>, SE: extensions::ShellExtensions>(
 /// The error for a [`shrub_process`] spawn or exec of `command_name` that
 /// failed with `error`, where the cgroup or the working directory are not to
 /// blame.
+#[must_use]
 pub fn process_error(command_name: String, error: shrub_process::Error) -> error::Error {
     match error {
         shrub_process::Error::Unsupported(step) => {
-            error::ErrorKind::NotSupportedOnThisPlatform(step).into()
+            ErrorKind::NotSupportedOnThisPlatform(step).into()
         }
-        shrub_process::Error::FdMapping => error::ErrorKind::ChildCreationFailure.into(),
+        shrub_process::Error::FdMapping => ErrorKind::ChildCreationFailure.into(),
         shrub_process::Error::Spawn(error) => {
-            error::ErrorKind::FailedToExecuteCommand(command_name, error).into()
+            ErrorKind::FailedToExecuteCommand(command_name, error).into()
         }
     }
 }
 
 pub(crate) async fn on_preexecute(
-    cmd: &mut commands::SimpleCommand<'_, impl extensions::ShellExtensions>,
+    cmd: &mut SimpleCommand<'_, impl ShellExtensions>,
 ) -> Result<(), error::Error> {
     // Set BASH_COMMAND before invoking the DEBUG trap (and generally before
     // executing commands).
@@ -328,7 +333,7 @@ fn format_command_args(args: &[CommandArg]) -> String {
 }
 
 /// Represents a simple command to be executed.
-pub struct SimpleCommand<'a, SE: extensions::ShellExtensions> {
+pub struct SimpleCommand<'a, SE: ShellExtensions> {
     /// The shell to run the command in.
     shell: ShellForCommand<'a, SE>,
 
@@ -359,7 +364,7 @@ pub struct SimpleCommand<'a, SE: extensions::ShellExtensions> {
     pub argv0: Option<String>,
 }
 
-impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
+impl<'a, SE: ShellExtensions> SimpleCommand<'a, SE> {
     /// Creates a new `SimpleCommand` instance.
     ///
     /// # Arguments
@@ -419,32 +424,37 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
                 .as_ref()
                 .is_some_and(|r| !r.disabled && r.special_builtin)
         {
-            #[allow(clippy::unwrap_used, reason = "we just checked that builtin is Some")]
+            #[expect(clippy::unwrap_used, reason = "we just checked that builtin is Some")]
             let builtin = builtin.unwrap();
             return self.execute_via_builtin(builtin).await;
         }
 
         // Assuming we weren't requested not to do so, check if it's the name of
         // a shell function.
-        if self.use_functions {
-            if let Some(func_registration) =
+        if self.use_functions
+            && let Some(func_registration) =
                 self.shell.funcs().get(self.command_name.as_str()).cloned()
-            {
-                return self.execute_via_function(func_registration).await;
-            }
+        {
+            return self.execute_via_function(func_registration).await;
         }
 
         // If we haven't yet resolved the command name and found a builtin
         // that's not disabled, then invoke it.
-        if let Some(builtin) = builtin {
-            if !builtin.disabled {
-                return self.execute_via_builtin(builtin).await;
-            }
+        if let Some(builtin) = builtin
+            && !builtin.disabled
+        {
+            return self.execute_via_builtin(builtin).await;
         }
 
         // We still haven't found a command to invoke. We'll need to look for an
         // external command.
-        if !sys::fs::contains_path_separator(&self.command_name) {
+        if sys::fs::contains_path_separator(&self.command_name) {
+            let command_name = sys::fs::resolve_executable_path(
+                PathBuf::from(&self.command_name),
+                self.shell.working_dir(),
+            );
+            self.execute_via_external(command_name.as_path())
+        } else {
             // All else failed; if we were given path directories to search,
             // look through them for a match. Otherwise, use our
             // default search logic.
@@ -465,12 +475,6 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
 
                 Err(ErrorKind::CommandNotFound(self.command_name).into())
             }
-        } else {
-            let command_name = sys::fs::resolve_executable_path(
-                PathBuf::from(&self.command_name),
-                self.shell.working_dir(),
-            );
-            self.execute_via_external(command_name.as_path())
         }
     }
 
@@ -485,7 +489,7 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
         builtin: builtins::Registration<SE>,
     ) -> Result<ExecutionSpawnResult, error::Error> {
         match self.shell {
-            ShellForCommand::OwnedShell { target, .. } => {
+            ShellForCommand::OwnedShell { target, parent: _ } => {
                 Ok(Self::execute_via_builtin_in_owned_shell(
                     *target,
                     self.params,
@@ -560,7 +564,7 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
         func_registration: functions::Registration,
     ) -> Result<ExecutionSpawnResult, error::Error> {
         match self.shell {
-            ShellForCommand::OwnedShell { target, .. } => {
+            ShellForCommand::OwnedShell { target, parent: _ } => {
                 Ok(Self::execute_via_function_in_owned_shell(
                     *target,
                     self.params,
@@ -680,7 +684,7 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
 }
 
 pub(crate) fn execute_external_command(
-    context: ExecutionContext<'_, impl extensions::ShellExtensions>,
+    context: ExecutionContext<'_, impl ShellExtensions>,
     executable_path: &str,
     process_group_id: Option<i32>,
     argv0_override: Option<&str>,
@@ -701,7 +705,7 @@ pub(crate) fn execute_external_command(
     // Before we lose ownership of the open files, figure out if stdin will be a
     // terminal.
     let child_stdin_is_terminal = context
-        .try_fd(openfiles::OpenFiles::STDIN_FD)
+        .try_fd(OpenFiles::STDIN_FD)
         .is_some_and(|f| f.is_terminal());
 
     // Figure out if we should be setting up a new process group.
@@ -780,13 +784,14 @@ pub(crate) fn execute_external_command(
 /// [`std::io::ErrorKind::NotFound`] because the cgroup that `options` name in
 /// [`options::SpawnOptions::cgroup_procs`] is gone, or `None` when it is not;
 /// see [`shrub_process::missing_cgroup`].
+#[must_use]
 pub fn missing_cgroup(options: &options::RuntimeOptions) -> Option<io::Error> {
     shrub_process::missing_cgroup(&options.spawn)
 }
 
 /// The error for an external command whose spawn failed with `spawn_err`.
 fn spawn_error(
-    context: ExecutionContext<'_, impl extensions::ShellExtensions>,
+    context: ExecutionContext<'_, impl ShellExtensions>,
     spawn_err: shrub_process::Error,
 ) -> error::Error {
     let not_found = matches!(
@@ -798,15 +803,15 @@ fn spawn_error(
     }
 
     if let Some(missing) = missing_cgroup(context.shell.options()) {
-        error::ErrorKind::FailedToExecuteCommand(context.command_name, missing).into()
+        ErrorKind::FailedToExecuteCommand(context.command_name, missing).into()
     } else if !context.shell.working_dir().exists() {
-        error::ErrorKind::WorkingDirMissing(context.shell.working_dir().to_owned()).into()
+        ErrorKind::WorkingDirMissing(context.shell.working_dir().to_owned()).into()
     } else {
-        error::ErrorKind::CommandNotFound(context.command_name).into()
+        ErrorKind::CommandNotFound(context.command_name).into()
     }
 }
 
-async fn execute_builtin_command<SE: extensions::ShellExtensions>(
+async fn execute_builtin_command<SE: ShellExtensions>(
     builtin: &builtins::Registration<SE>,
     context: ExecutionContext<'_, SE>,
     args: Vec<CommandArg>,
@@ -820,10 +825,10 @@ async fn execute_builtin_command<SE: extensions::ShellExtensions>(
         Err(e) => {
             // Broken pipe errors should silently return the appropriate exit
             // code
-            if let Some(io_err) = e.as_io_error() {
-                if io_err.kind() == io::ErrorKind::BrokenPipe {
-                    return Ok(ExecutionExitCode::from(io_err).into());
-                }
+            if let Some(io_err) = e.as_io_error()
+                && io_err.kind() == io::ErrorKind::BrokenPipe
+            {
+                return Ok(ExecutionExitCode::from(io_err).into());
             }
 
             Err(if mark_errors_fatal { e.into_fatal() } else { e })
@@ -833,7 +838,7 @@ async fn execute_builtin_command<SE: extensions::ShellExtensions>(
 
 pub(crate) async fn invoke_shell_function(
     function: functions::Registration,
-    mut context: ExecutionContext<'_, impl extensions::ShellExtensions>,
+    mut context: ExecutionContext<'_, impl ShellExtensions>,
     args: &[CommandArg],
 ) -> Result<ExecutionSpawnResult, error::Error> {
     let ast::FunctionBody(body, redirects) = &function.definition().body;
@@ -845,7 +850,7 @@ pub(crate) async fn invoke_shell_function(
         }
     }
 
-    let positional_args = args.iter().map(|a| a.to_string());
+    let positional_args = args.iter().map(ToString::to_string);
 
     // Enter the function; it's left however its body ends, even if it's
     // cancelled.
@@ -870,7 +875,8 @@ pub(crate) async fn invoke_shell_function(
 
     // Handle control-flow.
     match result.next_control_flow {
-        ExecutionControlFlow::BreakLoop { .. } | ExecutionControlFlow::ContinueLoop { .. } => {
+        ExecutionControlFlow::BreakLoop { levels: _ }
+        | ExecutionControlFlow::ContinueLoop { levels: _ } => {
             return error::unimp("break or continue returned from function invocation");
         }
         ExecutionControlFlow::ReturnFromFunctionOrScript => {
@@ -884,7 +890,7 @@ pub(crate) async fn invoke_shell_function(
 }
 
 pub(crate) async fn invoke_command_in_subshell_and_get_output(
-    shell: &mut Shell<impl extensions::ShellExtensions>,
+    shell: &mut Shell<impl ShellExtensions>,
     params: &ExecutionParameters,
     s: String,
 ) -> Result<String, error::Error> {
@@ -929,7 +935,7 @@ pub(crate) async fn invoke_command_in_subshell_and_get_output(
 }
 
 async fn run_substitution_command(
-    mut shell: Shell<impl extensions::ShellExtensions>,
+    mut shell: Shell<impl ShellExtensions>,
     mut params: ExecutionParameters,
     command: String,
 ) -> Result<ExecutionResult, error::Error> {
@@ -939,12 +945,12 @@ async fn run_substitution_command(
     // Check for a command that is only an input redirection ("< file").
     // If detected, emulate `cat file` to stdout and return immediately.
     // If we failed to parse, then we'll fall below and handle it there.
-    if let Ok(program) = &parse_result {
-        if let Some(redir) = try_unwrap_bare_input_redir_program(program) {
-            interp::setup_redirect(&mut shell, &mut params, redir).await?;
-            io::copy(&mut params.stdin(&shell), &mut params.stdout(&shell))?;
-            return Ok(ExecutionResult::new(0));
-        }
+    if let Ok(program) = &parse_result
+        && let Some(redir) = try_unwrap_bare_input_redir_program(program)
+    {
+        interp::setup_redirect(&mut shell, &mut params, redir).await?;
+        io::copy(&mut params.stdin(&shell), &mut params.stdout(&shell))?;
+        return Ok(ExecutionResult::new(0));
     }
 
     // TODO(source-info): review this
@@ -1004,7 +1010,7 @@ fn try_unwrap_bare_input_redir_program(program: &ast::Program) -> Option<&ast::I
             fd,
             ast::IoFileRedirectKind::Read,
             ast::IoFileRedirectTarget::Filename(..),
-        ) if fd.is_none_or(|fd| fd == openfiles::OpenFiles::STDIN_FD) => Some(redir),
+        ) if fd.is_none_or(|fd| fd == OpenFiles::STDIN_FD) => Some(redir),
         _ => None,
     }
 }

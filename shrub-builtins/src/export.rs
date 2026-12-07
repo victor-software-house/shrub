@@ -42,7 +42,7 @@ impl builtins::Command for ExportCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         mut context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         if self.declarations.is_empty() {
             display_all_exported_vars(&context)?;
             return Ok(ExecutionResult::success());
@@ -109,7 +109,7 @@ impl ExportCommand {
                     ast::AssignmentValue::Array(a) => {
                         variables::ShellValueLiteral::Array(variables::ArrayLiteral(
                             a.iter()
-                                .map(|(k, v)| (k.as_ref().map(|k| k.flatten()), v.flatten()))
+                                .map(|(k, v)| (k.as_ref().map(ast::Word::flatten), v.flatten()))
                                 .collect(),
                         ))
                     }

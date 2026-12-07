@@ -616,7 +616,7 @@ complete -F _test_comp mycmd
 // Tab at the cursor.
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines)]
 async fn completion_function_args_match_bash() -> Result<()> {
     check_completion_function_args(&[
         ("mycmd aa|", "$2=<aa> $3=<mycmd> CWORD=1 WORDS=<mycmd,aa>"),
@@ -730,7 +730,7 @@ async fn completion_function_args_match_bash() -> Result<()> {
 /// doesn't.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "TODO(completions): group $(...), ${...}, and `...` in COMP_WORDS"]
-#[allow(
+#[expect(
     clippy::literal_string_with_formatting_args,
     reason = "the inputs are shell syntax"
 )]
@@ -798,10 +798,10 @@ async fn completion_function_args_match_bash_in_command_sequences() -> Result<()
 #[tokio::test(flavor = "multi_thread")]
 async fn completion_position_must_be_char_boundary() -> Result<()> {
     let mut test_shell = TestShell::new().await?;
-    assert!(test_shell.complete_end_of_line_full("ls é").await.is_ok());
+    test_shell.complete_end_of_line_full("ls é").await.unwrap();
     // Inside the multi-byte `é`, or past the end of the line.
-    assert!(test_shell.complete("ls é", 4).await.is_err());
-    assert!(test_shell.complete("ls", 3).await.is_err());
+    test_shell.complete("ls é", 4).await.unwrap_err();
+    test_shell.complete("ls", 3).await.unwrap_err();
 
     Ok(())
 }

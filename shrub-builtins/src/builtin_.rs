@@ -20,7 +20,7 @@ impl builtins::Command for BuiltinCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         mut context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         if self.args.is_empty() {
             return Ok(ExecutionResult::success());
         }

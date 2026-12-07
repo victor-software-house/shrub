@@ -117,7 +117,7 @@ pub(crate) enum BindError {
 
 impl shrub_core::BuiltinError for BindError {}
 
-impl From<&BindError> for shrub_core::ExecutionExitCode {
+impl From<&BindError> for ExecutionExitCode {
     fn from(_err: &BindError) -> Self {
         Self::GeneralError
     }
@@ -129,7 +129,7 @@ impl builtins::Command for BindCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         if let Some(key_bindings) = context.shell.key_bindings() {
             Ok(self.execute_impl(key_bindings, &context).await?)
         } else {
@@ -145,7 +145,7 @@ impl builtins::Command for BindCommand {
 }
 
 impl BindCommand {
-    #[allow(clippy::too_many_lines)]
+    #[expect(clippy::too_many_lines)]
     async fn execute_impl(
         &self,
         bindings: &Arc<Mutex<dyn interfaces::KeyBindings>>,
@@ -154,7 +154,7 @@ impl BindCommand {
         let mut bindings = bindings.lock().await;
 
         if self.list_funcs {
-            for func in interfaces::InputFunction::iter() {
+            for func in InputFunction::iter() {
                 writeln!(context.stdout(), "{func}")?;
             }
         }
@@ -210,16 +210,15 @@ impl BindCommand {
         if let Some(func_str) = &self.query_func_bindings {
             let seqs = find_key_seqs_bound_to_function(&*bindings, func_str)?;
 
-            if !seqs.is_empty() {
-                writeln!(
-                    context.stdout(),
-                    "{func_str} can be invoked via {}.",
-                    seqs.iter().map(|seq| std::format!("\"{seq}\"")).join(", ")
-                )?;
-            } else {
+            if seqs.is_empty() {
                 writeln!(context.stdout(), "{func_str} is not bound to any keys.")?;
                 return Ok(ExecutionResult::general_error());
             }
+            writeln!(
+                context.stdout(),
+                "{func_str} can be invoked via {}.",
+                seqs.iter().map(|seq| std::format!("\"{seq}\"")).join(", ")
+            )?;
         }
 
         if let Some(func_str) = &self.remove_func_bindings {
@@ -250,7 +249,7 @@ impl BindCommand {
         }
 
         if !self.key_seq_bindings.is_empty() {
-            if self.keymap.as_ref().is_some_and(|k| k.is_vi()) {
+            if self.keymap.as_ref().is_some_and(BindKeyMap::is_vi) {
                 // NOTE(vi): Quietly ignore since we don't support vi mode.
                 return Ok(ExecutionResult::success());
             }
@@ -262,7 +261,7 @@ impl BindCommand {
         }
 
         if let Some(key_sequence) = &self.key_sequence {
-            if self.keymap.as_ref().is_some_and(|k| k.is_vi()) {
+            if self.keymap.as_ref().is_some_and(BindKeyMap::is_vi) {
                 // NOTE(vi): Quietly ignore since we don't support vi mode.
                 return Ok(ExecutionResult::success());
             }
@@ -277,7 +276,7 @@ impl BindCommand {
     }
 }
 
-fn parse_key_sequence(input: &str) -> Result<interfaces::KeySequence, BindError> {
+fn parse_key_sequence(input: &str) -> Result<KeySequence, BindError> {
     // First trim any whitespace.
     let input = input.trim();
 
@@ -287,9 +286,7 @@ fn parse_key_sequence(input: &str) -> Result<interfaces::KeySequence, BindError>
     Ok(abstract_seq)
 }
 
-fn parse_key_sequence_and_shell_command(
-    input: &str,
-) -> Result<(interfaces::KeySequence, String), BindError> {
+fn parse_key_sequence_and_shell_command(input: &str) -> Result<(KeySequence, String), BindError> {
     tracing::debug!(target: trace_categories::INPUT,
         "parsing key binding entry: '{input}'"
     );
@@ -306,15 +303,15 @@ fn parse_key_sequence_and_shell_command(
 }
 
 #[derive(Debug)]
-#[allow(dead_code, reason = "not all variants implemented yet")]
+#[expect(dead_code, reason = "not all variants implemented yet")]
 enum BindableReadlineTarget {
-    Function(interfaces::InputFunction),
-    Macro(interfaces::KeySequence),
+    Function(InputFunction),
+    Macro(KeySequence),
 }
 
 fn parse_key_sequence_and_readline_target(
     input: &str,
-) -> Result<(interfaces::KeySequence, BindableReadlineTarget), BindError> {
+) -> Result<(KeySequence, BindableReadlineTarget), BindError> {
     tracing::debug!(target: trace_categories::INPUT,
         "parsing key binding entry: '{input}'"
     );
@@ -343,21 +340,21 @@ fn parse_key_sequence_and_readline_target(
 
 fn bind_key_sequence_to_shell_cmd(
     bindings: &mut dyn interfaces::KeyBindings,
-    key_sequence: interfaces::KeySequence,
+    key_sequence: KeySequence,
     command: String,
 ) -> Result<(), BindError> {
     tracing::debug!(target: trace_categories::INPUT,
         "binding key sequence: '{key_sequence}' => command '{command}'"
     );
 
-    bindings.bind(key_sequence, interfaces::KeyAction::ShellCommand(command))?;
+    bindings.bind(key_sequence, KeyAction::ShellCommand(command))?;
 
     Ok(())
 }
 
 fn bind_key_sequence_to_readline_target(
     bindings: &mut dyn interfaces::KeyBindings,
-    key_sequence: interfaces::KeySequence,
+    key_sequence: KeySequence,
     target: BindableReadlineTarget,
 ) -> Result<(), BindError> {
     match target {
@@ -366,12 +363,12 @@ fn bind_key_sequence_to_readline_target(
                 "binding key sequence: '{key_sequence}' => readline function '{func}'"
             );
 
-            if matches!(func, interfaces::InputFunction::ViEditingMode) {
+            if matches!(func, InputFunction::ViEditingMode) {
                 // NOTE(vi): We don't support vi mode; silently ignore.
                 return Ok(());
             }
 
-            bindings.bind(key_sequence, interfaces::KeyAction::DoInputFunction(func))?;
+            bindings.bind(key_sequence, KeyAction::DoInputFunction(func))?;
         }
         BindableReadlineTarget::Macro(cmd_macro) => {
             tracing::debug!(target: trace_categories::INPUT,
@@ -387,7 +384,7 @@ fn bind_key_sequence_to_readline_target(
 
 fn key_sequence_to_abstract_strokes(
     seq: &readline_binding::KeySequence,
-) -> Result<interfaces::KeySequence, BindError> {
+) -> Result<KeySequence, BindError> {
     let phys_strokes = readline_binding::key_sequence_to_strokes(seq)?;
 
     // Lift from key codes to abstract keys.
@@ -430,14 +427,14 @@ fn key_sequence_to_abstract_strokes(
     }
 
     if uninterpretable {
-        Ok(interfaces::KeySequence::Bytes(key_code_bytes))
+        Ok(KeySequence::Bytes(key_code_bytes))
     } else {
-        Ok(interfaces::KeySequence::Strokes(abstract_strokes))
+        Ok(KeySequence::Strokes(abstract_strokes))
     }
 }
 
-fn parse_readline_function(func_name: &str) -> Result<interfaces::InputFunction, BindError> {
-    interfaces::InputFunction::from_str(func_name)
+fn parse_readline_function(func_name: &str) -> Result<InputFunction, BindError> {
+    InputFunction::from_str(func_name)
         .map_err(|_err| BindError::UnknownKeyBindingFunction(func_name.to_owned()))
 }
 
@@ -462,7 +459,7 @@ fn display_funcs_and_bindings(
             .push(seq.clone());
     }
 
-    let sorted_funcs = interfaces::InputFunction::iter().sorted_by_key(|f| f.to_string());
+    let sorted_funcs = InputFunction::iter().sorted_by_key(ToString::to_string);
 
     for func in sorted_funcs {
         match sequences_by_func.get(&func) {
@@ -509,7 +506,7 @@ fn display_macros(
 fn find_key_seqs_bound_to_function(
     bindings: &dyn interfaces::KeyBindings,
     func_str: &str,
-) -> Result<Vec<interfaces::KeySequence>, BindError> {
+) -> Result<Vec<KeySequence>, BindError> {
     let Ok(func_to_find) = InputFunction::from_str(func_str) else {
         return Err(BindError::UnknownFunction(func_str.to_owned()));
     };
@@ -541,7 +538,7 @@ mod tests {
 
         assert_eq!(
             key_seq,
-            interfaces::KeySequence::Strokes(vec![interfaces::KeyStroke {
+            KeySequence::Strokes(vec![interfaces::KeyStroke {
                 alt: false,
                 control: true,
                 shift: false,
@@ -551,7 +548,7 @@ mod tests {
 
         assert_matches!(
             target,
-            BindableReadlineTarget::Function(interfaces::InputFunction::BeginningOfLine)
+            BindableReadlineTarget::Function(InputFunction::BeginningOfLine)
         );
     }
 
@@ -562,7 +559,7 @@ mod tests {
 
         assert_eq!(
             key_seq,
-            interfaces::KeySequence::Strokes(vec![interfaces::KeyStroke {
+            KeySequence::Strokes(vec![interfaces::KeyStroke {
                 alt: true,
                 control: false,
                 shift: false,
@@ -572,7 +569,7 @@ mod tests {
 
         assert_matches!(
             target,
-            BindableReadlineTarget::Function(interfaces::InputFunction::TransposeChars)
+            BindableReadlineTarget::Function(InputFunction::TransposeChars)
         );
     }
 }

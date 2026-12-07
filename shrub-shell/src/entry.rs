@@ -239,7 +239,7 @@ async fn run_async(
     let selected_backend = args.input_backend.unwrap_or(default_backend);
 
     // Build UI options by merging config file with CLI args.
-    #[allow(unused_variables, reason = "not used when no backend features enabled")]
+    #[expect(unused_variables, reason = "not used when no backend features enabled")]
     let ui_options = file_config.to_ui_options(&args);
 
     let result = match selected_backend {
@@ -675,7 +675,7 @@ fn try_reset_terminal_to_defaults() -> Result<(), io::Error> {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;
@@ -684,7 +684,7 @@ mod tests {
     use super::*;
 
     fn args(strs: &[&str]) -> Vec<String> {
-        strs.iter().map(|s| s.to_string()).collect()
+        strs.iter().map(ToString::to_string).collect()
     }
 
     #[test]

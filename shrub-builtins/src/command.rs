@@ -30,7 +30,7 @@ pub(crate) struct CommandCommand {
 
 impl CommandCommand {
     fn command(&self) -> Option<&str> {
-        self.command_and_args.first().map(|s| s.as_str())
+        self.command_and_args.first().map(String::as_str)
     }
 
     fn path_dirs(&self) -> Option<Vec<PathBuf>> {
@@ -77,7 +77,7 @@ impl CommandCommand {
                     Resolved::Keyword | Resolved::Function(_) | Resolved::Builtin => {
                         writeln!(context.stdout(), "{name}")?;
                     }
-                    Resolved::File { path, .. } => {
+                    Resolved::File { path, hashed: _ } => {
                         writeln!(context.stdout(), "{}", path.to_string_lossy())?;
                     }
                 }

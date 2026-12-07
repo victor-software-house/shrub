@@ -257,7 +257,7 @@ async fn without_spawn_options_a_command_runs_as_before() -> Result<()> {
 }
 
 /// A resource limit as a `u64`: `rlim_t` is `i64` on FreeBSD.
-#[allow(
+#[expect(
     clippy::unnecessary_fallible_conversions,
     clippy::useless_conversion,
     reason = "rlim_t is not u64 on every Unix"

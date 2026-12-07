@@ -55,7 +55,8 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
 
     /// Returns the path to the history file used by the shell, if one is set.
     pub fn history_time_format(&self) -> Option<String> {
-        self.env_str("HISTTIMEFORMAT").map(|s| s.into_owned())
+        self.env_str("HISTTIMEFORMAT")
+            .map(std::borrow::Cow::into_owned)
     }
 
     /// Saves history back to any backing storage.

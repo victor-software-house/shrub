@@ -39,7 +39,7 @@ impl builtins::Command for TypeCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let mut result = ExecutionResult::success();
         let options = lookup::Options {
             force_path_search: self.force_path_search,
@@ -61,7 +61,9 @@ impl builtins::Command for TypeCommand {
             }
 
             for resolved_type in resolved_types {
-                if self.show_path_only && !matches!(resolved_type, Resolved::File { .. }) {
+                if self.show_path_only
+                    && !matches!(resolved_type, Resolved::File { path: _, hashed: _ })
+                {
                     // Do nothing.
                 } else if self.type_only {
                     match &resolved_type {
@@ -77,7 +79,7 @@ impl builtins::Command for TypeCommand {
                         Resolved::Builtin => {
                             writeln!(context.stdout(), "builtin")?;
                         }
-                        Resolved::File { path, .. } => {
+                        Resolved::File { path, hashed: _ } => {
                             if self.show_path_only || self.force_path_search {
                                 writeln!(context.stdout(), "{}", path.to_string_lossy())?;
                             } else {
@@ -89,9 +91,11 @@ impl builtins::Command for TypeCommand {
                     match &resolved_type {
                         // When we're displaying all locations, we don't show
                         // hashed paths.
-                        Resolved::File { hashed: true, .. }
-                            if self.all_locations && !self.force_path_search => {}
-                        Resolved::File { path, .. }
+                        Resolved::File {
+                            hashed: true,
+                            path: _,
+                        } if self.all_locations && !self.force_path_search => {}
+                        Resolved::File { path, hashed: _ }
                             if self.show_path_only || self.force_path_search =>
                         {
                             writeln!(context.stdout(), "{}", path.to_string_lossy())?;

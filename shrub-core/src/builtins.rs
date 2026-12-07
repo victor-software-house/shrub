@@ -17,11 +17,11 @@ use crate::{BuiltinError, CommandArg, commands, error, extensions, results};
 ///
 /// * The context in which the command is being executed.
 /// * The arguments to the command.
-#[allow(type_alias_bounds)]
+#[expect(type_alias_bounds)]
 pub type CommandExecuteFunc<SE: extensions::ShellExtensions> =
     fn(
         commands::ExecutionContext<'_, SE>,
-        Vec<commands::CommandArg>,
+        Vec<CommandArg>,
     ) -> BoxFuture<'_, Result<results::ExecutionResult, error::Error>>;
 
 /// Type of a function to retrieve help content for a built-in command.
@@ -54,9 +54,7 @@ pub trait Command: clap::Parser {
     where
         I: IntoIterator<Item = String>,
     {
-        if !Self::takes_plus_options() {
-            Self::try_parse_from(args)
-        } else {
+        if Self::takes_plus_options() {
             let args = args.into_iter();
 
             let (lower, _) = args.size_hint();
@@ -79,11 +77,14 @@ pub trait Command: clap::Parser {
             }
 
             Self::try_parse_from(updated_args)
+        } else {
+            Self::try_parse_from(args)
         }
     }
 
     /// Returns whether or not the command takes options with a leading '+' or
     /// '-' character.
+    #[must_use]
     fn takes_plus_options() -> bool {
         false
     }
@@ -153,7 +154,7 @@ pub trait DeclarationCommand: Command {
     /// # Arguments
     ///
     /// * `declarations` - The declarations to store.
-    fn set_declarations(&mut self, declarations: Vec<commands::CommandArg>);
+    fn set_declarations(&mut self, declarations: Vec<CommandArg>);
 }
 
 /// Type of help content, typically associated with a built-in command.
@@ -212,7 +213,7 @@ fn get_builtin_man_page(_name: &str, _command: &clap::Command) -> Result<String,
 fn get_builtin_short_description(name: &str, command: &clap::Command) -> String {
     let about = command
         .get_about()
-        .map_or_else(String::new, |s| s.to_string());
+        .map_or_else(String::new, ToString::to_string);
 
     std::format!("{name} - {about}\n")
 }
@@ -230,10 +231,10 @@ fn get_builtin_short_usage(name: &str, command: &clap::Command) -> String {
         }
 
         if let Some(c) = opt.get_short() {
-            if !opt.is_required_set() {
-                optional_short_opts.push(c);
-            } else {
+            if opt.is_required_set() {
                 required_short_opts.push(c);
+            } else {
+                optional_short_opts.push(c);
             }
         }
     }
@@ -301,7 +302,7 @@ fn get_builtin_short_usage(name: &str, command: &clap::Command) -> String {
 }
 
 fn shrub_help_styles() -> Styles {
-    styling::Styles::styled()
+    Styles::styled()
         .header(
             styling::AnsiColor::Yellow.on_default()
                 | styling::Effects::BOLD
@@ -419,6 +420,7 @@ pub trait SimpleCommand {
 
 /// Returns a built-in command registration, given an implementation of the
 /// `SimpleCommand` trait.
+#[must_use]
 pub fn simple_builtin<B: SimpleCommand + Send + Sync, SE: extensions::ShellExtensions>()
 -> Registration<SE> {
     Registration {
@@ -432,6 +434,7 @@ pub fn simple_builtin<B: SimpleCommand + Send + Sync, SE: extensions::ShellExten
 
 /// Returns a built-in command registration, given an implementation of the
 /// `Command` trait.
+#[must_use]
 pub fn builtin<B: Command + Send + Sync, SE: extensions::ShellExtensions>() -> Registration<SE> {
     Registration {
         execute_func: exec_builtin::<B, SE>,
@@ -445,6 +448,7 @@ pub fn builtin<B: Command + Send + Sync, SE: extensions::ShellExtensions>() -> R
 /// Returns a built-in command registration, given an implementation of the
 /// `DeclarationCommand` trait. Used for select commands that can take parsed
 /// declarations as arguments.
+#[must_use]
 pub fn decl_builtin<B: DeclarationCommand + Send + Sync, SE: extensions::ShellExtensions>()
 -> Registration<SE> {
     Registration {
@@ -456,13 +460,14 @@ pub fn decl_builtin<B: DeclarationCommand + Send + Sync, SE: extensions::ShellEx
     }
 }
 
-#[allow(clippy::too_long_first_doc_paragraph)]
+#[expect(clippy::too_long_first_doc_paragraph)]
 /// Returns a built-in command registration, given an implementation of the
 /// `DeclarationCommand` trait that can be default-constructed. The command
 /// implementation is expected to implement clap's `Parser` trait solely
 /// for help/usage information. Arguments are passed directly to the command
 /// via `set_declarations`. This is primarily only expected to be used with
 /// select builtin commands that wrap other builtins (e.g., "builtin").
+#[must_use]
 pub fn raw_arg_builtin<
     B: DeclarationCommand + Default + Send + Sync,
     SE: extensions::ShellExtensions,

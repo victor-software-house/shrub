@@ -17,30 +17,30 @@ pub(crate) struct LineBuffer {
 
 impl LineBuffer {
     /// Returns a buffer holding `text`, with the cursor at its end.
-    pub fn new(text: impl Into<String>) -> Self {
+    pub(super) fn new(text: impl Into<String>) -> Self {
         let text = text.into();
         let cursor = text.len();
         Self { text, cursor }
     }
 
-    pub fn text(&self) -> &str {
+    pub(super) fn text(&self) -> &str {
         &self.text
     }
 
-    pub const fn cursor(&self) -> usize {
+    pub(super) const fn cursor(&self) -> usize {
         self.cursor
     }
 
     /// Replaces the buffer's text, putting the cursor at `cursor` (clamped to a
     /// character boundary within the text).
-    pub fn set(&mut self, text: String, cursor: usize) {
+    pub(super) fn set(&mut self, text: String, cursor: usize) {
         self.text = text;
         self.move_to(cursor);
     }
 
     /// Moves the cursor to byte offset `cursor` (clamped to a character
     /// boundary within the text).
-    pub fn move_to(&mut self, cursor: usize) {
+    pub(super) fn move_to(&mut self, cursor: usize) {
         let mut cursor = cursor.min(self.text.len());
         while !self.text.is_char_boundary(cursor) {
             cursor -= 1;
@@ -48,80 +48,80 @@ impl LineBuffer {
         self.cursor = cursor;
     }
 
-    pub fn insert(&mut self, s: &str) {
+    pub(super) fn insert(&mut self, s: &str) {
         self.text.insert_str(self.cursor, s);
         self.cursor += s.len();
     }
 
     /// Replaces the text in `range` with `replacement`, leaving the cursor just
     /// after it.
-    pub fn replace(&mut self, range: Range<usize>, replacement: &str) {
+    pub(super) fn replace(&mut self, range: Range<usize>, replacement: &str) {
         self.text.replace_range(range.clone(), replacement);
         self.cursor = range.start + replacement.len();
     }
 
-    pub fn backspace(&mut self) {
+    pub(super) fn backspace(&mut self) {
         let start = self.prev_char_boundary(self.cursor);
         self.text.replace_range(start..self.cursor, "");
         self.cursor = start;
     }
 
-    pub fn delete(&mut self) {
+    pub(super) fn delete(&mut self) {
         let end = self.next_char_boundary(self.cursor);
         self.text.replace_range(self.cursor..end, "");
     }
 
-    pub fn left(&mut self) {
+    pub(super) fn left(&mut self) {
         self.cursor = self.prev_char_boundary(self.cursor);
     }
 
-    pub fn right(&mut self) {
+    pub(super) fn right(&mut self) {
         self.cursor = self.next_char_boundary(self.cursor);
     }
 
-    pub const fn home(&mut self) {
+    pub(super) const fn home(&mut self) {
         self.cursor = 0;
     }
 
-    pub const fn end(&mut self) {
+    pub(super) const fn end(&mut self) {
         self.cursor = self.text.len();
     }
 
-    pub fn word_left(&mut self) {
+    pub(super) fn word_left(&mut self) {
         self.cursor = self.word_start_before(is_word_char);
     }
 
-    pub fn word_right(&mut self) {
+    pub(super) fn word_right(&mut self) {
         self.cursor = self.word_end_after(is_word_char);
     }
 
     /// Deletes from the start of the line to the cursor, returning what was
     /// deleted.
-    pub fn kill_to_start(&mut self) -> String {
+    pub(super) fn kill_to_start(&mut self) -> String {
         self.kill(0..self.cursor)
     }
 
     /// Deletes from the cursor to the end of the line, returning what was
     /// deleted.
-    pub fn kill_to_end(&mut self) -> String {
+    pub(super) fn kill_to_end(&mut self) -> String {
         self.kill(self.cursor..self.text.len())
     }
 
     /// Deletes the whitespace-delimited word before the cursor (like readline's
     /// `unix-word-rubout`), returning what was deleted.
-    pub fn kill_big_word_before(&mut self) -> String {
+    pub(super) fn kill_big_word_before(&mut self) -> String {
         let start = self.word_start_before(|c| !c.is_whitespace());
         self.kill(start..self.cursor)
     }
 
     /// Deletes the word before the cursor, returning what was deleted.
-    pub fn kill_word_before(&mut self) -> String {
+    pub(super) fn kill_word_before(&mut self) -> String {
         let start = self.word_start_before(is_word_char);
         self.kill(start..self.cursor)
     }
 
     /// Deletes the word after the cursor, returning what was deleted.
-    pub fn kill_word_after(&mut self) -> String {
+    pub(super) fn kill_word_after(&mut self) -> String {
         let end = self.word_end_after(is_word_char);
         self.kill(self.cursor..end)
     }
@@ -129,7 +129,7 @@ impl LineBuffer {
     /// Swaps the characters before and at the cursor (or the two before it, at
     /// the end of the line), and moves the cursor past them. Does nothing
     /// unless there are two characters to swap.
-    pub fn transpose(&mut self) {
+    pub(super) fn transpose(&mut self) {
         let b = if self.cursor == self.text.len() {
             self.prev_char_boundary(self.cursor)
         } else {

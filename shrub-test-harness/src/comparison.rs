@@ -32,6 +32,7 @@ pub enum ExitStatusComparison {
 
 impl ExitStatusComparison {
     /// Returns whether this comparison indicates a failure.
+    #[must_use]
     pub const fn is_failure(&self) -> bool {
         matches!(
             self,
@@ -65,6 +66,7 @@ pub enum StringComparison {
 
 impl StringComparison {
     /// Returns whether this comparison indicates a failure.
+    #[must_use]
     pub const fn is_failure(&self) -> bool {
         matches!(
             self,
@@ -98,6 +100,7 @@ pub enum DirComparison {
 
 impl DirComparison {
     /// Returns whether this comparison indicates a failure.
+    #[must_use]
     pub const fn is_failure(&self) -> bool {
         matches!(self, Self::TestDiffers(_))
     }
@@ -119,6 +122,7 @@ pub struct OracleComparison {
 
 impl OracleComparison {
     /// Returns whether this comparison indicates a failure.
+    #[must_use]
     pub const fn is_failure(&self) -> bool {
         self.exit_status.is_failure()
             || self.stdout.is_failure()
@@ -127,6 +131,7 @@ impl OracleComparison {
     }
 
     /// Creates an ignored comparison (all fields ignored).
+    #[must_use]
     pub fn ignored() -> Self {
         Self {
             exit_status: ExitStatusComparison::Ignored,
@@ -162,8 +167,15 @@ pub enum SingleExpectationComparison {
 
 impl SingleExpectationComparison {
     /// Returns whether this comparison indicates a failure.
+    #[must_use]
     pub const fn is_failure(&self) -> bool {
-        matches!(self, Self::Differs { .. })
+        matches!(
+            self,
+            Self::Differs {
+                expected: _,
+                actual: _
+            }
+        )
     }
 }
 
@@ -184,6 +196,7 @@ pub struct ExpectationComparison {
 
 impl ExpectationComparison {
     /// Creates an empty expectation comparison (all not specified).
+    #[must_use]
     pub const fn not_specified() -> Self {
         Self {
             exit_code: SingleExpectationComparison::NotSpecified,
@@ -195,6 +208,7 @@ impl ExpectationComparison {
     }
 
     /// Returns whether this comparison indicates a failure.
+    #[must_use]
     pub fn is_failure(&self) -> bool {
         self.exit_code.is_failure()
             || self.stdout.is_failure()
@@ -202,10 +216,11 @@ impl ExpectationComparison {
             || self
                 .snapshot_result
                 .as_ref()
-                .is_some_and(|r| r.is_failure())
+                .is_some_and(SnapshotResult::is_failure)
     }
 
     /// Returns whether any expectations were checked.
+    #[must_use]
     pub const fn has_any_checks(&self) -> bool {
         !matches!(self.exit_code, SingleExpectationComparison::NotSpecified)
             || !matches!(self.stdout, SingleExpectationComparison::NotSpecified)
@@ -228,8 +243,9 @@ pub enum SnapshotResult {
 
 impl SnapshotResult {
     /// Returns whether this result indicates a failure.
+    #[must_use]
     pub const fn is_failure(&self) -> bool {
-        matches!(self, Self::Differs { .. })
+        matches!(self, Self::Differs { message: _ })
     }
 }
 
@@ -245,11 +261,16 @@ pub struct TestComparison {
 
 impl TestComparison {
     /// Returns whether this comparison indicates a failure.
+    #[must_use]
     pub fn is_failure(&self) -> bool {
-        self.oracle.as_ref().is_some_and(|o| o.is_failure()) || self.expectation.is_failure()
+        self.oracle
+            .as_ref()
+            .is_some_and(OracleComparison::is_failure)
+            || self.expectation.is_failure()
     }
 
     /// Creates a skipped comparison.
+    #[must_use]
     pub fn skipped() -> Self {
         Self {
             oracle: None,
@@ -260,7 +281,7 @@ impl TestComparison {
 }
 
 /// Compares two strings, optionally ignoring whitespace.
-pub fn output_matches(oracle: &str, test: &str, ignore_whitespace: bool) -> bool {
+pub(crate) fn output_matches(oracle: &str, test: &str, ignore_whitespace: bool) -> bool {
     if ignore_whitespace {
         let whitespace_re = regex::Regex::new(r"\s+").unwrap();
 
@@ -279,7 +300,7 @@ pub fn output_matches(oracle: &str, test: &str, ignore_whitespace: bool) -> bool
 ///
 /// Returns an error when a directory cannot be read or walked, or when a file
 /// present in both directories cannot be read.
-pub fn diff_dirs(oracle_path: &Path, test_path: &Path) -> anyhow::Result<DirComparison> {
+pub(crate) fn diff_dirs(oracle_path: &Path, test_path: &Path) -> anyhow::Result<DirComparison> {
     use std::collections::HashMap;
     use std::fs;
 

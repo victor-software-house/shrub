@@ -36,6 +36,7 @@ pub enum JobTaskWaitResult {
 
 impl JobTask {
     /// Returns whether the task is an external process.
+    #[must_use]
     pub const fn is_external(&self) -> bool {
         matches!(self, Self::External(_))
     }
@@ -70,11 +71,11 @@ impl JobTask {
         match self {
             Self::External(process) => {
                 let check_result = process.poll();
-                check_result.map(|polled_result| polled_result.map(|output| output.into()))
+                check_result.map(|polled_result| polled_result.map(Into::into))
             }
             Self::Internal(handle) => {
                 let checkable_handle = handle;
-                checkable_handle.now_or_never().and_then(|r| r.ok())
+                checkable_handle.now_or_never().and_then(Result::ok)
             }
         }
     }
@@ -82,6 +83,7 @@ impl JobTask {
 
 impl JobManager {
     /// Returns a new job manager.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -110,11 +112,12 @@ impl JobManager {
         job.annotation = JobAnnotation::Current;
         self.jobs.push(job);
 
-        #[allow(clippy::unwrap_used, reason = "we just pushed an element")]
+        #[expect(clippy::unwrap_used, reason = "we just pushed an element")]
         self.jobs.last().unwrap()
     }
 
     /// Returns the current job, if there is one.
+    #[must_use]
     pub fn current_job(&self) -> Option<&Job> {
         self.jobs
             .iter()
@@ -129,6 +132,7 @@ impl JobManager {
     }
 
     /// Returns the previous job, if there is one.
+    #[must_use]
     pub fn prev_job(&self) -> Option<&Job> {
         self.jobs
             .iter()
@@ -314,6 +318,7 @@ impl Job {
     }
 
     /// Returns a pid-style string for the job.
+    #[must_use]
     pub fn to_pid_style_string(&self) -> String {
         let display_pid = self
             .representative_pid()
@@ -324,11 +329,13 @@ impl Job {
     }
 
     /// Returns the annotation of the job.
+    #[must_use]
     pub fn annotation(&self) -> JobAnnotation {
         self.annotation.clone()
     }
 
     /// Returns the command name of the job.
+    #[must_use]
     pub fn command_name(&self) -> &str {
         self.command_line
             .split_ascii_whitespace()
@@ -337,11 +344,13 @@ impl Job {
     }
 
     /// Returns whether the job is the current job.
+    #[must_use]
     pub const fn is_current(&self) -> bool {
         matches!(self.annotation, JobAnnotation::Current)
     }
 
     /// Returns whether the job is the previous job.
+    #[must_use]
     pub const fn is_prev(&self) -> bool {
         matches!(self.annotation, JobAnnotation::Previous)
     }
@@ -517,6 +526,7 @@ impl Job {
     }
 
     /// Tries to retrieve a "representative" pid for the job.
+    #[must_use]
     pub fn representative_pid(&self) -> Option<sys::process::ProcessId> {
         for task in &self.tasks {
             match task {
@@ -533,6 +543,7 @@ impl Job {
 
     /// Tries to retrieve the process group ID (PGID) of the job: that of its
     /// own process group, if it has one, or else its representative pid.
+    #[must_use]
     pub fn process_group_id(&self) -> Option<sys::process::ProcessId> {
         self.own_process_group()
             .or_else(|| self.representative_pid())

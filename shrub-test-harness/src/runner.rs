@@ -29,6 +29,7 @@ pub struct TestRunner {
 
 impl TestRunner {
     /// Creates a new test runner with the given configuration and options.
+    #[must_use]
     pub const fn new(config: RunnerConfig, options: TestOptions) -> Self {
         Self { config, options }
     }
@@ -160,19 +161,18 @@ impl TestRunner {
 
     fn should_skip_test(&self, test_case_set: &TestCaseSet, test_case: &TestCase) -> Result<bool> {
         // Check incompatible configs (set-level and per-case).
-        if let Some(oracle) = &self.config.oracle {
-            if test_case_set.incompatible_configs.contains(&oracle.name)
-                || test_case.incompatible_configs.contains(&oracle.name)
-            {
-                return Ok(true);
-            }
+        if let Some(oracle) = &self.config.oracle
+            && (test_case_set.incompatible_configs.contains(&oracle.name)
+                || test_case.incompatible_configs.contains(&oracle.name))
+        {
+            return Ok(true);
         }
 
         // Check incompatible OS
-        if let Some(host_os_id) = &self.config.host_os_id {
-            if test_case.incompatible_os.contains(host_os_id) {
-                return Ok(true);
-            }
+        if let Some(host_os_id) = &self.config.host_os_id
+            && test_case.incompatible_os.contains(host_os_id)
+        {
+            return Ok(true);
         }
 
         // Check incompatible runtime platforms (set-level and per-case).
@@ -186,40 +186,35 @@ impl TestRunner {
         }
 
         // Check oracle version constraints
-        if let Some(oracle) = &self.config.oracle {
-            if test_case.min_oracle_version.is_some() || test_case.max_oracle_version.is_some() {
-                if let Some(actual_oracle_version_str) = &oracle.version_str {
-                    let actual_oracle_version =
-                        version_compare::Version::from(actual_oracle_version_str.as_str())
-                            .ok_or_else(|| anyhow::anyhow!("failed to parse oracle version"))?;
+        if let Some(oracle) = &self.config.oracle
+            && (test_case.min_oracle_version.is_some() || test_case.max_oracle_version.is_some())
+            && let Some(actual_oracle_version_str) = &oracle.version_str
+        {
+            let actual_oracle_version =
+                version_compare::Version::from(actual_oracle_version_str.as_str())
+                    .ok_or_else(|| anyhow::anyhow!("failed to parse oracle version"))?;
 
-                    if let Some(min_oracle_version_str) = &test_case.min_oracle_version {
-                        let min_oracle_version = version_compare::Version::from(
-                            min_oracle_version_str,
-                        )
-                        .ok_or_else(|| anyhow::anyhow!("failed to parse min oracle version"))?;
+            if let Some(min_oracle_version_str) = &test_case.min_oracle_version {
+                let min_oracle_version = version_compare::Version::from(min_oracle_version_str)
+                    .ok_or_else(|| anyhow::anyhow!("failed to parse min oracle version"))?;
 
-                        if matches!(
-                            actual_oracle_version.compare(min_oracle_version),
-                            version_compare::Cmp::Lt
-                        ) {
-                            return Ok(true);
-                        }
-                    }
+                if matches!(
+                    actual_oracle_version.compare(min_oracle_version),
+                    version_compare::Cmp::Lt
+                ) {
+                    return Ok(true);
+                }
+            }
 
-                    if let Some(max_oracle_version_str) = &test_case.max_oracle_version {
-                        let max_oracle_version = version_compare::Version::from(
-                            max_oracle_version_str,
-                        )
-                        .ok_or_else(|| anyhow::anyhow!("failed to parse max oracle version"))?;
+            if let Some(max_oracle_version_str) = &test_case.max_oracle_version {
+                let max_oracle_version = version_compare::Version::from(max_oracle_version_str)
+                    .ok_or_else(|| anyhow::anyhow!("failed to parse max oracle version"))?;
 
-                        if matches!(
-                            actual_oracle_version.compare(max_oracle_version),
-                            version_compare::Cmp::Gt
-                        ) {
-                            return Ok(true);
-                        }
-                    }
+                if matches!(
+                    actual_oracle_version.compare(max_oracle_version),
+                    version_compare::Cmp::Gt
+                ) {
+                    return Ok(true);
                 }
             }
         }

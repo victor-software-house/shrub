@@ -16,7 +16,7 @@ pub(crate) enum Renderer {
 }
 
 impl Renderer {
-    pub fn new(style: Style) -> Self {
+    pub(super) fn new(style: Style) -> Self {
         match style {
             Style::Vt => Self::Vt(VtRenderer::default()),
             Style::Basic => Self::Backspace(BackspaceRenderer::default()),
@@ -34,7 +34,7 @@ impl Renderer {
     /// * `text` - The line being edited.
     /// * `cursor` - The cursor's byte offset in `text`.
     /// * `columns` - The terminal's width.
-    pub fn draw(
+    pub(super) fn draw(
         &mut self,
         out: &mut impl Write,
         prompt: &str,
@@ -51,7 +51,7 @@ impl Renderer {
 
     /// Redraws the line with the cursor at its end, then moves to the start of
     /// the next row, leaving the line in place for whatever comes next.
-    pub fn finish(
+    pub(super) fn finish(
         &mut self,
         out: &mut impl Write,
         prompt: &str,
@@ -74,7 +74,7 @@ impl Renderer {
     ///
     /// * `out` - The terminal.
     /// * `columns` - The terminal's width.
-    pub fn start_on_own_row(&self, out: &mut impl Write, columns: usize) -> io::Result<()> {
+    pub(super) fn start_on_own_row(&self, out: &mut impl Write, columns: usize) -> io::Result<()> {
         match self {
             Self::Vt(_) => VtRenderer::start_on_own_row(out, columns),
             Self::Backspace(_) => Ok(()),
@@ -82,7 +82,7 @@ impl Renderer {
     }
 
     /// Forgets what was drawn; the next draw starts afresh where the cursor is.
-    pub fn reset(&mut self) {
+    pub(super) fn reset(&mut self) {
         match self {
             Self::Vt(r) => r.reset(),
             Self::Backspace(r) => r.reset(),
@@ -113,7 +113,7 @@ impl VtRenderer {
     /// * `text` - The line being edited.
     /// * `cursor` - The cursor's byte offset in `text`.
     /// * `columns` - The terminal's width.
-    pub fn draw(
+    pub(super) fn draw(
         &mut self,
         out: &mut impl Write,
         prompt: &str,
@@ -166,7 +166,7 @@ impl VtRenderer {
 
     /// Redraws the line with the cursor at its end, then moves to the start of
     /// the next row, leaving the line in place for whatever comes next.
-    pub fn finish(
+    pub(super) fn finish(
         &mut self,
         out: &mut impl Write,
         prompt: &str,
@@ -190,7 +190,7 @@ impl VtRenderer {
 
     /// Erases what was drawn, leaving the cursor where the prompt started, for
     /// the next draw to start from.
-    pub fn erase(&mut self, out: &mut impl Write) -> io::Result<()> {
+    pub(super) fn erase(&mut self, out: &mut impl Write) -> io::Result<()> {
         let mut seq = String::new();
         move_up(&mut seq, self.cursor_row);
         seq.push_str("\r\x1b[J");
@@ -205,14 +205,14 @@ impl VtRenderer {
     /// at the right margin of that row, waiting to wrap, so a carriage
     /// return goes back to its start; from any later column, they wrap onto
     /// the next row, leaving what was before them in place.
-    pub fn start_on_own_row(out: &mut impl Write, columns: usize) -> io::Result<()> {
+    pub(super) fn start_on_own_row(out: &mut impl Write, columns: usize) -> io::Result<()> {
         let mut seq = " ".repeat(columns.max(1));
         seq.push('\r');
         out.write_all(seq.as_bytes())
     }
 
     /// Forgets what was drawn; the next draw starts at the cursor's row.
-    pub const fn reset(&mut self) {
+    pub(super) const fn reset(&mut self) {
         self.cursor_row = 0;
     }
 }
@@ -232,7 +232,7 @@ struct Shown {
     cursor: usize,
 }
 
-#[allow(
+#[expect(
     clippy::string_slice,
     reason = "offsets are at char boundaries of the text they index"
 )]
@@ -488,7 +488,7 @@ fn visible_text(s: &str) -> String {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn, reason = "assertions in tests")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::{io, str};

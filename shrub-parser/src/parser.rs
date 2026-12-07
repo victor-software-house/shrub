@@ -13,7 +13,7 @@ use crate::tokenizer::TokenizerError;
 use crate::tokenizer::{Token, TokenEndReason, Tokenizer, TokenizerOptions, Tokens};
 use crate::{ast, error};
 
-pub mod peg;
+pub(crate) mod peg;
 #[cfg(feature = "winnow-parser")]
 pub mod winnow_str;
 
@@ -61,6 +61,7 @@ impl Default for ParserOptions {
 
 impl ParserOptions {
     /// Returns the tokenizer options implied by these parser options.
+    #[must_use]
     pub const fn tokenizer_options(&self) -> TokenizerOptions {
         TokenizerOptions {
             enable_extended_globbing: self.enable_extended_globbing,
@@ -72,7 +73,7 @@ impl ParserOptions {
 
 /// Information about the source of tokens.
 #[derive(Clone, Debug, Default)]
-#[allow(dead_code)]
+#[expect(dead_code)]
 pub struct SourceInfo {
     /// The source of the tokens.
     pub source: String,

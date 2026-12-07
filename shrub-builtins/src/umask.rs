@@ -27,7 +27,7 @@ impl builtins::Command for UmaskCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         if let Some(mode) = &self.mode {
             if mode.starts_with(|c: char| c.is_digit(8)) {
                 let parsed = int_utils::parse(mode.as_str(), 8)?;
@@ -64,7 +64,7 @@ cfg_if! {
             use procfs::process::Process;
 
             let umask = Process::myself().ok().and_then(|me| me.status().ok()).and_then(|status| status.umask);
-            umask.ok_or_else(|| shrub_core::ErrorKind::InvalidUmask.into())
+            umask.ok_or_else(|| ErrorKind::InvalidUmask.into())
         }
     } else {
         #[expect(clippy::unnecessary_wraps)]

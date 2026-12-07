@@ -12,7 +12,7 @@ pub(crate) struct TerminalIntegration {
     term: term_detection::TerminalInfo,
 }
 
-#[allow(dead_code)]
+#[expect(dead_code)]
 impl TerminalIntegration {
     /// Starts terminal integration, emitting the sequence that announces it,
     /// and returns the utility the interactive loop reports events to.
@@ -20,7 +20,7 @@ impl TerminalIntegration {
     /// # Arguments
     ///
     /// * `term_info` - Information about the terminal capabilities.
-    pub fn init(term_info: term_detection::TerminalInfo) -> io::Result<Self> {
+    pub(crate) fn init(term_info: term_detection::TerminalInfo) -> io::Result<Self> {
         let integration = Self { term: term_info };
         Self::write(integration.initialize().as_ref())?;
         Ok(integration)
@@ -30,7 +30,7 @@ impl TerminalIntegration {
     /// capabilities, so every event handler below does nothing and every
     /// sequence it composes is empty. This is what a shell gets when
     /// integration is switched off, so it need not ask whether it has one.
-    pub fn disabled() -> Self {
+    pub(crate) fn disabled() -> Self {
         Self {
             term: term_detection::TerminalInfo::default(),
         }
@@ -48,7 +48,7 @@ impl TerminalIntegration {
     /// # Arguments
     ///
     /// * `command` - The command that is about to be executed.
-    pub fn on_pre_exec_command(&self, command: &str) -> io::Result<()> {
+    pub(crate) fn on_pre_exec_command(&self, command: &str) -> io::Result<()> {
         Self::write(self.pre_exec_command(command).as_ref())
     }
 
@@ -57,7 +57,7 @@ impl TerminalIntegration {
     /// # Arguments
     ///
     /// * `exit_code` - The exit code the command left behind.
-    pub fn on_post_exec_command(&self, exit_code: i32) -> io::Result<()> {
+    pub(crate) fn on_post_exec_command(&self, exit_code: i32) -> io::Result<()> {
         Self::write(self.post_exec_command(exit_code).as_ref())
     }
 
@@ -73,7 +73,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted to
     /// initialize terminal integration.
-    pub fn initialize(&self) -> Cow<'_, str> {
+    pub(crate) fn initialize(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;P;HasRichCommandDetection=True\x1b\\".into()
         } else {
@@ -91,7 +91,7 @@ impl TerminalIntegration {
     ///
     /// * `prompt` - The prompt as composed by the shell.
     /// * `working_dir` - The shell's current working directory.
-    pub fn decorate_prompt(&self, prompt: String, working_dir: &Path) -> String {
+    pub(crate) fn decorate_prompt(&self, prompt: String, working_dir: &Path) -> String {
         if !self.term.supports_osc_633 {
             return prompt;
         }
@@ -107,7 +107,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted before the
     /// prompt.
-    pub fn pre_prompt(&self) -> Cow<'_, str> {
+    pub(crate) fn pre_prompt(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;A\x1b\\".into()
         } else {
@@ -117,7 +117,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence to report the current working
     /// directory.
-    pub fn report_cwd(&self, cwd: &Path) -> Cow<'_, str> {
+    pub(crate) fn report_cwd(&self, cwd: &Path) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             let escaped_cwd_str = osc_633_escape(cwd.to_string_lossy().as_ref());
             format!("\x1b]633;P;Cwd={escaped_cwd_str}\x1b\\").into()
@@ -133,7 +133,7 @@ impl TerminalIntegration {
     /// # Arguments
     ///
     /// * `command` - The command that is about to be executed.
-    pub fn pre_exec_command(&self, command: &str) -> Cow<'_, str> {
+    pub(crate) fn pre_exec_command(&self, command: &str) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             let mut escaped_command = osc_633_escape(command);
             escaped_command.insert_str(0, "\x1b]633;E;");
@@ -153,7 +153,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted after
     /// executing a command.
-    pub fn post_exec_command(&self, exit_code: i32) -> Cow<'_, str> {
+    pub(crate) fn post_exec_command(&self, exit_code: i32) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             std::format!("\x1b]633;D;{exit_code}\x1b\\").into()
         } else {
@@ -163,7 +163,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted after the
     /// prompt.
-    pub fn post_prompt(&self) -> Cow<'_, str> {
+    pub(crate) fn post_prompt(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;B\x1b\\".into()
         } else {
@@ -173,7 +173,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted before the
     /// continuation prompt.
-    pub fn pre_input_line_continuation(&self) -> Cow<'_, str> {
+    pub(crate) fn pre_input_line_continuation(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;F\x1b\\".into()
         } else {
@@ -183,7 +183,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted after the
     /// input line continuation.
-    pub fn post_input_line_continuation(&self) -> Cow<'_, str> {
+    pub(crate) fn post_input_line_continuation(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;G\x1b\\".into()
         } else {
@@ -193,7 +193,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted before the
     /// right-side prompt.
-    pub fn pre_right_prompt(&self) -> Cow<'_, str> {
+    pub(crate) fn pre_right_prompt(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;H\x1b\\".into()
         } else {
@@ -203,7 +203,7 @@ impl TerminalIntegration {
 
     /// Returns the terminal escape sequence that should be emitted after the
     /// right-side prompt.
-    pub fn post_right_prompt(&self) -> Cow<'_, str> {
+    pub(crate) fn post_right_prompt(&self) -> Cow<'_, str> {
         if self.term.supports_osc_633 {
             "\x1b]633;I\x1b\\".into()
         } else {

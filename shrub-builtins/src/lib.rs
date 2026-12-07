@@ -252,7 +252,7 @@ macro_rules! minus_or_plus_flag_arg {
         }
 
         impl $struct_name {
-            #[allow(dead_code, reason = "may not be used in all macro instantiations")]
+            #[expect(dead_code, reason = "may not be used in all macro instantiations")]
             pub const fn is_some(&self) -> bool {
                 self._enable || self._disable
             }

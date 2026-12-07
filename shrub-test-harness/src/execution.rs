@@ -35,7 +35,7 @@ use crate::config::{ShellConfig, WhichShell};
 use crate::testcase::{ShellInvocation, TestCase, TestCaseSet, TestFile};
 
 /// Default timeout for test commands in seconds.
-pub const DEFAULT_TIMEOUT_IN_SECONDS: u64 = 15;
+pub(crate) const DEFAULT_TIMEOUT_IN_SECONDS: u64 = 15;
 
 /// Result of running a shell command.
 #[derive(Debug)]
@@ -326,7 +326,7 @@ impl TestCase {
         }
     }
 
-    #[allow(unused_mut, reason = "only mutated on some platforms")]
+    #[expect(unused_mut, reason = "only mutated on some platforms")]
     fn run_command_with_stdin(&self, mut cmd: Command) -> Result<RunResult> {
         // SAFETY: `pre_exec` requires a closure that is safe to run in a
         // forked child of a process that may have other threads: no

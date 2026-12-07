@@ -709,7 +709,7 @@ fn start_shell_session_with(configure: impl FnOnce(&mut Command)) -> anyhow::Res
     cmd.env("TERM", "linux");
     configure(&mut cmd);
 
-    let session = session::Session::spawn(cmd)?;
+    let session = Session::spawn(cmd)?;
 
     // N.B. Comment out this line to disable logging of the session (along with
     // a similar line above).

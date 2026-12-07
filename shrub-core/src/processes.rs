@@ -11,7 +11,7 @@ use crate::{error, sys};
 /// A waitable future that will yield the results of a child process's
 /// execution.
 pub(crate) type WaitableChildProcess =
-    Pin<Box<dyn futures::Future<Output = Result<Output, io::Error>> + Send + Sync>>;
+    Pin<Box<dyn Future<Output = Result<Output, io::Error>> + Send + Sync>>;
 
 /// Tracks a child process being awaited.
 pub struct ChildProcess {
@@ -26,6 +26,7 @@ pub struct ChildProcess {
 
 impl ChildProcess {
     /// Wraps a child process and its future.
+    #[must_use]
     pub fn new(
         child: sys::process::Child,
         pid: Option<sys::process::ProcessId>,
@@ -39,11 +40,13 @@ impl ChildProcess {
     }
 
     /// Returns the process's ID.
+    #[must_use]
     pub const fn pid(&self) -> Option<sys::process::ProcessId> {
         self.pid
     }
 
     /// Returns the process's group ID.
+    #[must_use]
     pub const fn pgid(&self) -> Option<sys::process::ProcessId> {
         self.pgid
     }
@@ -56,9 +59,9 @@ impl ChildProcess {
     /// [`error::ErrorKind::IoError`] if registering the signal listeners,
     /// checking for a stopped child, or waiting on the child fails.
     pub async fn wait(&mut self) -> Result<ProcessWaitResult, error::Error> {
-        #[allow(unused_mut, reason = "only mutated on some platforms")]
+        #[expect(unused_mut, reason = "only mutated on some platforms")]
         let mut sigtstp = sys::signal::tstp_signal_listener()?;
-        #[allow(unused_mut, reason = "only mutated on some platforms")]
+        #[expect(unused_mut, reason = "only mutated on some platforms")]
         let mut sigchld = sys::signal::chld_signal_listener()?;
 
         // The child may have stopped before there were listeners to hear about
@@ -69,7 +72,7 @@ impl ChildProcess {
             return Ok(ProcessWaitResult::Stopped);
         }
 
-        #[allow(clippy::ignored_unit_patterns)]
+        #[expect(clippy::ignored_unit_patterns)]
         loop {
             tokio::select! {
                 output = &mut self.exec_future => {

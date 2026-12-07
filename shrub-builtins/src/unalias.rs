@@ -20,7 +20,7 @@ impl builtins::Command for UnaliasCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let mut exit_code = ExecutionResult::success();
 
         if self.remove_all {

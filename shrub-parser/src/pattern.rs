@@ -46,11 +46,7 @@ fn bracket_range(from: (String, char), to: (String, char)) -> Option<String> {
     let (from_str, from_c) = from;
     let (to_str, to_c) = to;
 
-    if from_c <= to_c {
-        Some(std::format!("{from_str}-{to_str}"))
-    } else {
-        None
-    }
+    (from_c <= to_c).then(|| std::format!("{from_str}-{to_str}"))
 }
 
 peg::parser! {
@@ -159,14 +155,14 @@ peg::parser! {
 
                 // fancy_regex uses ?! to indicate a negative lookahead.
                 if matches!(kind, ExtendedGlobKind::Exclamation) {
-                    if !branches.is_empty() {
+                    if branches.is_empty() {
+                        s.push_str("(?:.+)");
+                    } else {
                         s.push_str("(?:(?!");
                         s.push_str(&branches.join("|"));
                         s.push_str(").*|(?>");
                         s.push_str(&branches.join("|"));
                         s.push_str(").+?|)");
-                    } else {
-                        s.push_str("(?:.+)");
                     }
                 } else {
                     s.push('(');
@@ -234,6 +230,7 @@ peg::parser! {
 /// * `pattern` - The shell pattern to check.
 /// * `enable_extended_globbing` - Whether to enable extended globbing
 ///   (extglob).
+#[must_use]
 pub fn pattern_has_glob_metacharacters(pattern: &str, enable_extended_globbing: bool) -> bool {
     pattern_to_regex_translator::has_glob_metacharacters(pattern, enable_extended_globbing)
         .unwrap_or(false)
@@ -245,6 +242,7 @@ pub fn pattern_has_glob_metacharacters(pattern: &str, enable_extended_globbing: 
 /// # Arguments
 ///
 /// * `c` - The character to check.
+#[must_use]
 pub const fn regex_char_needs_escaping(c: char) -> bool {
     matches!(
         c,

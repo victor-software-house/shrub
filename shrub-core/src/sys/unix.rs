@@ -2,7 +2,7 @@ pub mod async_pipe;
 pub mod commands;
 pub(crate) mod env;
 pub mod fd;
-pub mod fs;
+pub(crate) mod fs;
 pub mod input;
 use nix::errno::Errno;
 

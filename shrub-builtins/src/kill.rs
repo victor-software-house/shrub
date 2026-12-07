@@ -33,7 +33,7 @@ impl builtins::Command for KillCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         let mut signal_zero = false;
 
         // Default signal is SIGKILL.
@@ -153,45 +153,43 @@ fn print_signals(
     signals: &[String],
 ) -> Result<ExecutionResult, shrub_core::Error> {
     let mut exit_code = ExecutionResult::success();
-    if !signals.is_empty() {
-        for s in signals {
-            // If the user gives us a code, we print the name; if they give a
-            // name, we print its code.
-            enum PrintSignal {
-                Name(&'static str),
-                Num(i32),
-            }
-
-            let signal = if let Ok(n) = s.parse::<i32>() {
-                // bash compatibility. `SIGHUP` -> `HUP`
-                TrapSignal::try_from(n).map(|s| {
-                    PrintSignal::Name(s.as_str().strip_prefix("SIG").unwrap_or(s.as_str()))
-                })
-            } else {
-                TrapSignal::try_from(s.as_str()).map(|sig| {
-                    i32::try_from(sig).map_or(PrintSignal::Name(sig.as_str()), PrintSignal::Num)
-                })
-            };
-
-            match signal {
-                Ok(PrintSignal::Num(n)) => {
-                    writeln!(context.stdout(), "{n}")?;
-                }
-                Ok(PrintSignal::Name(s)) => {
-                    writeln!(context.stdout(), "{s}")?;
-                }
-                Err(e) => {
-                    writeln!(context.stderr(), "{e}")?;
-                    exit_code = ExecutionResult::general_error();
-                }
-            }
-        }
-    } else {
+    if signals.is_empty() {
         return traps::format_signals(
             context.stdout(),
             TrapSignal::iterator().filter(|s| !matches!(s, TrapSignal::Exit)),
         )
         .map(|()| ExecutionResult::success());
+    }
+    for s in signals {
+        // If the user gives us a code, we print the name; if they give a
+        // name, we print its code.
+        enum PrintSignal {
+            Name(&'static str),
+            Num(i32),
+        }
+
+        let signal = if let Ok(n) = s.parse::<i32>() {
+            // bash compatibility. `SIGHUP` -> `HUP`
+            TrapSignal::try_from(n)
+                .map(|s| PrintSignal::Name(s.as_str().strip_prefix("SIG").unwrap_or(s.as_str())))
+        } else {
+            TrapSignal::try_from(s.as_str()).map(|sig| {
+                i32::try_from(sig).map_or(PrintSignal::Name(sig.as_str()), PrintSignal::Num)
+            })
+        };
+
+        match signal {
+            Ok(PrintSignal::Num(n)) => {
+                writeln!(context.stdout(), "{n}")?;
+            }
+            Ok(PrintSignal::Name(s)) => {
+                writeln!(context.stdout(), "{s}")?;
+            }
+            Err(e) => {
+                writeln!(context.stderr(), "{e}")?;
+                exit_code = ExecutionResult::general_error();
+            }
+        }
     }
 
     Ok(exit_code)

@@ -16,7 +16,7 @@ use crate::config::{OutputFormat, TestOptions};
 use crate::util::{make_expectrl_output_readable, write_diff};
 
 /// Result of running a single test case.
-pub struct TestCaseResult {
+pub(crate) struct TestCaseResult {
     /// Name of the test case.
     pub name: Option<String>,
     /// Whether the test succeeded.
@@ -35,7 +35,7 @@ impl TestCaseResult {
     /// # Errors
     ///
     /// Returns an error when writing to standard error fails.
-    pub fn report_pretty(&self, options: &TestOptions) -> Result<()> {
+    pub(crate) fn report_pretty(&self, options: &TestOptions) -> Result<()> {
         self.write_details(io::stderr(), options)
     }
 
@@ -44,17 +44,20 @@ impl TestCaseResult {
     /// # Errors
     ///
     /// Returns an error when writing to `writer` fails.
-    pub fn write_details<W: Write>(&self, mut writer: W, options: &TestOptions) -> Result<()> {
+    pub(crate) fn write_details<W: Write>(
+        &self,
+        mut writer: W,
+        options: &TestOptions,
+    ) -> Result<()> {
         if self.skip {
             return Ok(());
         }
 
-        if !options.verbose {
-            if (!self.comparison.is_failure() && !self.known_failure)
-                || (self.comparison.is_failure() && self.known_failure)
-            {
-                return Ok(());
-            }
+        if !options.verbose
+            && ((!self.comparison.is_failure() && !self.known_failure)
+                || (self.comparison.is_failure() && self.known_failure))
+        {
+            return Ok(());
         }
 
         write!(
@@ -213,7 +216,10 @@ impl TestCaseResult {
         }
 
         match &oracle.stderr {
-            StringComparison::Ignored { .. } => {
+            StringComparison::Ignored {
+                test_string: _,
+                oracle_string: _,
+            } => {
                 writeln!(writer, "      stderr {}", "ignored".cyan())?;
             }
             StringComparison::Same(s) => {
@@ -366,20 +372,20 @@ impl TestCaseResult {
         }
 
         // Snapshot
-        if expectation.snapshot_used {
-            if let Some(result) = &expectation.snapshot_result {
-                match result {
-                    SnapshotResult::Matches => {
-                        writeln!(writer, "      snapshot matches {}", "✔️".green())?;
-                    }
-                    SnapshotResult::Differs { message } => {
-                        writeln!(
-                            writer,
-                            "      snapshot {}: {}",
-                            "DIFFERS".bright_red(),
-                            message
-                        )?;
-                    }
+        if expectation.snapshot_used
+            && let Some(result) = &expectation.snapshot_result
+        {
+            match result {
+                SnapshotResult::Matches => {
+                    writeln!(writer, "      snapshot matches {}", "✔️".green())?;
+                }
+                SnapshotResult::Differs { message } => {
+                    writeln!(
+                        writer,
+                        "      snapshot {}: {}",
+                        "DIFFERS".bright_red(),
+                        message
+                    )?;
                 }
             }
         }
@@ -389,7 +395,7 @@ impl TestCaseResult {
 }
 
 /// Results from running a set of test cases.
-pub struct TestCaseSetResults {
+pub(crate) struct TestCaseSetResults {
     /// Name of the test case set.
     pub name: Option<String>,
     /// Name of the configuration used.
@@ -414,7 +420,7 @@ impl TestCaseSetResults {
     /// # Errors
     ///
     /// Returns an error when writing to standard error fails.
-    pub fn report_pretty(&self, options: &TestOptions) -> Result<()> {
+    pub(crate) fn report_pretty(&self, options: &TestOptions) -> Result<()> {
         self.write_details(io::stderr(), options)
     }
 
@@ -454,7 +460,10 @@ impl TestCaseSetResults {
 ///
 /// Returns an error when writing the report fails, or, for `JUnit` output, when
 /// a duration or the captured details cannot be converted.
-pub fn report_results(results: Vec<TestCaseSetResults>, options: &TestOptions) -> Result<()> {
+pub(crate) fn report_results(
+    results: Vec<TestCaseSetResults>,
+    options: &TestOptions,
+) -> Result<()> {
     match options.format {
         OutputFormat::Pretty => report_results_pretty(results, options),
         OutputFormat::Junit => report_results_junit(results, options),

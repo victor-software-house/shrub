@@ -257,7 +257,7 @@ fn pre_exec_set_open_file_limit(limit: u64) -> Result<(), io::Error> {
     let (_, hard) = getrlimit(Resource::RLIMIT_NOFILE)?;
     // `rlim_t` is `u64` on Linux and macOS but `i64` on FreeBSD; a limit
     // past its range sets the hard limit, as any limit above it does.
-    #[allow(
+    #[expect(
         clippy::unnecessary_fallible_conversions,
         reason = "rlim_t is not u64 on every Unix"
     )]
@@ -318,7 +318,7 @@ fn pre_exec_set_process_limit(limit: u64) -> Result<(), io::Error> {
     let (_, hard) = getrlimit(Resource::RLIMIT_NPROC)?;
     // `rlim_t` is `u64` on 64-bit Linux and `u32` on some 32-bit targets; a
     // limit past its range keeps the hard limit, as any limit above it does.
-    #[allow(
+    #[expect(
         clippy::unnecessary_fallible_conversions,
         reason = "rlim_t is not u64 on every Linux target"
     )]

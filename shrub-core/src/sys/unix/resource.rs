@@ -39,7 +39,7 @@ pub fn get_children_user_and_system_time() -> Result<(Duration, Duration), error
 }
 
 const fn convert_rusage_time(time: TimeVal) -> Duration {
-    #[allow(clippy::cast_sign_loss)]
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_sign_loss)]
+    #[expect(clippy::cast_possible_truncation)]
     Duration::new(time.tv_sec() as u64, time.tv_usec() as u32 * 1000)
 }

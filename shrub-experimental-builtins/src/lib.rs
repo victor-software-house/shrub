@@ -111,11 +111,12 @@ mod window;
 
 use std::collections::HashMap;
 
-#[allow(unused_imports, reason = "not all builtins are used in all configs")]
+#[expect(unused_imports, reason = "not all builtins are used in all configs")]
 use shrub_core::builtins::{self, builtin, decl_builtin, raw_arg_builtin, simple_builtin};
 use shrub_core::extensions::ShellExtensions;
 
 /// Returns the set of experimental built-in commands.
+#[must_use]
 pub fn experimental_builtins<SE: ShellExtensions>() -> HashMap<String, builtins::Registration<SE>> {
     let mut m = HashMap::<String, builtins::Registration<SE>>::new();
 
@@ -147,6 +148,6 @@ impl<SE: ShellExtensions, S: shrub_core::ShellBuilderState> ShellBuilderExt
     for shrub_core::ShellBuilder<SE, S>
 {
     fn experimental_builtins(self) -> Self {
-        self.builtins(crate::experimental_builtins())
+        self.builtins(experimental_builtins())
     }
 }

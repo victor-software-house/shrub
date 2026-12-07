@@ -58,7 +58,7 @@ static SELF_EXE: OnceLock<Option<PathBuf>> = OnceLock::new();
 
 /// Installs the bundled-command registry. Idempotent: only the first call
 /// takes effect.
-#[allow(
+#[expect(
     clippy::implicit_hasher,
     reason = "registry uses the default hasher; callers build with HashMap::new()"
 )]
@@ -72,7 +72,7 @@ pub fn install(commands: HashMap<String, BundledFn>) {
 /// once, before [`maybe_dispatch`], so both the dispatch fast path and the
 /// shell's shim builtins see a populated registry.
 pub fn install_default_providers() {
-    #[allow(unused_mut)]
+    #[expect(unused_mut)]
     let mut commands: HashMap<String, BundledFn> = HashMap::new();
 
     #[cfg(feature = "experimental-bundled-coreutils")]
@@ -152,7 +152,7 @@ fn self_exe() -> Option<&'static PathBuf> {
 
 /// Help/usage content provider for the shim builtin. shrub calls this for
 /// `help <name>`, `type <name>`, etc.
-#[allow(
+#[expect(
     clippy::needless_pass_by_value,
     clippy::unnecessary_wraps,
     reason = "signature dictated by shrub_core::builtins::CommandContentFunc"

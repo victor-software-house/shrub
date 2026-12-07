@@ -261,7 +261,7 @@ fn start_reedline_session_with(
     cmd.env("TERM", "xterm-256color");
     configure(&mut cmd);
 
-    let session = session::Session::spawn(cmd)?;
+    let session = Session::spawn(cmd)?;
 
     // N.B. Replace with `session` directly to disable logging of the session.
     let mut session = session::log(session, io::stdout())?;

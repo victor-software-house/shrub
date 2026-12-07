@@ -7,67 +7,67 @@ use crate::{highlighting, refs};
 mod styles {
     use super::{Color, Style};
 
-    pub fn default() -> Style {
+    pub(super) fn default() -> Style {
         Style::new().fg(Color::Default)
     }
 
-    pub fn comment() -> Style {
+    pub(super) fn comment() -> Style {
         Style::new().fg(Color::DarkGray)
     }
 
-    pub fn arithmetic() -> Style {
+    pub(super) fn arithmetic() -> Style {
         Style::new().fg(Color::LightBlue)
     }
 
-    pub fn parameter() -> Style {
+    pub(super) fn parameter() -> Style {
         Style::new().fg(Color::LightMagenta)
     }
 
-    pub fn command_substitution() -> Style {
+    pub(super) fn command_substitution() -> Style {
         Style::new().fg(Color::LightBlue)
     }
 
-    pub fn quoted() -> Style {
+    pub(super) fn quoted() -> Style {
         Style::new().fg(Color::Yellow)
     }
 
-    pub fn operator() -> Style {
+    pub(super) fn operator() -> Style {
         Style::new().fg(Color::Default).italic()
     }
 
-    pub fn assignment() -> Style {
+    pub(super) fn assignment() -> Style {
         Style::new().fg(Color::LightGray).dimmed()
     }
 
-    pub fn hyphen_option() -> Style {
+    pub(super) fn hyphen_option() -> Style {
         Style::new().fg(Color::Default).italic()
     }
 
-    pub fn function() -> Style {
+    pub(super) fn function() -> Style {
         Style::new().bold().fg(Color::Yellow)
     }
 
-    pub fn keyword() -> Style {
+    pub(super) fn keyword() -> Style {
         Style::new().bold().fg(Color::LightYellow).italic()
     }
 
-    pub fn builtin() -> Style {
+    pub(super) fn builtin() -> Style {
         Style::new().bold().fg(Color::Green)
     }
 
-    pub fn alias() -> Style {
+    pub(super) fn alias() -> Style {
         Style::new().bold().fg(Color::Cyan)
     }
 
-    pub fn external_command() -> Style {
+    pub(super) fn external_command() -> Style {
         Style::new().bold().fg(Color::Green)
     }
 
-    pub fn not_found_command() -> Style {
+    pub(super) fn not_found_command() -> Style {
         Style::new().bold().fg(Color::Red)
     }
 
-    pub fn unknown_command() -> Style {
+    pub(super) fn unknown_command() -> Style {
         Style::new().bold().fg(Color::Default)
     }
 }

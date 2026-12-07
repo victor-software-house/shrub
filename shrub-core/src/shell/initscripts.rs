@@ -18,6 +18,7 @@ pub enum ProfileLoadBehavior {
 
 impl ProfileLoadBehavior {
     /// Returns whether profile loading should be skipped.
+    #[must_use]
     pub const fn skip(&self) -> bool {
         matches!(self, Self::Skip)
     }
@@ -37,6 +38,7 @@ pub enum RcLoadBehavior {
 
 impl RcLoadBehavior {
     /// Returns whether rc loading should be skipped.
+    #[must_use]
     pub const fn skip(&self) -> bool {
         matches!(self, Self::Skip)
     }
@@ -111,65 +113,59 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
                 if self.options.sh_mode {
                     self.source_if_exists(home_path.join(".profile").as_path(), &params)
                         .await?;
-                } else {
-                    if !self
-                        .source_if_exists(home_path.join(".bash_profile").as_path(), &params)
+                } else if !self
+                    .source_if_exists(home_path.join(".bash_profile").as_path(), &params)
+                    .await?
+                    && !self
+                        .source_if_exists(home_path.join(".bash_login").as_path(), &params)
                         .await?
-                    {
-                        if !self
-                            .source_if_exists(home_path.join(".bash_login").as_path(), &params)
-                            .await?
-                        {
-                            self.source_if_exists(home_path.join(".profile").as_path(), &params)
-                                .await?;
-                        }
+                {
+                    self.source_if_exists(home_path.join(".profile").as_path(), &params)
+                        .await?;
+                }
+            }
+        } else if self.options.interactive {
+            match rc_behavior {
+                _ if self.options.sh_mode => (),
+                RcLoadBehavior::Skip => (),
+                RcLoadBehavior::LoadCustom(rc_file) => {
+                    // If an explicit rc file is provided, source it.
+                    self.source_if_exists(rc_file, &params).await?;
+                }
+                RcLoadBehavior::LoadDefault => {
+                    //
+                    // Otherwise, for non-login interactive shells, load in
+                    // this order:
+                    //
+                    //     system rc file (e.g. /etc/bash.bashrc on Unix)
+                    //     ~/.bashrc
+                    //
+                    if let Some(system_rc) = fs::get_system_rc_path() {
+                        self.source_if_exists(system_rc, &params).await?;
+                    }
+                    if let Some(home_path) = self.home_dir() {
+                        self.source_if_exists(home_path.join(".bashrc").as_path(), &params)
+                            .await?;
+                        self.source_if_exists(home_path.join(".shrubrc").as_path(), &params)
+                            .await?;
                     }
                 }
             }
         } else {
-            if self.options.interactive {
-                match rc_behavior {
-                    _ if self.options.sh_mode => (),
-                    RcLoadBehavior::Skip => (),
-                    RcLoadBehavior::LoadCustom(rc_file) => {
-                        // If an explicit rc file is provided, source it.
-                        self.source_if_exists(rc_file, &params).await?;
-                    }
-                    RcLoadBehavior::LoadDefault => {
-                        //
-                        // Otherwise, for non-login interactive shells, load in
-                        // this order:
-                        //
-                        //     system rc file (e.g. /etc/bash.bashrc on Unix)
-                        //     ~/.bashrc
-                        //
-                        if let Some(system_rc) = fs::get_system_rc_path() {
-                            self.source_if_exists(system_rc, &params).await?;
-                        }
-                        if let Some(home_path) = self.home_dir() {
-                            self.source_if_exists(home_path.join(".bashrc").as_path(), &params)
-                                .await?;
-                            self.source_if_exists(home_path.join(".shrubrc").as_path(), &params)
-                                .await?;
-                        }
-                    }
-                }
+            let env_var_name = if self.options.sh_mode {
+                "ENV"
             } else {
-                let env_var_name = if self.options.sh_mode {
-                    "ENV"
-                } else {
-                    "BASH_ENV"
-                };
+                "BASH_ENV"
+            };
 
-                if self.env.is_set(env_var_name) {
-                    //
-                    // TODO(well-known-vars): look at $ENV/BASH_ENV; source its
-                    // expansion if that file exists
-                    //
-                    return error::unimp(
-                        "load config from $ENV/BASH_ENV for non-interactive, non-login shell",
-                    );
-                }
+            if self.env.is_set(env_var_name) {
+                //
+                // TODO(well-known-vars): look at $ENV/BASH_ENV; source its
+                // expansion if that file exists
+                //
+                return error::unimp(
+                    "load config from $ENV/BASH_ENV for non-interactive, non-login shell",
+                );
             }
         }
 

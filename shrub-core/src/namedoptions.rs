@@ -33,6 +33,7 @@ impl ShellOptionDef {
     /// # Arguments
     ///
     /// * `options` - The runtime options to retrieve the value from.
+    #[must_use]
     pub fn get(&self, options: &RuntimeOptions) -> bool {
         (self.getter)(options)
     }
@@ -77,6 +78,7 @@ pub enum ShellOptionKind {
 /// # Arguments
 ///
 /// * `kind` - The kind of shell options to retrieve.
+#[must_use]
 pub fn options(kind: ShellOptionKind) -> ShellOptionSet {
     match kind {
         ShellOptionKind::Set => ShellOptionSet {
@@ -104,6 +106,7 @@ impl ShellOptionSet {
     /// # Arguments
     ///
     /// * `name` - The name of the option to retrieve.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&'static ShellOptionDef> {
         self.inner.get(name)
     }

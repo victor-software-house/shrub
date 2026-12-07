@@ -293,17 +293,18 @@ impl History {
     /// # Errors
     ///
     /// Currently never fails; the result type leaves room for fallible storage.
-    pub fn search(&self, query: Query) -> Result<impl Iterator<Item = &self::Item>, error::Error> {
+    pub fn search(&self, query: Query) -> Result<impl Iterator<Item = &Item>, error::Error> {
         Ok(Search::new(self, query))
     }
 
     /// Returns whether the history contains no items.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
 
     /// Returns an iterator over the history items.
-    pub fn iter(&self) -> impl Iterator<Item = &self::Item> {
+    pub fn iter(&self) -> impl Iterator<Item = &Item> {
         self.items.iter()
     }
 
@@ -314,16 +315,19 @@ impl History {
     /// # Arguments
     ///
     /// * `index` - The index of the history item to retrieve.
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<&Item> {
         self.items.get(index)
     }
 
     /// Returns the newest item, if there is one.
+    #[must_use]
     pub fn last(&self) -> Option<&Item> {
         self.items.last()
     }
 
     /// Returns the number of items in the history.
+    #[must_use]
     pub fn count(&self) -> usize {
         self.items.len()
     }
@@ -451,22 +455,22 @@ impl Query {
     /// # Arguments
     ///
     /// * `item` - The item to check.
+    #[must_use]
     pub fn includes(&self, item: &Item) -> bool {
         // Filter based on not_at_or_before_time.
-        if let Some(not_at_or_before_time) = &self.not_at_or_before_time {
-            if item
+        if let Some(not_at_or_before_time) = &self.not_at_or_before_time
+            && item
                 .timestamp
                 .is_some_and(|ts| ts <= *not_at_or_before_time)
-            {
-                return false;
-            }
+        {
+            return false;
         }
 
         // Filter based on not_at_or_after_time
-        if let Some(not_at_or_after_time) = &self.not_at_or_after_time {
-            if item.timestamp.is_some_and(|ts| ts >= *not_at_or_after_time) {
-                return false;
-            }
+        if let Some(not_at_or_after_time) = &self.not_at_or_after_time
+            && item.timestamp.is_some_and(|ts| ts >= *not_at_or_after_time)
+        {
+            return false;
         }
 
         // Filter based on not_at_or_before_id
@@ -557,6 +561,7 @@ impl<'a> Search<'a> {
     /// # Arguments
     ///
     /// * `history` - The history to search through.
+    #[must_use]
     pub fn all(history: &'a History) -> Self {
         Self::new(history, Query::default())
     }
@@ -568,6 +573,7 @@ impl<'a> Search<'a> {
     ///
     /// * `history` - The history to search through.
     /// * `query` - The query to use.
+    #[must_use]
     pub fn new(history: &'a History, query: Query) -> Self {
         // The items within the query's ID bounds are a run of them, since
         // they're in ID order: search just those positions.
@@ -618,7 +624,7 @@ impl<'a> Iterator for Search<'a> {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in a fallible test")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::fs;

@@ -22,6 +22,7 @@ impl ExecutionResult {
     /// # Arguments
     ///
     /// * `exit_code` - The exit code of the command.
+    #[must_use]
     pub fn new(exit_code: u8) -> Self {
         Self {
             exit_code: exit_code.into(),
@@ -30,6 +31,7 @@ impl ExecutionResult {
     }
 
     /// Returns a new `ExecutionResult` reflecting a process that was stopped.
+    #[must_use]
     pub fn stopped() -> Self {
         // TODO(jobs): Decide how to sort this out in a platform-independent
         // way.
@@ -40,6 +42,7 @@ impl ExecutionResult {
     }
 
     /// Returns a new `ExecutionResult` with an exit code of 0.
+    #[must_use]
     pub const fn success() -> Self {
         Self {
             next_control_flow: ExecutionControlFlow::Normal,
@@ -48,6 +51,7 @@ impl ExecutionResult {
     }
 
     /// Returns a new `ExecutionResult` with a general error exit code.
+    #[must_use]
     pub const fn general_error() -> Self {
         Self {
             next_control_flow: ExecutionControlFlow::Normal,
@@ -56,35 +60,40 @@ impl ExecutionResult {
     }
 
     /// Returns whether the command was successful.
+    #[must_use]
     pub const fn is_success(&self) -> bool {
         self.exit_code.is_success()
     }
 
     /// Returns whether the execution result indicates normal control flow.
     /// Returns `false` if there is any control flow transition requested.
+    #[must_use]
     pub const fn is_normal_flow(&self) -> bool {
         matches!(self.next_control_flow, ExecutionControlFlow::Normal)
     }
 
     /// Returns whether the execution result indicates a loop break.
+    #[must_use]
     pub const fn is_break(&self) -> bool {
         matches!(
             self.next_control_flow,
-            ExecutionControlFlow::BreakLoop { .. }
+            ExecutionControlFlow::BreakLoop { levels: _ }
         )
     }
 
     /// Returns whether the execution result indicates a loop continue.
+    #[must_use]
     pub const fn is_continue(&self) -> bool {
         matches!(
             self.next_control_flow,
-            ExecutionControlFlow::ContinueLoop { .. }
+            ExecutionControlFlow::ContinueLoop { levels: _ }
         )
     }
 
     /// Returns whether the execution result indicates an early return
     /// from a function or script, or an exit from the shell. Returns `false`
     /// otherwise, including loop breaks or continues.
+    #[must_use]
     pub const fn is_return_or_exit(&self) -> bool {
         matches!(
             self.next_control_flow,
@@ -93,6 +102,7 @@ impl ExecutionResult {
     }
 
     /// Returns whether the execution result indicates an exit from the shell.
+    #[must_use]
     pub const fn is_exit(&self) -> bool {
         matches!(self.next_control_flow, ExecutionControlFlow::ExitShell)
     }
@@ -161,6 +171,7 @@ pub enum ExecutionExitCode {
 
 impl ExecutionExitCode {
     /// Returns whether the exit code indicates success.
+    #[must_use]
     pub const fn is_success(&self) -> bool {
         matches!(self, Self::Success)
     }

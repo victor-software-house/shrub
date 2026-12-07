@@ -64,7 +64,7 @@ enum LineResult {
 impl LineReader {
     /// Reads lines until they form a complete program, reading keys from
     /// `terminal` and drawing on `out`.
-    pub async fn read_program(
+    pub(super) async fn read_program(
         &mut self,
         shell: &crate::ShellRef<impl shrub_core::ShellExtensions>,
         prompt: &InteractivePrompt,
@@ -198,7 +198,7 @@ impl LineReader {
                         }
                     }
                     Action::Insert(c) => editor.insert(*c),
-                    Action::Unbound { .. } => {}
+                    Action::Unbound { escape: _ } => {}
                 }
             }
 
@@ -284,7 +284,7 @@ fn columns(terminal: &impl Terminal) -> usize {
 }
 
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn, reason = "assertions in tests")]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use std::collections::VecDeque;

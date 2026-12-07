@@ -32,7 +32,7 @@ pub struct TestFile {
 }
 
 /// A single test case.
-#[allow(
+#[expect(
     clippy::unsafe_derive_deserialize,
     reason = "the unsafe call is unrelated to deserialization"
 )]
@@ -158,6 +158,7 @@ pub struct TestCase {
 impl TestCase {
     /// Returns whether this test case is expected to fail, given the runner's
     /// active platform tags.
+    #[must_use]
     pub fn is_known_failure(&self, platform_tags: &HashSet<String>) -> bool {
         self.known_failure
             || self
@@ -167,6 +168,7 @@ impl TestCase {
     }
 
     /// Returns whether this test case has any inline expectations defined.
+    #[must_use]
     pub const fn has_inline_expectations(&self) -> bool {
         self.expected_stdout.is_some()
             || self.expected_stderr.is_some()
@@ -174,12 +176,14 @@ impl TestCase {
     }
 
     /// Returns whether this test case uses snapshots for expectations.
+    #[must_use]
     pub const fn uses_snapshot(&self) -> bool {
         self.snapshot
     }
 
     /// Returns whether this test case has any expectations (inline or
     /// snapshot).
+    #[must_use]
     pub const fn has_expectations(&self) -> bool {
         self.has_inline_expectations() || self.uses_snapshot()
     }

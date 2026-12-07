@@ -73,12 +73,12 @@ fn eval_arithmetic(mut shell: shrub_core::Shell, input: &ast::ArithmeticExpr) ->
     //
     // Compare results.
     //
-    if our_eval_result != oracle_eval_result {
+    if our_eval_result == oracle_eval_result {
+        Ok(())
+    } else {
         Err(anyhow::anyhow!(
             "Mismatched eval results: {oracle_eval_result:?} from oracle vs. {our_eval_result:?} from our test (expr: '{input_str}', oracle result: {oracle_result:?})"
         ))
-    } else {
-        Ok(())
     }
 }
 

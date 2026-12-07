@@ -39,7 +39,7 @@ const TEST_BINARIES_DISABLED_ON_WINDOWS: &[&str] = &["shrub-compat-tests"];
 
 /// Shared arguments for test commands that need a shrub binary.
 #[derive(Args, Debug, Clone)]
-pub struct BinaryArgs {
+pub(crate) struct BinaryArgs {
     /// Path to the shrub binary to test. If not specified, uses the binary
     /// from the workspace's target directory based on
     /// --profile/--debug/--release.
@@ -63,7 +63,7 @@ impl BinaryArgs {
     /// Resolve the effective build profile, considering --debug/--release
     /// shorthands.
     #[must_use]
-    pub const fn effective_profile(&self) -> BuildProfile {
+    pub(crate) const fn effective_profile(&self) -> BuildProfile {
         if self.debug {
             BuildProfile::Debug
         } else if self.release {
@@ -75,14 +75,14 @@ impl BinaryArgs {
 
     /// Find the shrub binary using these arguments.
     #[cfg(unix)]
-    pub fn find_shrub_binary(&self) -> Result<PathBuf> {
+    pub(crate) fn find_shrub_binary(&self) -> Result<PathBuf> {
         common::find_shrub_binary(self.shrub_path.as_ref(), self.effective_profile())
     }
 }
 
 /// Run tests.
 #[derive(Parser)]
-pub struct TestCommand {
+pub(crate) struct TestCommand {
     /// Shared binary arguments.
     #[clap(flatten)]
     pub binary_args: BinaryArgs,
@@ -94,7 +94,7 @@ pub struct TestCommand {
 
 /// Test subcommands.
 #[derive(Subcommand, Clone)]
-pub enum TestSubcommand {
+pub(crate) enum TestSubcommand {
     /// Run unit tests (fast tests that don't execute the shrub binary).
     ///
     /// Excludes integration test binaries: shrub-compat-tests,
@@ -114,7 +114,7 @@ pub enum TestSubcommand {
 
 /// Arguments for unit tests.
 #[derive(Args, Clone, Default)]
-pub struct UnitTestArgs {
+pub(crate) struct UnitTestArgs {
     /// Coverage options.
     #[clap(flatten)]
     pub coverage: CoverageArgs,
@@ -122,7 +122,7 @@ pub struct UnitTestArgs {
 
 /// Arguments for integration tests.
 #[derive(Args, Clone, Default)]
-pub struct IntegrationTestArgs {
+pub(crate) struct IntegrationTestArgs {
     /// Coverage options.
     #[clap(flatten)]
     pub coverage: CoverageArgs,
@@ -158,7 +158,7 @@ pub struct IntegrationTestArgs {
 
 /// Arguments for coverage collection.
 #[derive(Args, Clone, Default)]
-pub struct CoverageArgs {
+pub(crate) struct CoverageArgs {
     /// Collect code coverage during test run.
     #[clap(long)]
     pub coverage: bool,
@@ -170,7 +170,7 @@ pub struct CoverageArgs {
 }
 
 /// Run a test command.
-pub fn run(cmd: &TestCommand, verbose: bool) -> Result<()> {
+pub(crate) fn run(cmd: &TestCommand, verbose: bool) -> Result<()> {
     let sh = Shell::new()?;
 
     match &cmd.subcommand {
@@ -186,7 +186,7 @@ pub fn run(cmd: &TestCommand, verbose: bool) -> Result<()> {
 /// Run unit tests (excludes integration test binaries).
 ///
 /// Unit tests are fast tests that don't execute the shrub binary.
-pub fn run_unit_tests(
+pub(crate) fn run_unit_tests(
     sh: &Shell,
     binary_args: &BinaryArgs,
     args: &UnitTestArgs,
@@ -222,7 +222,7 @@ pub fn run_unit_tests(
 /// This runs all tests in the workspace, including integration tests
 /// that execute the shrub binary. With `--wasi`, builds shrub for
 /// wasm32-wasip3 and runs the integration tests under a WASI runtime.
-pub fn run_integration_tests(
+pub(crate) fn run_integration_tests(
     sh: &Shell,
     binary_args: &BinaryArgs,
     args: &IntegrationTestArgs,

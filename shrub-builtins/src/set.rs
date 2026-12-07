@@ -191,7 +191,7 @@ impl builtins::Command for SetCommand {
     type Error = shrub_core::Error;
 
     #[expect(clippy::too_many_lines)]
-    #[allow(clippy::useless_let_if_seq)]
+    #[expect(clippy::useless_let_if_seq)]
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
@@ -419,7 +419,13 @@ fn display_all(
         // of bash is not quite clear. We've empirically found that some
         // special variables don't get displayed until they're observed
         // at least once.
-        if matches!(var.value(), variables::ShellValue::Dynamic { .. }) {
+        if matches!(
+            var.value(),
+            variables::ShellValue::Dynamic {
+                getter: _,
+                setter: _
+            }
+        ) {
             continue;
         }
 

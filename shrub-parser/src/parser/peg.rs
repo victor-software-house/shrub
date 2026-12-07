@@ -606,11 +606,11 @@ peg::parser! {
                 newline()* {}
             }
 
-        rule separator_op() -> ast::SeparatorOperator =
-            specific_operator("&") { ast::SeparatorOperator::Async } /
-            specific_operator(";") { ast::SeparatorOperator::Sequence }
+        rule separator_op() -> SeparatorOperator =
+            specific_operator("&") { SeparatorOperator::Async } /
+            specific_operator(";") { SeparatorOperator::Sequence }
 
-        rule separator() -> Option<ast::SeparatorOperator> =
+        rule separator() -> Option<SeparatorOperator> =
             s:separator_op() linebreak() { Some(s) } /
             newline_list() { None }
 
@@ -728,7 +728,7 @@ peg::parser! {
             [Token::Word(w, _) if w.as_str() == expected]
 
         rule non_posix_extensions_enabled() -> () =
-            &[_] {? if !parser_options.sh_mode { Ok(()) } else { Err("posix") } }
+            &[_] {? if parser_options.sh_mode { Err("posix") } else { Ok(()) } }
     }
 }
 
@@ -764,7 +764,7 @@ fn add_pipe_extension_redirection(c: &mut ast::Command) {
 }
 
 #[inline]
-fn locations_are_contiguous(loc_left: &crate::SourceSpan, loc_right: &crate::SourceSpan) -> bool {
+fn locations_are_contiguous(loc_left: &SourceSpan, loc_right: &SourceSpan) -> bool {
     loc_left.end.index == loc_right.start.index
 }
 
@@ -822,10 +822,10 @@ impl<'a> peg::ParseSlice<'a> for Tokens<'a> {
         for token in &self.tokens[start..end] {
             let loc = token.location();
 
-            if let Some(prev_end) = prev_end_index {
-                if loc.start.index > prev_end {
-                    result.push(' ');
-                }
+            if let Some(prev_end) = prev_end_index
+                && loc.start.index > prev_end
+            {
+                result.push(' ');
             }
 
             result.push_str(token.to_str());

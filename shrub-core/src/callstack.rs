@@ -23,6 +23,7 @@ pub struct ScriptCall {
 
 impl ScriptCall {
     /// Returns the name of the script that was called.
+    #[must_use]
     pub fn name(&self) -> Cow<'_, str> {
         self.source_info.source.as_str().into()
     }
@@ -68,6 +69,7 @@ pub enum FrameType {
 
 impl FrameType {
     /// Returns a name for the frame (i.e., script path or function name).
+    #[must_use]
     pub fn name(&self) -> Cow<'_, str> {
         match self {
             Self::Script(call) => call.name(),
@@ -80,36 +82,43 @@ impl FrameType {
     }
 
     /// Returns `true` if the frame is for a function call.
+    #[must_use]
     pub const fn is_function(&self) -> bool {
         matches!(self, Self::Function(..))
     }
 
     /// Returns `true` if the frame is for a script call.
+    #[must_use]
     pub const fn is_script(&self) -> bool {
         matches!(self, Self::Script(..))
     }
 
     /// Returns `true` if the frame is for a trap handler.
+    #[must_use]
     pub const fn is_trap_handler(&self) -> bool {
         matches!(self, Self::TrapHandler(_))
     }
 
     /// Returns `true` if the frame is for an interactive session.
+    #[must_use]
     pub const fn is_interactive_session(&self) -> bool {
         matches!(self, Self::InteractiveSession)
     }
 
     /// Returns `true` if the frame is for a command string being executed.
+    #[must_use]
     pub const fn is_command_string(&self) -> bool {
         matches!(self, Self::CommandString)
     }
 
     /// Returns `true` if the frame is for a sourced script.
+    #[must_use]
     pub const fn is_sourced_script(&self) -> bool {
         matches!(self, Self::Script(call) if matches!(call.call_type, ScriptCallType::Source))
     }
 
     /// Returns `true` if the frame is for a run script.
+    #[must_use]
     pub const fn is_run_script(&self) -> bool {
         matches!(self, Self::Script(call) if matches!(call.call_type, ScriptCallType::Run))
     }
@@ -140,6 +149,7 @@ pub struct FunctionCall {
 
 impl FunctionCall {
     /// Returns the name of the function that was called.
+    #[must_use]
     pub fn name(&self) -> Cow<'_, str> {
         self.function_name.as_str().into()
     }
@@ -183,12 +193,14 @@ pub struct Frame {
 impl Frame {
     /// Returns the adjusted source info for this frame, combining the
     /// frame's `source_info` and `current_line_offset`, if present.
+    #[must_use]
     pub fn adjusted_source_info(&self) -> crate::SourceInfo {
         self.pos_as_source_info(None)
     }
 
     /// Returns the current position as a new `SourceInfo`, combining the
     /// frame's `source_info` and `current` position.
+    #[must_use]
     pub fn current_pos_as_source_info(&self) -> crate::SourceInfo {
         self.pos_as_source_info(self.current.as_ref())
     }
@@ -234,6 +246,7 @@ impl Frame {
     }
 
     /// Returns the current line number.
+    #[must_use]
     pub fn current_line(&self) -> Option<usize> {
         let start_line = self.source_info.start.as_ref().map_or(1, |pos| pos.line);
         let current_line = self.current.as_ref().map(|pos| pos.line)?;
@@ -242,6 +255,7 @@ impl Frame {
     }
 
     /// Returns the current line number, relative to the frame's entry.
+    #[must_use]
     pub fn current_frame_relative_line(&self) -> Option<usize> {
         let current_line = self.current.as_ref().map(|pos| pos.line)?;
         let entry_line = self.entry.as_ref().map_or(1, |pos| pos.line);
@@ -276,6 +290,7 @@ impl<'a> FormatCallStack<'a> {
     ///
     /// * `stack` - The call stack to format.
     /// * `options` - The formatting options to use.
+    #[must_use]
     pub const fn new(stack: &'a CallStack, options: &'a FormatOptions) -> Self {
         Self { stack, options }
     }
@@ -304,6 +319,7 @@ impl CallStack {
     /// # Arguments
     ///
     /// * `options` - The formatting options to use.
+    #[must_use]
     pub const fn format<'a>(&'a self, options: &'a FormatOptions) -> FormatCallStack<'a> {
         FormatCallStack::new(self, options)
     }
@@ -336,17 +352,17 @@ impl CallStack {
 
             color_print::cwrite!(f, " (<dim>{}</dim>", frame.frame_type)?;
 
-            if options.show_entry_points {
-                if let Some(entry) = &frame.entry {
-                    let entry_si = frame.pos_as_source_info(Some(entry));
-                    if let Some(entry_start) = &entry_si.start {
-                        color_print::cwrite!(
-                            f,
-                            " <dim>entered at {}:{}</dim>",
-                            entry_si.source,
-                            entry_start
-                        )?;
-                    }
+            if options.show_entry_points
+                && let Some(entry) = &frame.entry
+            {
+                let entry_si = frame.pos_as_source_info(Some(entry));
+                if let Some(entry_start) = &entry_si.start {
+                    color_print::cwrite!(
+                        f,
+                        " <dim>entered at {}:{}</dim>",
+                        entry_si.source,
+                        entry_start
+                    )?;
                 }
             }
 
@@ -384,6 +400,7 @@ impl Index<usize> for CallStack {
 
 impl CallStack {
     /// Creates a new empty script call stack.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -410,6 +427,7 @@ impl CallStack {
 
     /// Returns a reference to the current (topmost) call frame in the stack.
     /// Returns `None` if the stack is empty.
+    #[must_use]
     pub fn current_frame(&self) -> Option<&Frame> {
         self.frames.front()
     }
@@ -418,6 +436,7 @@ impl CallStack {
     /// expressed as a new `SourceInfo`. Note that this may not be identical
     /// to that frame's `SourceInfo` since it may include an offset representing
     /// the current execution position within that source.
+    #[must_use]
     pub fn current_pos_as_source_info(&self) -> crate::SourceInfo {
         let Some(frame) = self.frames.front() else {
             return crate::SourceInfo::default();
@@ -591,6 +610,7 @@ impl CallStack {
 
     /// Returns whether or not the current script stack frame is a sourced
     /// script.
+    #[must_use]
     pub fn in_sourced_script(&self) -> bool {
         self.iter_script_calls()
             .next()
@@ -598,17 +618,20 @@ impl CallStack {
     }
 
     /// Returns the current depth of function calls in the call stack.
+    #[must_use]
     pub const fn function_call_depth(&self) -> usize {
         self.func_call_depth
     }
 
     /// Returns the current depth of sourced script calls in the call stack.
+    #[must_use]
     pub const fn script_source_depth(&self) -> usize {
         self.script_source_depth
     }
 
     /// Returns whether the given trap signal is currently being handled
     /// (i.e., there is an active frame on the stack for this signal).
+    #[must_use]
     pub fn is_trap_signal_active(&self, signal: traps::TrapSignal) -> bool {
         self.active_trap_signals.contains(&signal)
     }
@@ -621,6 +644,7 @@ impl CallStack {
     }
 
     /// Returns whether the given trap signal is currently suppressed.
+    #[must_use]
     pub const fn is_trap_delivery_suppressed(&self) -> bool {
         self.trap_delivery_suppress_count > 0
     }
@@ -641,16 +665,19 @@ impl CallStack {
 
     /// Returns whether or not the shell is actively executing in a shell
     /// function.
+    #[must_use]
     pub fn in_function(&self) -> bool {
         self.iter_function_calls().next().is_some()
     }
 
     /// Returns the current depth of the call stack.
+    #[must_use]
     pub fn depth(&self) -> usize {
         self.frames.len()
     }
 
     /// Returns whether or not the call stack is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.frames.is_empty()
     }
@@ -718,7 +745,7 @@ mod tests {
                 call_type: ScriptCallType::Run,
                 source_info: SourceInfo {
                     source: file_path,
-                    ..
+                    start: _
                 },
             }) if &file_path == "script2.sh"
         );
@@ -731,7 +758,7 @@ mod tests {
                 call_type: ScriptCallType::Source,
                 source_info: SourceInfo {
                     source: file_path,
-                    ..
+                    start: _
                 },
             }) if &file_path == "script1.sh"
         );
@@ -789,8 +816,8 @@ mod tests {
 
         let frames: Vec<_> = stack.iter().collect();
         assert_eq!(frames.len(), 3);
-        assert_matches!(&frames[0].frame_type, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, .. }, .. }) if file_path == "script3.sh");
-        assert_matches!(&frames[1].frame_type, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, .. }, .. }) if file_path == "script2.sh");
-        assert_matches!(&frames[2].frame_type, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, .. }, .. }) if file_path == "script1.sh");
+        assert_matches!(&frames[0].frame_type, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script3.sh");
+        assert_matches!(&frames[1].frame_type, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script2.sh");
+        assert_matches!(&frames[2].frame_type, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script1.sh");
     }
 }

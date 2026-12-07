@@ -204,6 +204,7 @@ impl OpenFile {
     }
 
     /// Checks if the open file is associated with a terminal.
+    #[must_use]
     pub fn is_terminal(&self) -> bool {
         match self {
             Self::Stdin(f) => f.is_terminal(),
@@ -389,16 +390,19 @@ impl OpenFiles {
     }
 
     /// Retrieves the file backing standard input in this context.
+    #[must_use]
     pub fn try_stdin(&self) -> Option<&OpenFile> {
         self.files.get(&Self::STDIN_FD).and_then(|f| f.as_ref())
     }
 
     /// Retrieves the file backing standard output in this context.
+    #[must_use]
     pub fn try_stdout(&self) -> Option<&OpenFile> {
         self.files.get(&Self::STDOUT_FD).and_then(|f| f.as_ref())
     }
 
     /// Retrieves the file backing standard error in this context.
+    #[must_use]
     pub fn try_stderr(&self) -> Option<&OpenFile> {
         self.files.get(&Self::STDERR_FD).and_then(|f| f.as_ref())
     }
@@ -420,6 +424,7 @@ impl OpenFiles {
     /// Arguments:
     ///
     /// * `fd`: The file descriptor to lookup.
+    #[must_use]
     pub fn try_fd(&self, fd: ShellFd) -> Option<&OpenFile> {
         self.files.get(&fd).and_then(|f| f.as_ref())
     }
@@ -431,6 +436,7 @@ impl OpenFiles {
     /// Arguments:
     ///
     /// * `fd`: The file descriptor to lookup.
+    #[must_use]
     pub fn fd_entry(&self, fd: ShellFd) -> OpenFileEntry<'_> {
         self.files
             .get(&fd)
@@ -441,6 +447,7 @@ impl OpenFiles {
     }
 
     /// Checks if the given file descriptor is in use.
+    #[must_use]
     pub fn contains_fd(&self, fd: ShellFd) -> bool {
         self.files.contains_key(&fd)
     }
@@ -458,6 +465,7 @@ impl OpenFiles {
     }
 
     /// Returns how many file descriptors above standard error are open.
+    #[must_use]
     pub fn count_above_stderr(&self) -> usize {
         self.iter_fds()
             .filter(|(fd, _)| *fd >= Self::FIRST_NON_STDIO_FD)

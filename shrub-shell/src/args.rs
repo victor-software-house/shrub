@@ -272,7 +272,7 @@ impl CommandLineArgs {
     pub fn default_values() -> Self {
         // Parse with just the program name to get all defaults.
         // This won't fail because all arguments have defaults or are optional.
-        #[allow(clippy::expect_used)]
+        #[expect(clippy::expect_used)]
         Self::try_parse_from([String::from("shrub")]).expect("parsing defaults should never fail")
     }
 
@@ -284,6 +284,7 @@ impl CommandLineArgs {
     /// shell mode `entry::run_in_shell` enters, whether `$-` reports `s`,
     /// whether the shell can be interactive, and which input backend gets
     /// selected.
+    #[must_use]
     pub const fn will_read_commands_from_stdin(&self) -> bool {
         if self.command.is_some() {
             // -c supplies the command.
@@ -301,6 +302,7 @@ impl CommandLineArgs {
 
     /// Returns whether or not the arguments indicate that the shell should run
     /// in interactive mode.
+    #[must_use]
     pub fn is_interactive(&self) -> bool {
         // If -i is provided, then that overrides any further consideration; it
         // forces interactive mode.
@@ -327,7 +329,7 @@ impl CommandLineArgs {
 /// Returns clap styling to be used for command-line help.
 #[doc(hidden)]
 fn shrub_help_styles() -> Styles {
-    styling::Styles::styled()
+    Styles::styled()
         .header(
             styling::AnsiColor::Yellow.on_default()
                 | styling::Effects::BOLD
@@ -356,7 +358,7 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::expect_used)]
+    #[expect(clippy::expect_used)]
     fn test_will_read_commands_from_stdin() {
         // (arguments, whether commands will be read from stdin)
         let cases = [

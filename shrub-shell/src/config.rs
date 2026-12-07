@@ -200,6 +200,7 @@ const CONFIG_FILE_NAME: &str = "config.toml";
 /// platform conventions on other systems via the `etcetera` crate.
 ///
 /// Returns `None` if the platform's config directory cannot be determined.
+#[must_use]
 pub fn default_config_path() -> Option<PathBuf> {
     let strategy = etcetera::choose_base_strategy().ok()?;
     Some(
@@ -219,6 +220,7 @@ pub fn default_config_path() -> Option<PathBuf> {
 ///
 /// Note: This function sets `explicit_path` to `false`. Use `load_config` for
 /// proper handling of explicit vs. default paths.
+#[must_use]
 pub fn load_from_path(path: &Path) -> ConfigLoadResult {
     let content = match fs::read_to_string(path) {
         Ok(content) => content,
@@ -258,6 +260,7 @@ pub fn load_from_path(path: &Path) -> ConfigLoadResult {
 /// encountered. If `explicit_path` is provided and loading fails, the result
 /// will have `explicit_path: true` to indicate that the error should be treated
 /// as fatal.
+#[must_use]
 pub fn load_config(disabled: bool, explicit_path: Option<&Path>) -> ConfigLoadResult {
     if disabled {
         return ConfigLoadResult::default();

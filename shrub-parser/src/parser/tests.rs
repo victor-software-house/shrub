@@ -26,7 +26,7 @@ use crate::parser::{Parser, ParserImpl, ParserOptions};
 
 /// Wrapper struct for serializing parse results with input context
 #[derive(serde::Serialize)]
-pub struct ParseResult<'a, T> {
+pub(super) struct ParseResult<'a, T> {
     pub input: &'a str,
     pub result: &'a T,
 }
@@ -73,10 +73,10 @@ fn redact_locations(value: &mut Value) {
             // SourceSpan at the end SourceSpan has: start:
             // SourcePosition, end: SourcePosition SourcePosition
             // has: index, line, column
-            if let Some(last) = arr.last() {
-                if is_source_span(last) {
-                    arr.pop();
-                }
+            if let Some(last) = arr.last()
+                && is_source_span(last)
+            {
+                arr.pop();
             }
 
             for item in arr.iter_mut() {
@@ -114,7 +114,7 @@ fn normalize_source_span(value: &mut Value) {
 
 /// Convert a Program to a normalized JSON value with locations redacted
 #[cfg(feature = "winnow-parser")]
-#[allow(clippy::expect_used)]
+#[expect(clippy::expect_used)]
 fn normalize_ast(program: &Program) -> Value {
     let mut value = serde_json::to_value(program).expect("Failed to serialize Program to JSON");
     redact_locations(&mut value);
@@ -123,7 +123,7 @@ fn normalize_ast(program: &Program) -> Value {
 
 /// A named parser configuration for test output clarity
 #[derive(Debug, Clone)]
-pub struct ParserConfig {
+pub(super) struct ParserConfig {
     pub name: &'static str,
     pub parser_impl: ParserImpl,
 }
@@ -131,8 +131,8 @@ pub struct ParserConfig {
 /// Returns all available parser implementations for testing.
 /// - Without `winnow-parser`: returns only Peg
 /// - With `winnow-parser`: returns both Peg and Winnow
-pub fn parser_configs() -> Vec<ParserConfig> {
-    #[allow(unused_mut)]
+pub(super) fn parser_configs() -> Vec<ParserConfig> {
+    #[expect(unused_mut)]
     let mut configs = vec![ParserConfig {
         name: "peg",
         parser_impl: ParserImpl::Peg,
@@ -148,7 +148,7 @@ pub fn parser_configs() -> Vec<ParserConfig> {
 }
 
 /// Helper to parse input with a specific parser configuration
-pub fn parse_with_config(input: &str, config: &ParserConfig) -> Result<Program, ParseError> {
+pub(super) fn parse_with_config(input: &str, config: &ParserConfig) -> Result<Program, ParseError> {
     let options = ParserOptions {
         parser_impl: config.parser_impl,
         ..Default::default()
@@ -164,8 +164,8 @@ pub fn parse_with_config(input: &str, config: &ParserConfig) -> Result<Program, 
 /// they all produce structurally equivalent ASTs. Returns an error if
 /// parsing fails or if the results differ.
 #[cfg(feature = "winnow-parser")]
-#[allow(dead_code)]
-pub fn test_all_parsers_match(input: &str) -> Result<()> {
+#[expect(dead_code)]
+pub(super) fn test_all_parsers_match(input: &str) -> Result<()> {
     let configs = parser_configs();
 
     // Parse with each configuration
@@ -211,7 +211,7 @@ pub fn test_all_parsers_match(input: &str) -> Result<()> {
 /// This function parses the input with the peg parser and returns the result
 /// for snapshot testing. When the winnow-parser feature is enabled, it also
 /// verifies that winnow produces the same result.
-pub fn test_with_snapshot(input: &str) -> Result<Program> {
+pub(super) fn test_with_snapshot(input: &str) -> Result<Program> {
     // Always parse with peg (canonical implementation)
     let peg_config = ParserConfig {
         name: "peg",
@@ -274,6 +274,6 @@ mod harness_tests {
             parser_impl: ParserImpl::Peg,
         };
         let result = parse_with_config("echo hello", &config);
-        assert!(result.is_ok());
+        result.unwrap();
     }
 }

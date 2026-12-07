@@ -32,7 +32,7 @@ pub(crate) struct UnsetNameInterpretation {
 }
 
 impl UnsetNameInterpretation {
-    pub const fn unspecified(&self) -> bool {
+    pub(crate) const fn unspecified(&self) -> bool {
         !self.shell_functions && !self.shell_variables && !self.name_references
     }
 }
@@ -43,7 +43,7 @@ impl builtins::Command for UnsetCommand {
     async fn execute<SE: shrub_core::ShellExtensions>(
         &self,
         context: shrub_core::ExecutionContext<'_, SE>,
-    ) -> Result<shrub_core::ExecutionResult, Self::Error> {
+    ) -> Result<ExecutionResult, Self::Error> {
         //
         // TODO(nameref): implement nameref
         //
@@ -83,10 +83,10 @@ impl builtins::Command for UnsetCommand {
             }
 
             // TODO(unset): Deal with readonly functions
-            if unspecified || self.name_interpretation.shell_functions {
-                if context.shell.undefine_func(name) {
-                    continue;
-                }
+            if (unspecified || self.name_interpretation.shell_functions)
+                && context.shell.undefine_func(name)
+            {
+                continue;
             }
         }
 

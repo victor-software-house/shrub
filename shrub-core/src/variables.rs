@@ -75,11 +75,13 @@ impl ShellVariable {
     }
 
     /// Returns the value associated with the variable.
+    #[must_use]
     pub const fn value(&self) -> &ShellValue {
         &self.value
     }
 
     /// Returns whether or not the variable is exported to child processes.
+    #[must_use]
     pub const fn is_exported(&self) -> bool {
         self.exported
     }
@@ -97,6 +99,7 @@ impl ShellVariable {
     }
 
     /// Returns whether or not the variable is read-only.
+    #[must_use]
     pub const fn is_readonly(&self) -> bool {
         self.readonly
     }
@@ -123,6 +126,7 @@ impl ShellVariable {
     }
 
     /// Returns whether or not the variable is traced.
+    #[must_use]
     pub const fn is_trace_enabled(&self) -> bool {
         self.trace
     }
@@ -141,6 +145,7 @@ impl ShellVariable {
 
     /// Returns whether or not the variable should be enumerated in the shell's
     /// environment.
+    #[must_use]
     pub const fn is_enumerable(&self) -> bool {
         self.enumerable
     }
@@ -152,6 +157,7 @@ impl ShellVariable {
     }
 
     /// Return the update transform associated with the variable.
+    #[must_use]
     pub const fn get_update_transform(&self) -> ShellVariableUpdateTransform {
         self.transform_on_update
     }
@@ -162,6 +168,7 @@ impl ShellVariable {
     }
 
     /// Returns whether or not the variable should be treated as an integer.
+    #[must_use]
     pub const fn is_treated_as_integer(&self) -> bool {
         self.treat_as_integer
     }
@@ -180,6 +187,7 @@ impl ShellVariable {
 
     /// Returns whether or not the variable should be treated as a name
     /// reference.
+    #[must_use]
     pub const fn is_treated_as_nameref(&self) -> bool {
         self.treat_as_nameref
     }
@@ -341,7 +349,10 @@ impl ShellVariable {
                 },
                 ShellValue::Unset(_) => unreachable!("covered in conversion above"),
                 // TODO(dynamic): implement appending to dynamic vars
-                ShellValue::Dynamic { .. } => Ok(()),
+                ShellValue::Dynamic {
+                    getter: _,
+                    setter: _,
+                } => Ok(()),
             }
         } else {
             match (&self.value, value) {
@@ -366,7 +377,10 @@ impl ShellVariable {
                         ShellValueUnsetType::IndexedArray | ShellValueUnsetType::Untyped,
                     )
                     | ShellValue::String(_)
-                    | ShellValue::Dynamic { .. },
+                    | ShellValue::Dynamic {
+                        getter: _,
+                        setter: _,
+                    },
                     ShellValueLiteral::Array(literal_values),
                 ) => {
                     self.value = ShellValue::indexed_array_from_literals(literal_values);
@@ -386,7 +400,13 @@ impl ShellVariable {
 
                 // Handle updates to dynamic values; for now we just drop them.
                 // TODO(dynamic): Allow updates to dynamic values
-                (ShellValue::Dynamic { .. }, _) => Ok(()),
+                (
+                    ShellValue::Dynamic {
+                        getter: _,
+                        setter: _,
+                    },
+                    _,
+                ) => Ok(()),
 
                 // Assign a scalar value to a scalar or unset (and untyped)
                 // variable.
@@ -563,7 +583,10 @@ impl ShellVariable {
                 let key = get_key_for_indexed_array(values, index)?;
                 Ok(values.remove(&key).is_some())
             }
-            ShellValue::Dynamic { .. } => Ok(false),
+            ShellValue::Dynamic {
+                getter: _,
+                setter: _,
+            } => Ok(false),
         }
     }
 
@@ -577,7 +600,7 @@ impl ShellVariable {
         // N.B. We do *not* specially handle a dynamic value that resolves to a
         // dynamic value.
         match &self.value {
-            ShellValue::Dynamic { getter, .. } => getter(shell),
+            ShellValue::Dynamic { getter, setter: _ } => getter(shell),
             _ => self.value.clone(),
         }
     }
@@ -767,6 +790,7 @@ pub enum FormatStyle {
 impl ShellValue {
     /// Returns whether or not the value is an indexed array, including a
     /// declared but unset one.
+    #[must_use]
     pub const fn is_indexed_array(&self) -> bool {
         matches!(
             self,
@@ -776,6 +800,7 @@ impl ShellValue {
 
     /// Returns whether or not the value is an associative array, including a
     /// declared but unset one.
+    #[must_use]
     pub const fn is_associative_array(&self) -> bool {
         matches!(
             self,
@@ -784,11 +809,13 @@ impl ShellValue {
     }
 
     /// Returns whether or not the value is an array.
+    #[must_use]
     pub const fn is_array(&self) -> bool {
         self.is_indexed_array() || self.is_associative_array()
     }
 
     /// Returns whether or not the value is set.
+    #[must_use]
     pub const fn is_set(&self) -> bool {
         !matches!(self, Self::Unset(_))
     }
@@ -817,6 +844,7 @@ impl ShellValue {
     /// # Arguments
     ///
     /// * `values` - The slice of strings to construct the indexed array from.
+    #[must_use]
     pub fn indexed_array_from_strs(values: &[&str]) -> Self {
         let mut owned_values = BTreeMap::new();
         for (i, value) in values.iter().enumerate() {
@@ -831,6 +859,7 @@ impl ShellValue {
     /// # Arguments
     ///
     /// * `literals` - The literals to construct the indexed array from.
+    #[must_use]
     pub fn indexed_array_from_literals(literals: ArrayLiteral) -> Self {
         let mut values = BTreeMap::new();
         Self::update_indexed_array_from_literals(&mut values, literals);
@@ -885,9 +914,8 @@ impl ShellValue {
             if let Some(current_key) = current_key.take() {
                 if key.is_some() {
                     return error::unimp("misaligned keys/values in associative array literal");
-                } else {
-                    existing_values.insert(current_key, value);
                 }
+                existing_values.insert(current_key, value);
             } else if let Some(key) = key {
                 existing_values.insert(key, value);
             } else {
@@ -965,7 +993,7 @@ impl ShellValue {
                 result.push(')');
                 Ok(result.into())
             }
-            Self::Dynamic { getter, .. } => {
+            Self::Dynamic { getter, setter: _ } => {
                 let dynamic_value = getter(shell);
                 let result = dynamic_value.format(style, shell)?.to_string();
                 Ok(result.into())
@@ -1005,7 +1033,7 @@ impl ShellValue {
                 let key = get_key_for_indexed_array(values, index)?;
                 Ok(values.get(&key).map(|s| Cow::Borrowed(s.as_str())))
             }
-            Self::Dynamic { getter, .. } => {
+            Self::Dynamic { getter, setter: _ } => {
                 let dynamic_value = getter(shell);
                 let result = dynamic_value.get_at(index, shell)?;
                 Ok(result.map(|s| s.to_string().into()))
@@ -1018,9 +1046,9 @@ impl ShellValue {
         match self {
             Self::Unset(_) => vec![],
             Self::String(_) => vec!["0".to_owned()],
-            Self::AssociativeArray(array) => array.keys().map(|k| k.to_owned()).collect(),
-            Self::IndexedArray(array) => array.keys().map(|k| k.to_string()).collect(),
-            Self::Dynamic { getter, .. } => getter(shell).element_keys(shell),
+            Self::AssociativeArray(array) => array.keys().map(ToOwned::to_owned).collect(),
+            Self::IndexedArray(array) => array.keys().map(ToString::to_string).collect(),
+            Self::Dynamic { getter, setter: _ } => getter(shell).element_keys(shell),
         }
     }
 
@@ -1029,9 +1057,9 @@ impl ShellValue {
         match self {
             Self::Unset(_) => vec![],
             Self::String(s) => vec![s.to_owned()],
-            Self::AssociativeArray(array) => array.values().map(|v| v.to_owned()).collect(),
-            Self::IndexedArray(array) => array.values().map(|v| v.to_owned()).collect(),
-            Self::Dynamic { getter, .. } => getter(shell).element_values(shell),
+            Self::AssociativeArray(array) => array.values().map(ToOwned::to_owned).collect(),
+            Self::IndexedArray(array) => array.values().map(ToOwned::to_owned).collect(),
+            Self::Dynamic { getter, setter: _ } => getter(shell).element_values(shell),
         }
     }
 
@@ -1052,7 +1080,7 @@ impl ShellValue {
         shell: &Shell<impl extensions::ShellExtensions>,
     ) -> Option<Cow<'_, str>> {
         match self {
-            Self::Dynamic { getter, .. } => {
+            Self::Dynamic { getter, setter: _ } => {
                 let dynamic_value = getter(shell);
                 dynamic_value
                     .try_get_cow_str(shell)
@@ -1068,7 +1096,10 @@ impl ShellValue {
             Self::String(s) => Some(Cow::Borrowed(s.as_str())),
             Self::AssociativeArray(values) => values.get("0").map(|s| Cow::Borrowed(s.as_str())),
             Self::IndexedArray(values) => values.get(&0).map(|s| Cow::Borrowed(s.as_str())),
-            Self::Dynamic { .. } => None,
+            Self::Dynamic {
+                getter: _,
+                setter: _,
+            } => None,
         }
     }
 
@@ -1108,7 +1139,7 @@ impl ShellValue {
                     Ok(self.format(FormatStyle::DeclarePrint, shell)?.into_owned())
                 }
             }
-            Self::Dynamic { getter, .. } => getter(shell).to_assignable_str(index, shell),
+            Self::Dynamic { getter, setter: _ } => getter(shell).to_assignable_str(index, shell),
         }
     }
 }

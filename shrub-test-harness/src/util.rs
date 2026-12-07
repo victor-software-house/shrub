@@ -11,6 +11,7 @@ use descape::UnescapeExt;
 /// Get the OS ID from /etc/os-release file.
 /// Returns the value of the ID field, which is the canonical OS identifier.
 /// For example: "ubuntu", "opensuse-tumbleweed", "fedora", etc.
+#[must_use]
 pub fn get_host_os_id() -> Option<String> {
     os_release::OsRelease::new().ok().and_then(|info| {
         if info.id.is_empty() {
