@@ -12,6 +12,9 @@ prepare:
 packages:
   - name: shrub
     path: Cargo.toml
+    # 0.8.0 breaks shrub-core's API, so it ships as candidates first. While
+    # this is set, every Version PR writes a candidate, patches included.
+    prerelease: rc
 
 # The members depend on each other through exact requirements in
 # [workspace.dependencies], one per publishable internal crate.
