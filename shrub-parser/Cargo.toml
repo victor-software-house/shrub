@@ -57,6 +57,7 @@ criterion = { workspace = true, features = ["html_reports"] }
 insta = { workspace = true, features = ["glob", "ron", "yaml", "redactions"] }
 miette = { workspace = true, features = ["default", "fancy"] }
 pretty_assertions = { workspace = true, features = ["unstable"] }
+rstest = { workspace = true }
 serde = { workspace = true, features = ["derive", "rc"] }
 serde_json = { workspace = true }
 yaml_serde = { workspace = true }

@@ -1,6 +1,7 @@
 //! Tests of brace sequence bounds and increments.
 
 use anyhow::Result;
+use rstest::rstest;
 
 use crate::ParserOptions;
 use crate::word::{expansion_parser, parse_brace_expansions};
@@ -28,43 +29,51 @@ fn parse_sequence_bound() {
     assert_eq!(super::parse_sequence_bound("-9223372036854775809"), None);
 }
 
-#[test]
-fn test_brace_sequence_increment_out_of_range() -> Result<()> {
-    let options = ParserOptions::default();
-    let in_range = |input| {
-        expansion_parser::brace_expr(input, &options)
-            .map(|_| ())
-            .map_err(anyhow::Error::from)
-    };
+fn parse_brace_expr(input: &str) -> Result<()> {
+    expansion_parser::brace_expr(input, &ParserOptions::default())
+        .map(|_| ())
+        .map_err(anyhow::Error::from)
+}
 
-    in_range("{1..3..2}")?;
-    in_range("{1..3..-9223372036854775808}")?;
-    in_range("{a..e..9223372036854775807}")?;
+#[rstest]
+fn test_brace_sequence_increment_in_range(
+    #[values(
+        "{1..3..2}",
+        "{1..3..-9223372036854775808}",
+        "{a..e..9223372036854775807}"
+    )]
+    input: &str,
+) -> Result<()> {
+    parse_brace_expr(input)
+}
 
-    // An increment that doesn't fit leaves no brace expression, so the
-    // word stays literal text, whichever sign or form it has.
-    for input in [
+// An increment that doesn't fit leaves no brace expression, so the
+// word stays literal text, whichever sign or form it has.
+#[rstest]
+fn test_brace_sequence_increment_out_of_range(
+    #[values(
         "{1..3..99999999999999999999}",
         "{1..3..-99999999999999999999}",
         "{1..3..+99999999999999999999}",
         "{1..3..9223372036854775808}",
         "{1..3..-9223372036854775809}",
         "{a..e..99999999999999999999}",
-        "{a..e..-99999999999999999999}",
-    ] {
-        assert!(
-            in_range(input).is_err(),
-            "{input} parsed as a brace expression"
-        );
-        assert_eq!(
-            parse_brace_expansions(input, &options)?
-                .ok_or_else(|| anyhow::anyhow!("Expected {input} to parse as text"))?
-                .len(),
-            1,
-            "{input} should be a single text piece"
-        );
-    }
-
+        "{a..e..-99999999999999999999}"
+    )]
+    input: &str,
+) -> Result<()> {
+    let options = ParserOptions::default();
+    assert!(
+        parse_brace_expr(input).is_err(),
+        "{input} parsed as a brace expression"
+    );
+    assert_eq!(
+        parse_brace_expansions(input, &options)?
+            .ok_or_else(|| anyhow::anyhow!("Expected {input} to parse as text"))?
+            .len(),
+        1,
+        "{input} should be a single text piece"
+    );
     Ok(())
 }
 

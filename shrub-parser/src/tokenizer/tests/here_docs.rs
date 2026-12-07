@@ -3,6 +3,7 @@
 use anyhow::Result;
 use indoc::{formatdoc, indoc};
 use pretty_assertions::{assert_eq, assert_matches};
+use rstest::rstest;
 
 use crate::tokenizer::{Token, TokenizerError, tokenize_str};
 
@@ -18,252 +19,252 @@ fn tokenize_unterminated_here_doc() {
     );
 }
 
-#[test]
-fn tokenize_here_tag_with_unterminated_expansion() {
-    // An expansion in a here tag, left open at the end of the input. What's
-    // inside it (often just blanks here) is part of the tag's word,
-    // not a tag of its own, so the input simply ends mid-expansion.
-    for input in [
+#[rstest]
+fn tokenize_here_tag_with_unterminated_expansion(
+    #[values(
         "<<E$[\t\t",
         "<<-E$[\t\t",
         "<<E$(\t\t",
         "<<E$((\t\t",
         "<<E\"$[\t\t",
         "x <<$(( )",
-        "cat <<'' $(",
-    ] {
-        assert_matches!(
-            tokenize_str(input),
-            Err(TokenizerError::UnterminatedExpansion),
-            "for {input:?}"
-        );
-    }
+        "cat <<'' $("
+    )]
+    input: &str,
+) {
+    // An expansion in a here tag, left open at the end of the input. What's
+    // inside it (often just blanks here) is part of the tag's word,
+    // not a tag of its own, so the input simply ends mid-expansion.
+    assert_matches!(
+        tokenize_str(input),
+        Err(TokenizerError::UnterminatedExpansion),
+        "for {input:?}"
+    );
 }
 
-#[test]
-fn tokenize_here_doc_with_empty_quoted_tag_at_end_of_input() {
+#[rstest]
+fn tokenize_here_doc_with_empty_quoted_tag_at_end_of_input(
+    #[values("cat <<'' ", r#"cat <<"" "#)] input: &str,
+) {
     // Tags that are empty once unquoted, with the input ending before any
     // body. An empty tag matches anywhere, but only a body can end
     // at it, and none has started.
-    for input in ["cat <<'' ", r#"cat <<"" "#] {
-        assert_matches!(
-            tokenize_str(input),
-            Err(TokenizerError::UnterminatedHereDocuments(..)),
-            "for {input:?}"
-        );
-    }
+    assert_matches!(
+        tokenize_str(input),
+        Err(TokenizerError::UnterminatedHereDocuments(..)),
+        "for {input:?}"
+    );
 }
 
-#[test]
-fn tokenize_here_tag_containing_expansions() {
-    for tag in ["$(x)", "E${x}", "$((1 + 2))", "$[1]", "$(echo  a)", "\r"] {
-        let input = formatdoc! {"
-            cat <<{tag}
-            body
-            {tag}
-        "};
-        assert_matches!(
-            tokenize_str(input.as_str()),
-            Ok(tokens) if tokens.iter().any(|t| matches!(t, Token::Word(w, _) if w == "body\n")),
-            "for {input:?}"
-        );
-    }
+#[rstest]
+fn tokenize_here_tag_containing_expansions(
+    #[values("$(x)", "E${x}", "$((1 + 2))", "$[1]", "$(echo  a)", "\r")] tag: &str,
+) {
+    let input = formatdoc! {"
+        cat <<{tag}
+        body
+        {tag}
+    "};
+    assert_matches!(
+        tokenize_str(input.as_str()),
+        Ok(tokens) if tokens.iter().any(|t| matches!(t, Token::Word(w, _) if w == "body\n")),
+        "for {input:?}"
+    );
 }
 
-#[test]
-fn tokenize_missing_here_tag_reports_what_was_found() {
-    for (input, found) in [
-        ("cat <<\n", "\n"),
-        ("cat <<;", ";"),
-        (
-            indoc! {r"
-                cat <<)|$(
-                )"},
-            ")",
-        ),
-        ("echo $(cat <<  )", ")"),
-        ("echo $(cat <<)", ")"),
-        (r#"echo "$(cat <<-)""#, ")"),
-    ] {
-        assert_matches!(
-            tokenize_str(input),
-            Err(TokenizerError::MissingHereTag(actual)) if actual == found,
-            "for {input:?}"
-        );
-    }
+#[rstest]
+#[case::newline("cat <<\n", "\n")]
+#[case::semicolon("cat <<;", ";")]
+#[case::close_paren_before_open_substitution(
+    indoc! {r"
+        cat <<)|$(
+        )"},
+    ")",
+)]
+#[case::close_paren_after_blanks("echo $(cat <<  )", ")")]
+#[case::close_paren_in_substitution("echo $(cat <<)", ")")]
+#[case::close_paren_after_strip_tabs_operator(r#"echo "$(cat <<-)""#, ")")]
+fn tokenize_missing_here_tag_reports_what_was_found(#[case] input: &str, #[case] found: &str) {
+    assert_matches!(
+        tokenize_str(input),
+        Err(TokenizerError::MissingHereTag(actual)) if actual == found,
+        "for {input:?}"
+    );
 }
 
-#[test]
-fn tokenize_input_ending_where_here_tag_expected_is_incomplete() {
+#[rstest]
+fn tokenize_input_ending_where_here_tag_expected_is_incomplete(
+    #[values("cat << ", "cat << \\\n")] input: &str,
+) {
     // More input could still supply the tag, as after a line continuation.
     // (Input ending right at the operator, even after a line
     // continuation, is left to the parser.)
-    for input in ["cat << ", "cat << \\\n"] {
-        assert_matches!(
-            tokenize_str(input),
-            Err(e) if e.is_incomplete(),
-            "for {input:?}"
-        );
-    }
+    assert_matches!(
+        tokenize_str(input),
+        Err(e) if e.is_incomplete(),
+        "for {input:?}"
+    );
 }
 
-#[test]
-fn tokenize_here_doc_operator_in_parameter_expansion_is_literal() {
+#[rstest]
+fn tokenize_here_doc_operator_in_parameter_expansion_is_literal(
+    #[values("${x:-<<}", "${x:-<< foo}", "${x:-a<<b}", "${x:-<<-EOF}")] word: &str,
+) {
     // Bash recognizes no operators directly inside `${...}`.
-    for word in ["${x:-<<}", "${x:-<< foo}", "${x:-a<<b}", "${x:-<<-EOF}"] {
-        let input = std::format!("echo {word}\n");
-        assert_matches!(
-            tokenize_str(input.as_str()),
-            Ok(tokens) if tokens.iter().any(|t| matches!(t, Token::Word(w, _) if w == word)),
-            "for {input:?}"
-        );
-    }
+    let input = std::format!("echo {word}\n");
+    assert_matches!(
+        tokenize_str(input.as_str()),
+        Ok(tokens) if tokens.iter().any(|t| matches!(t, Token::Word(w, _) if w == word)),
+        "for {input:?}"
+    );
 }
 
 // The body is read from the lines after the substitution's, ahead of
 // any other here-documents pending by then, and becomes part of
 // the substitution's text.
-const HERE_DOCS_LEFT_OPEN_BY_SUBSTITUTIONS: &[(&str, &[&str])] = &[
-    (
+#[rstest]
+#[case::in_quoted_assignment(
+    indoc! {r#"
+        x="$(cat <<EOF)"
+        body
+        EOF
+    "#},
+    &[
         indoc! {r#"
-            x="$(cat <<EOF)"
+            x="$(cat <<EOF
             body
             EOF
-        "#},
-        &[
-            indoc! {r#"
-                x="$(cat <<EOF
-                body
-                EOF
-                )""#},
-            "\n",
-        ],
-    ),
-    (
+            )""#},
+        "\n",
+    ],
+)]
+#[case::in_pipeline_in_double_quotes(
+    indoc! {r#"
+        echo "[$(cat <<EOF | tr a-z A-Z)]"
+        body
+        EOF
+    "#},
+    &[
+        "echo",
         indoc! {r#"
-            echo "[$(cat <<EOF | tr a-z A-Z)]"
+            "[$(cat <<EOF | tr a-z A-Z
             body
             EOF
-        "#},
-        &[
-            "echo",
-            indoc! {r#"
-                "[$(cat <<EOF | tr a-z A-Z
-                body
-                EOF
-                )]""#},
-            "\n",
-        ],
-    ),
-    (
-        indoc! {"
-            echo \"[$(cat <<A; cat <<-B)]\"
-            a
-            A
-            \tb
-            \tB
-        "},
-        &[
-            "echo",
-            indoc! {r#"
-                "[$(cat <<A; cat <<-B
-                a
-                A
-                b
-                B
-                )]""#},
-            "\n",
-        ],
-    ),
-    (
+            )]""#},
+        "\n",
+    ],
+)]
+#[case::with_two_here_docs(
+    indoc! {"
+        echo \"[$(cat <<A; cat <<-B)]\"
+        a
+        A
+        \tb
+        \tB
+    "},
+    &[
+        "echo",
         indoc! {r#"
-            echo "[$(echo $(cat <<EOF))]"
-            body
-            EOF
-        "#},
-        &[
-            "echo",
-            indoc! {r#"
-                "[$(echo $(cat <<EOF
-                body
-                EOF
-                ))]""#},
-            "\n",
-        ],
-    ),
-    (
-        indoc! {r#"
-            echo "[${x:-$(cat <<EOF)}]"
-            body
-            EOF
-        "#},
-        &[
-            "echo",
-            indoc! {r#"
-                "[${x:-$(cat <<EOF
-                body
-                EOF
-                )}]""#},
-            "\n",
-        ],
-    ),
-    (
-        indoc! {r#"
-            cat <<A; echo "[$(cat <<B)]"
-            b
-            B
-            a
-            A
-        "#},
-        &[
-            "cat",
-            "<<",
-            "A",
-            "a\n",
-            "A",
-            ";",
-            "echo",
-            indoc! {r#"
-                "[$(cat <<B
-                b
-                B
-                )]""#},
-            "\n",
-        ],
-    ),
-    (
-        indoc! {r#"
-            echo "[$(cat <<A)]" "[$(cat <<B)]"
+            "[$(cat <<A; cat <<-B
             a
             A
             b
             B
-        "#},
-        &[
-            "echo",
-            indoc! {r#"
-                "[$(cat <<A
-                a
-                A
-                )]""#},
-            indoc! {r#"
-                "[$(cat <<B
-                b
-                B
-                )]""#},
-            "\n",
-        ],
-    ),
-];
+            )]""#},
+        "\n",
+    ],
+)]
+#[case::in_nested_substitution(
+    indoc! {r#"
+        echo "[$(echo $(cat <<EOF))]"
+        body
+        EOF
+    "#},
+    &[
+        "echo",
+        indoc! {r#"
+            "[$(echo $(cat <<EOF
+            body
+            EOF
+            ))]""#},
+        "\n",
+    ],
+)]
+#[case::in_parameter_expansion(
+    indoc! {r#"
+        echo "[${x:-$(cat <<EOF)}]"
+        body
+        EOF
+    "#},
+    &[
+        "echo",
+        indoc! {r#"
+            "[${x:-$(cat <<EOF
+            body
+            EOF
+            )}]""#},
+        "\n",
+    ],
+)]
+#[case::ahead_of_pending_here_doc(
+    indoc! {r#"
+        cat <<A; echo "[$(cat <<B)]"
+        b
+        B
+        a
+        A
+    "#},
+    &[
+        "cat",
+        "<<",
+        "A",
+        "a\n",
+        "A",
+        ";",
+        "echo",
+        indoc! {r#"
+            "[$(cat <<B
+            b
+            B
+            )]""#},
+        "\n",
+    ],
+)]
+#[case::with_two_substitutions_on_one_line(
+    indoc! {r#"
+        echo "[$(cat <<A)]" "[$(cat <<B)]"
+        a
+        A
+        b
+        B
+    "#},
+    &[
+        "echo",
+        indoc! {r#"
+            "[$(cat <<A
+            a
+            A
+            )]""#},
+        indoc! {r#"
+            "[$(cat <<B
+            b
+            B
+            )]""#},
+        "\n",
+    ],
+)]
+fn tokenize_here_doc_left_open_by_command_substitution(
+    #[case] input: &str,
+    #[case] expected: &[&str],
+) -> Result<()> {
+    let tokens = tokenize_str(input)?;
+    let token_strs: Vec<_> = tokens.iter().map(Token::to_str).collect();
+    assert_eq!(token_strs, expected, "for {input:?}");
+    Ok(())
+}
 
 #[test]
-fn tokenize_here_doc_left_open_by_command_substitution() -> Result<()> {
-    for &(input, expected) in HERE_DOCS_LEFT_OPEN_BY_SUBSTITUTIONS {
-        let tokens = tokenize_str(input)?;
-        let token_strs: Vec<_> = tokens.iter().map(Token::to_str).collect();
-        assert_eq!(token_strs, expected, "for {input:?}");
-    }
-
+fn tokenize_here_doc_left_open_by_command_substitution_keeps_positions() -> Result<()> {
     // The rest of the line keeps its place in the input, and the next line
     // follows the body.
     let tokens = tokenize_str(indoc! {r#"

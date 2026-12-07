@@ -3,61 +3,56 @@
 use anyhow::Result;
 use indoc::indoc;
 use pretty_assertions::{assert_eq, assert_matches};
+use rstest::rstest;
 
 use crate::tokenizer::{
     MAX_EXPANSION_NESTING, Token, TokenizerError, TokenizerOptions, command_substitution_body,
     tokenize_str,
 };
 
-#[test]
-fn tokenize_words_verbatim() {
-    for word in [
-        // Extglob-like text inside `${...}` is just text.
-        "${u:-a@(}",
-        // `$$` is a parameter; neither a `{` nor a `'` after it starts
-        // anything.
-        "$${u",
-        "$$'a\\'x",
-        // Nor does a `'` after an escaped `$`.
-        "\\$'a\\'x",
-        // Brackets nest in `$[...]`, as in array subscripts, but not those
-        // in quotes or nested expansions.
-        "$[ a[1] + 1 ]",
-        "$[ a[ a[0] ] ]",
-        "$[ ${a[1]} + 1 ]",
-        "$[ $[1] + a[$[0]] ]",
-        r#"$[ "[" ]"#,
-        // A `$'` in double quotes starts nothing, even in an extglob.
-        r#"@("$'x'")"#,
-        // Blanks inside `${...}` are kept as they are.
-        "\"${x:-a\tb}\"",
-    ] {
-        assert_matches!(
-            tokenize_str(word),
-            Ok(tokens) if matches!(tokens.as_slice(), [Token::Word(w, _)] if w == word),
-            "for {word:?}"
-        );
-    }
+#[rstest]
+// Extglob-like text inside `${...}` is just text.
+#[case::extglob_text_in_parameter_expansion("${u:-a@(}")]
+// `$$` is a parameter; neither a `{` nor a `'` after it starts
+// anything.
+#[case::brace_after_double_dollar("$${u")]
+#[case::quote_after_double_dollar("$$'a\\'x")]
+// Nor does a `'` after an escaped `$`.
+#[case::quote_after_escaped_dollar("\\$'a\\'x")]
+// Brackets nest in `$[...]`, as in array subscripts, but not those
+// in quotes or nested expansions.
+#[case::subscript_in_legacy_arithmetic("$[ a[1] + 1 ]")]
+#[case::nested_subscripts_in_legacy_arithmetic("$[ a[ a[0] ] ]")]
+#[case::parameter_expansion_in_legacy_arithmetic("$[ ${a[1]} + 1 ]")]
+#[case::legacy_arithmetic_in_subscript("$[ $[1] + a[$[0]] ]")]
+#[case::quoted_bracket_in_legacy_arithmetic(r#"$[ "[" ]"#)]
+// A `$'` in double quotes starts nothing, even in an extglob.
+#[case::dollar_quote_in_double_quotes_in_extglob(r#"@("$'x'")"#)]
+// Blanks inside `${...}` are kept as they are.
+#[case::tab_in_parameter_expansion("\"${x:-a\tb}\"")]
+fn tokenize_words_verbatim(#[case] word: &str) {
+    assert_matches!(
+        tokenize_str(word),
+        Ok(tokens) if matches!(tokens.as_slice(), [Token::Word(w, _)] if w == word),
+        "for {word:?}"
+    );
 }
 
-#[test]
-fn tokenize_deeply_nested_expansions_is_bounded() {
+#[rstest]
+#[case::command_substitution("$(", ")")]
+#[case::command_substitution_in_double_quotes(r#""$("#, r#")""#)]
+#[case::parameter_expansion("${x:-", "}")]
+#[case::legacy_arithmetic_expansion("$[", "]")]
+fn tokenize_deeply_nested_expansions_is_bounded(#[case] open: &str, #[case] close: &str) {
     // The input chooses how deeply expansions nest, and consuming them
     // recurses, so the nesting must be bounded rather than overflow
     // the stack.
-    for (open, close) in [
-        ("$(", ")"),
-        (r#""$("#, r#")""#),
-        ("${x:-", "}"),
-        ("$[", "]"),
-    ] {
-        let input = std::format!("echo {}x{}", open.repeat(10_000), close.repeat(10_000));
-        assert_matches!(
-            tokenize_str(input.as_str()),
-            Err(TokenizerError::ExpansionNestingTooDeep),
-            "for {open:?}"
-        );
-    }
+    let input = std::format!("echo {}x{}", open.repeat(10_000), close.repeat(10_000));
+    assert_matches!(
+        tokenize_str(input.as_str()),
+        Err(TokenizerError::ExpansionNestingTooDeep),
+        "for {open:?}"
+    );
 }
 
 #[test]
