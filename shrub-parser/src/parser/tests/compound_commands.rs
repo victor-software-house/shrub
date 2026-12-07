@@ -1,6 +1,7 @@
 //! Tests for compound command parsing.
 
 use anyhow::Result;
+use indoc::indoc;
 
 use super::{ParseResult, test_with_snapshot};
 use crate::assert_snapshot_redacted;
@@ -101,10 +102,11 @@ fn parse_brace_group() -> Result<()> {
 
 #[test]
 fn parse_brace_group_multiline() -> Result<()> {
-    let input = r"{
-    echo hello
-    echo world
-}";
+    let input = indoc! {r"
+        {
+            echo hello
+            echo world
+        }"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -163,10 +165,11 @@ fn parse_for_in() -> Result<()> {
 
 #[test]
 fn parse_for_in_multiline() -> Result<()> {
-    let input = r"for x in a b c
-do
-    echo $x
-done";
+    let input = indoc! {r"
+        for x in a b c
+        do
+            echo $x
+        done"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -201,11 +204,12 @@ fn parse_case_simple() -> Result<()> {
 
 #[test]
 fn parse_case_multiple_patterns() -> Result<()> {
-    let input = r"case x in
-    a|b) echo ab;;
-    c) echo c;;
-    *) echo default;;
-esac";
+    let input = indoc! {r"
+        case x in
+            a|b) echo ab;;
+            c) echo c;;
+            *) echo default;;
+        esac"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -273,12 +277,13 @@ fn parse_if_elif() -> Result<()> {
 
 #[test]
 fn parse_if_multiline() -> Result<()> {
-    let input = r"if true
-then
-    echo yes
-else
-    echo no
-fi";
+    let input = indoc! {r"
+        if true
+        then
+            echo yes
+        else
+            echo no
+        fi"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -313,11 +318,12 @@ fn parse_until() -> Result<()> {
 
 #[test]
 fn parse_while_multiline() -> Result<()> {
-    let input = r"while true
-do
-    echo loop
-    break
-done";
+    let input = indoc! {r"
+        while true
+        do
+            echo loop
+            break
+        done"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,

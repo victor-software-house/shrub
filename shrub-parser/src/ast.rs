@@ -2217,13 +2217,10 @@ impl Display for ArithmeticExpr {
             Self::Literal(literal) => write!(f, "{literal}"),
             Self::Reference(target) => write!(f, "{target}"),
             Self::UnaryOp(op, operand) => write!(f, "{op}{operand}"),
-            Self::BinaryOp(op, left, right) => {
-                if matches!(op, BinaryOperator::Comma) {
-                    write!(f, "{left}{op} {right}")
-                } else {
-                    write!(f, "{left} {op} {right}")
-                }
+            Self::BinaryOp(op @ BinaryOperator::Comma, left, right) => {
+                write!(f, "{left}{op} {right}")
             }
+            Self::BinaryOp(op, left, right) => write!(f, "{left} {op} {right}"),
             Self::Conditional(condition, if_branch, else_branch) => {
                 write!(f, "{condition} ? {if_branch} : {else_branch}")
             }
@@ -2411,6 +2408,8 @@ impl Display for ArithmeticTarget {
 mod tests {
     use std::io::BufReader;
 
+    use indoc::indoc;
+
     use super::*;
     use crate::{ParserOptions, SourcePosition};
 
@@ -2422,9 +2421,10 @@ mod tests {
 
     #[test]
     fn program_source_loc() {
-        const INPUT: &str = r"echo hi
-echo there
-";
+        const INPUT: &str = indoc! {r"
+            echo hi
+            echo there
+        "};
 
         let loc = parse(INPUT).location().unwrap();
 
@@ -2448,13 +2448,14 @@ echo there
 
     #[test]
     fn function_def_loc() {
-        const INPUT: &str = r"my_func() {
-  echo hi
-  echo there
-}
+        const INPUT: &str = indoc! {r"
+            my_func() {
+              echo hi
+              echo there
+            }
 
-my_func
-";
+            my_func
+        "};
 
         let program = parse(INPUT);
 
@@ -2484,8 +2485,9 @@ my_func
 
     #[test]
     fn simple_cmd_loc() {
-        const INPUT: &str = r"var=value somecmd arg1 arg2
-";
+        const INPUT: &str = indoc! {r"
+            var=value somecmd arg1 arg2
+        "};
 
         let program = parse(INPUT);
 

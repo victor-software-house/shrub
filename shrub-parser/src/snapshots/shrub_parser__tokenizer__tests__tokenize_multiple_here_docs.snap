@@ -1,6 +1,6 @@
 ---
 source: shrub-parser/src/tokenizer.rs
-expression: "test_tokenizer(r\"cat <<HERE1 <<HERE2\nSOMETHING\nHERE1\nOTHER\nHERE2\necho after\n\")?"
+expression: "test_tokenizer(indoc!\n{r\"\n                cat <<HERE1 <<HERE2\n                SOMETHING\n                HERE1\n                OTHER\n                HERE2\n                echo after\n            \"})?"
 ---
 TokenizerResult(
   input: "cat <<HERE1 <<HERE2\nSOMETHING\nHERE1\nOTHER\nHERE2\necho after\n",

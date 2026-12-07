@@ -1,21 +1,23 @@
 //! Complex and integration tests that combine multiple parser features.
 
 use anyhow::Result;
+use indoc::indoc;
 
 use super::{ParseResult, test_with_snapshot};
 use crate::assert_snapshot_redacted;
 
 #[test]
 fn parse_shebang_and_program() -> Result<()> {
-    let input = r#"#!/usr/bin/env bash
+    let input = indoc! {r#"
+        #!/usr/bin/env bash
 
-for f in A B C; do
+        for f in A B C; do
 
-    # sdfsdf
-    echo "${f@L}" >&2
+            # sdfsdf
+            echo "${f@L}" >&2
 
-   done
-"#;
+           done
+    "#};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -26,10 +28,11 @@ for f in A B C; do
 
 #[test]
 fn parse_case_with_newlines() -> Result<()> {
-    let input = r"case x in
-x)
-    echo y;;
-esac";
+    let input = indoc! {r"
+        case x in
+        x)
+            echo y;;
+        esac"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -40,10 +43,11 @@ esac";
 
 #[test]
 fn parse_case_no_semicolon() -> Result<()> {
-    let input = r"case x in
-x)
-    echo y
-esac";
+    let input = indoc! {r"
+        case x in
+        x)
+            echo y
+        esac"};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -54,11 +58,12 @@ esac";
 
 #[test]
 fn parse_nested_if_while() -> Result<()> {
-    let input = r#"if true; then
-    while read line; do
-        echo "$line"
-    done < file.txt
-fi"#;
+    let input = indoc! {r#"
+        if true; then
+            while read line; do
+                echo "$line"
+            done < file.txt
+        fi"#};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -69,13 +74,14 @@ fi"#;
 
 #[test]
 fn parse_function_with_if() -> Result<()> {
-    let input = r#"myfunc() {
-    if [[ -z "$1" ]]; then
-        echo "No argument"
-        return 1
-    fi
-    echo "Got: $1"
-}"#;
+    let input = indoc! {r#"
+        myfunc() {
+            if [[ -z "$1" ]]; then
+                echo "No argument"
+                return 1
+            fi
+            echo "Got: $1"
+        }"#};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,
@@ -174,12 +180,13 @@ fn parse_coprocess() -> Result<()> {
 
 #[test]
 fn parse_multiple_here_docs() -> Result<()> {
-    let input = r"cmd <<EOF1 <<EOF2
-first
-EOF1
-second
-EOF2
-";
+    let input = indoc! {r"
+        cmd <<EOF1 <<EOF2
+        first
+        EOF1
+        second
+        EOF2
+    "};
     let result = test_with_snapshot(input)?;
     assert_snapshot_redacted!(ParseResult {
         input,

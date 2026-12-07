@@ -148,13 +148,14 @@ impl Display for Parameter {
             Self::NamedWithIndex { name, index } => {
                 write!(f, "${{{name}[{index}]}}")
             }
-            Self::NamedWithAllIndices { name, concatenate } => {
-                if *concatenate {
-                    write!(f, "${{{name}[*]}}")
-                } else {
-                    write!(f, "${{{name}[@]}}")
-                }
-            }
+            Self::NamedWithAllIndices {
+                name,
+                concatenate: true,
+            } => write!(f, "${{{name}[*]}}"),
+            Self::NamedWithAllIndices {
+                name,
+                concatenate: false,
+            } => write!(f, "${{{name}[@]}}"),
         }
     }
 }
@@ -188,13 +189,8 @@ pub enum SpecialParameter {
 impl Display for SpecialParameter {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            Self::AllPositionalParameters { concatenate } => {
-                if *concatenate {
-                    write!(f, "*")
-                } else {
-                    write!(f, "@")
-                }
-            }
+            Self::AllPositionalParameters { concatenate: true } => write!(f, "*"),
+            Self::AllPositionalParameters { concatenate: false } => write!(f, "@"),
             Self::PositionalParameterCount => write!(f, "#"),
             Self::LastExitStatus => write!(f, "?"),
             Self::CurrentOptionFlags => write!(f, "-"),
@@ -1349,6 +1345,7 @@ mod tests {
     use pretty_assertions::assert_matches;
 
     use super::*;
+    use crate::WordParseError;
 
     #[derive(serde::Serialize, serde::Deserialize)]
     struct ParseTestResults<'a> {
@@ -1643,9 +1640,17 @@ mod tests {
         let options = ParserOptions::default();
         let nested =
             |inner: &str| std::format!("{}{inner}{}\n", "${x:-".repeat(30), "}".repeat(30));
-        parse_heredoc(&nested("$(echo"), &options).unwrap_err();
-        parse_heredoc(&nested("$((1 +"), &options).unwrap_err();
-        parse(&std::format!("\"{}\"", nested("$[1").trim_end()), &options).unwrap_err();
+        for body in [nested("$(echo"), nested("$((1 +")] {
+            assert_matches!(
+                parse_heredoc(&body, &options),
+                Err(WordParseError::Word(word, _)) if word == body
+            );
+        }
+        let quoted = std::format!("\"{}\"", nested("$[1").trim_end());
+        assert_matches!(
+            parse(&quoted, &options),
+            Err(WordParseError::Word(word, _)) if word == quoted
+        );
     }
 
     #[test]
@@ -1672,7 +1677,11 @@ mod tests {
         let limit = tokenizer::MAX_EXPANSION_NESTING;
         let options = ParserOptions::default();
         parse_heredoc(&nested(limit), &options)?;
-        parse_heredoc(&nested(limit + 1), &options).unwrap_err();
+        let too_deep = nested(limit + 1);
+        assert_matches!(
+            parse_heredoc(&too_deep, &options),
+            Err(WordParseError::Word(word, _)) if word == too_deep
+        );
         Ok(())
     }
 

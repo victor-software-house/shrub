@@ -2009,6 +2009,8 @@ pub fn unquote_str(s: &str) -> String {
 mod tests {
 
     use anyhow::Result;
+    use ctl_fixture::fixture;
+    use indoc::indoc;
     use insta::assert_ron_snapshot;
     use pretty_assertions::{assert_eq, assert_matches};
 
@@ -2036,10 +2038,9 @@ mod tests {
 
     #[test]
     fn tokenize_line_continuation() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r"a\
-bc"
-        )?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+        a\
+        bc"})?);
         Ok(())
     }
 
@@ -2136,10 +2137,9 @@ bc"
 
     #[test]
     fn tokenize_comment() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r"a #comment
-"
-        )?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                a #comment
+            "})?);
         Ok(())
     }
 
@@ -2172,90 +2172,81 @@ bc"
 
     #[test]
     fn tokenize_empty_here_doc() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r"cat <<HERE
-HERE
-"
-        )?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                cat <<HERE
+                HERE
+            "})?);
         Ok(())
     }
 
     #[test]
     fn tokenize_here_doc() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r"cat <<HERE
-SOMETHING
-HERE
-echo after
-"
-        )?);
-        assert_ron_snapshot!(test_tokenizer(
-            r"cat <<HERE
-SOMETHING
-HERE
-"
-        )?);
-        assert_ron_snapshot!(test_tokenizer(
-            r"cat <<HERE
-SOMETHING
-HERE
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                cat <<HERE
+                SOMETHING
+                HERE
+                echo after
+            "})?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                cat <<HERE
+                SOMETHING
+                HERE
+            "})?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                cat <<HERE
+                SOMETHING
+                HERE
 
-"
-        )?);
-        assert_ron_snapshot!(test_tokenizer(
-            r"cat <<HERE
-SOMETHING
-HERE"
-        )?);
+            "})?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                cat <<HERE
+                SOMETHING
+                HERE"})?);
         Ok(())
     }
 
     #[test]
     fn tokenize_here_doc_with_tab_removal() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r"cat <<-HERE
-	SOMETHING
-	HERE
-"
-        )?);
+        let input = fixture!("tokenizer/here_doc_with_tab_removal.sh").text();
+        assert_ron_snapshot!(test_tokenizer(&input)?);
         Ok(())
     }
 
     #[test]
     fn tokenize_here_doc_with_other_tokens() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r"cat <<EOF | wc -l
-A B C
-1 2 3
-D E F
-EOF
-"
-        )?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                cat <<EOF | wc -l
+                A B C
+                1 2 3
+                D E F
+                EOF
+            "})?);
         Ok(())
     }
 
     #[test]
     fn tokenize_multiple_here_docs() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r"cat <<HERE1 <<HERE2
-SOMETHING
-HERE1
-OTHER
-HERE2
-echo after
-"
-        )?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                cat <<HERE1 <<HERE2
+                SOMETHING
+                HERE1
+                OTHER
+                HERE2
+                echo after
+            "})?);
         Ok(())
     }
 
     #[test]
     fn tokenize_unterminated_here_doc() {
-        let result = tokenize_str(
-            r"cat <<HERE
-SOMETHING
-",
+        let result = tokenize_str(indoc! {r"
+                cat <<HERE
+                SOMETHING
+            "});
+        assert_matches!(
+            result,
+            Err(TokenizerError::UnterminatedHereDocuments(tags, _)) if tags == "`HERE`"
         );
-        result.unwrap_err();
     }
 
     #[test]
@@ -2527,56 +2518,54 @@ SOMETHING
 
     #[test]
     fn tokenize_missing_here_tag() {
-        let result = tokenize_str(
-            r"cat <<
-",
+        let result = tokenize_str(indoc! {r"
+                cat <<
+            "});
+        assert_matches!(
+            result,
+            Err(TokenizerError::MissingHereTag(found)) if found == "\n"
         );
-        result.unwrap_err();
     }
 
     #[test]
     fn tokenize_here_doc_in_command_substitution() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r"echo $(cat <<HERE
-TEXT
-HERE
-)"
-        )?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                echo $(cat <<HERE
+                TEXT
+                HERE
+                )"})?);
         Ok(())
     }
 
     #[test]
     fn tokenize_here_doc_in_double_quoted_command_substitution() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r#"echo "$(cat <<HERE
-TEXT
-HERE
-)""#
-        )?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r#"
+                echo "$(cat <<HERE
+                TEXT
+                HERE
+                )""#})?);
         Ok(())
     }
 
     #[test]
     fn tokenize_here_doc_in_double_quoted_command_substitution_with_space() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r#"echo "$(cat << HERE
-TEXT
-HERE
-)""#
-        )?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r#"
+                echo "$(cat << HERE
+                TEXT
+                HERE
+                )""#})?);
         Ok(())
     }
 
     #[test]
     fn tokenize_complex_here_docs_in_command_substitution() -> Result<()> {
-        assert_ron_snapshot!(test_tokenizer(
-            r"echo $(cat <<HERE1 <<HERE2 | wc -l
-TEXT
-HERE1
-OTHER
-HERE2
-)"
-        )?);
+        assert_ron_snapshot!(test_tokenizer(indoc! {r"
+                echo $(cat <<HERE1 <<HERE2 | wc -l
+                TEXT
+                HERE1
+                OTHER
+                HERE2
+                )"})?);
         Ok(())
     }
 
