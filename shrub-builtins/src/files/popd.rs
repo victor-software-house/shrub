@@ -1,7 +1,7 @@
 use clap::Parser;
 use shrub_core::{ExecutionResult, builtins};
 
-use crate::dirs::DirsCommand;
+use crate::files::dirs::DirsCommand;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum DirError {

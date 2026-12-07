@@ -1,15 +1,116 @@
+pub(crate) mod builder;
+mod unimp;
+
 use std::collections::HashMap;
 
 use shrub_core::builtins;
 
-#[cfg_attr(
-    not(test),
-    expect(
-        clippy::wildcard_imports,
-        reason = "the builtin modules are gated by features, so they cannot be named explicitly"
-    )
-)]
-use super::*;
+#[cfg(feature = "builtin.builtin")]
+use crate::commands::builtin_;
+#[cfg(feature = "builtin.command")]
+use crate::commands::command;
+#[cfg(feature = "builtin.dot")]
+use crate::commands::dot;
+#[cfg(feature = "builtin.enable")]
+use crate::commands::enable;
+#[cfg(all(feature = "builtin.exec", unix))]
+use crate::commands::exec;
+#[cfg(feature = "builtin.hash")]
+use crate::commands::hash;
+#[cfg(feature = "builtin.type")]
+use crate::commands::type_;
+#[cfg(feature = "builtin.alias")]
+use crate::editing::alias;
+#[cfg(feature = "builtin.bind")]
+use crate::editing::bind;
+#[cfg(any(
+    feature = "builtin.complete",
+    feature = "builtin.compgen",
+    feature = "builtin.compopt"
+))]
+use crate::editing::complete;
+#[cfg(feature = "builtin.fc")]
+use crate::editing::fc;
+#[cfg(feature = "builtin.help")]
+use crate::editing::help;
+#[cfg(feature = "builtin.history")]
+use crate::editing::history;
+#[cfg(feature = "builtin.unalias")]
+use crate::editing::unalias;
+#[cfg(feature = "builtin.cd")]
+use crate::files::cd;
+#[cfg(feature = "builtin.dirs")]
+use crate::files::dirs;
+#[cfg(feature = "builtin.popd")]
+use crate::files::popd;
+#[cfg(feature = "builtin.pushd")]
+use crate::files::pushd;
+#[cfg(feature = "builtin.pwd")]
+use crate::files::pwd;
+#[cfg(all(feature = "builtin.ulimit", unix))]
+use crate::files::ulimit;
+#[cfg(all(feature = "builtin.umask", unix))]
+use crate::files::umask;
+#[cfg(feature = "builtin.caller")]
+use crate::io::caller;
+#[cfg(feature = "builtin.echo")]
+use crate::io::echo;
+#[cfg(feature = "builtin.mapfile")]
+use crate::io::mapfile;
+#[cfg(all(feature = "builtin.printf", any(unix, windows)))]
+use crate::io::printf;
+#[cfg(feature = "builtin.read")]
+use crate::io::read;
+#[cfg(feature = "builtin.test")]
+use crate::io::test;
+#[cfg(feature = "builtin.break")]
+use crate::language::flow::break_;
+#[cfg(feature = "builtin.colon")]
+use crate::language::flow::colon;
+#[cfg(feature = "builtin.continue")]
+use crate::language::flow::continue_;
+#[cfg(feature = "builtin.eval")]
+use crate::language::flow::eval;
+#[cfg(feature = "builtin.exit")]
+use crate::language::flow::exit;
+#[cfg(feature = "builtin.false")]
+use crate::language::flow::false_;
+#[cfg(feature = "builtin.return")]
+use crate::language::flow::return_;
+#[cfg(feature = "builtin.true")]
+use crate::language::flow::true_;
+#[cfg(feature = "builtin.declare")]
+use crate::language::vars::declare;
+#[cfg(feature = "builtin.export")]
+use crate::language::vars::export;
+#[cfg(feature = "builtin.getopts")]
+use crate::language::vars::getopts;
+#[cfg(feature = "builtin.let")]
+use crate::language::vars::let_;
+#[cfg(feature = "builtin.set")]
+use crate::language::vars::set;
+#[cfg(feature = "builtin.shift")]
+use crate::language::vars::shift;
+#[cfg(feature = "builtin.shopt")]
+use crate::language::vars::shopt;
+#[cfg(feature = "builtin.unset")]
+use crate::language::vars::unset;
+#[cfg(feature = "builtin.bg")]
+use crate::process::bg;
+#[cfg(feature = "builtin.fg")]
+use crate::process::fg;
+#[cfg(feature = "builtin.jobs")]
+use crate::process::jobs;
+#[cfg(all(feature = "builtin.kill", unix))]
+use crate::process::kill;
+#[cfg(all(feature = "builtin.suspend", unix))]
+use crate::process::suspend;
+#[cfg(feature = "builtin.times")]
+use crate::process::times;
+#[cfg(feature = "builtin.trap")]
+use crate::process::trap;
+#[cfg(feature = "builtin.wait")]
+use crate::process::wait;
 
 /// Identifies well-known sets of builtins.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use clap::Parser;
 use shrub_core::{ExecutionResult, builtins, commands, sys};
 
-use crate::lookup::{self, Resolved};
+use crate::commands::lookup::{self, Resolved};
 use crate::write_alias_definition;
 
 /// Directly invokes an external command, without going through typical search
