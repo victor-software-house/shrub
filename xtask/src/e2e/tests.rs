@@ -8,8 +8,8 @@ fn discovers_adapter_directories() -> Result<()> {
     let root = suite.seed("e2e", fixtures!("adapters"));
     root.dir("lib");
 
-    anyhow::ensure!(discover_e2e_apps(root.path(), false)? == ["fzf"]);
-    anyhow::ensure!(discover_e2e_apps(root.path(), true)? == ["bash-tests", "blesh", "fzf"]);
+    anyhow::ensure!(discover_default_e2e_apps(root.path())? == ["fzf"]);
+    anyhow::ensure!(discover_e2e_apps(root.path())? == ["bash-tests", "blesh", "fzf"]);
     Ok(())
 }
 
@@ -24,7 +24,7 @@ fn a_report_only_adapter_excuses_test_failures_only() -> Result<()> {
             results.path().to_path_buf(),
             Duration::ZERO,
             outcome,
-            read_junit_summary(results.path(), &BTreeSet::new(), true),
+            read_junit_summary(results.path(), &BTreeSet::new(), TestSelection::WholeSuite),
         );
         anyhow::ensure!(report.failed);
         report.make_report_only();
@@ -109,7 +109,11 @@ fn renders_markdown_dashboard() {
 /// totals, the way nvm writes upstream and interactive `JUnit`.
 #[test]
 fn summarizes_junit_from_every_runner_shape() -> Result<()> {
-    let summary = read_junit_summary(fixtures!("runner-shapes").path(), &BTreeSet::new(), true)?;
+    let summary = read_junit_summary(
+        fixtures!("runner-shapes").path(),
+        &BTreeSet::new(),
+        TestSelection::WholeSuite,
+    )?;
     anyhow::ensure!(summary.tests == 6, "tests: {}", summary.tests);
     // Unique names are reported bare, even with a class name.
     anyhow::ensure!(summary.skips == ["left out"], "{}", summary.counts());
@@ -129,7 +133,7 @@ fn summarizes_junit_from_every_runner_shape() -> Result<()> {
 #[test]
 fn repeated_failure_names_stay_qualified() -> Result<()> {
     let results = fixtures!("repeated-names");
-    let summary = read_junit_summary(results.path(), &BTreeSet::new(), true)?;
+    let summary = read_junit_summary(results.path(), &BTreeSet::new(), TestSelection::WholeSuite)?;
     anyhow::ensure!(summary.failures == ["t.test_ls.TestLs::test_1"]);
     anyhow::ensure!(summary.failure_messages["t.test_ls.TestLs::test_1"] == "m");
     let report = AdapterReport::new(
@@ -152,11 +156,15 @@ fn repeated_failure_names_stay_qualified() -> Result<()> {
 fn rejects_missing_malformed_and_empty_reports() -> Result<()> {
     let suite = suite!();
     let root = suite.scenario("results");
-    anyhow::ensure!(read_junit_summary(root.path(), &BTreeSet::new(), true).is_err());
+    anyhow::ensure!(
+        read_junit_summary(root.path(), &BTreeSet::new(), TestSelection::WholeSuite).is_err()
+    );
     root.dir("junit");
-    anyhow::ensure!(read_junit_summary(root.path(), &BTreeSet::new(), true).is_err());
+    anyhow::ensure!(
+        read_junit_summary(root.path(), &BTreeSet::new(), TestSelection::WholeSuite).is_err()
+    );
     root.file("junit/broken.xml", fixture!("malformed/broken.xml").bytes());
-    let error = read_junit_summary(root.path(), &BTreeSet::new(), true)
+    let error = read_junit_summary(root.path(), &BTreeSet::new(), TestSelection::WholeSuite)
         .err()
         .context("malformed XML must fail")?;
     anyhow::ensure!(error.to_string().contains("failed to parse"));
@@ -173,7 +181,9 @@ fn rejects_missing_malformed_and_empty_reports() -> Result<()> {
         "junit/broken.xml",
         fixture!("malformed/empty-suite.xml").bytes(),
     );
-    anyhow::ensure!(read_junit_summary(root.path(), &BTreeSet::new(), true).is_err());
+    anyhow::ensure!(
+        read_junit_summary(root.path(), &BTreeSet::new(), TestSelection::WholeSuite).is_err()
+    );
     Ok(())
 }
 
@@ -183,7 +193,11 @@ fn rejects_missing_malformed_and_empty_reports() -> Result<()> {
 fn expected_failures_do_not_fail_the_run() -> Result<()> {
     let expected = BTreeSet::from(["known gap".to_owned()]);
 
-    let summary = read_junit_summary(fixtures!("report").path(), &expected, true)?;
+    let summary = read_junit_summary(
+        fixtures!("report").path(),
+        &expected,
+        TestSelection::WholeSuite,
+    )?;
     anyhow::ensure!(summary.xfailed == 1);
     anyhow::ensure!(summary.failures.is_empty());
     anyhow::ensure!(!summary.is_failure(), "{}", summary.counts());
@@ -196,7 +210,11 @@ fn expected_failures_do_not_fail_the_run() -> Result<()> {
 fn an_expected_failure_that_passes_fails_the_run() -> Result<()> {
     let expected = BTreeSet::from(["known gap".to_owned(), "works".to_owned()]);
 
-    let summary = read_junit_summary(fixtures!("report").path(), &expected, true)?;
+    let summary = read_junit_summary(
+        fixtures!("report").path(),
+        &expected,
+        TestSelection::WholeSuite,
+    )?;
     anyhow::ensure!(summary.unexpected_passes == ["works"]);
     anyhow::ensure!(summary.is_failure());
     Ok(())
@@ -207,7 +225,11 @@ fn an_expected_failure_that_passes_fails_the_run() -> Result<()> {
 fn a_stale_expectation_fails_the_run() -> Result<()> {
     let expected = BTreeSet::from(["renamed away".to_owned()]);
 
-    let summary = read_junit_summary(fixtures!("report").path(), &expected, true)?;
+    let summary = read_junit_summary(
+        fixtures!("report").path(),
+        &expected,
+        TestSelection::WholeSuite,
+    )?;
     anyhow::ensure!(summary.stale_expectations == ["renamed away"]);
     anyhow::ensure!(summary.is_failure());
     Ok(())
@@ -219,7 +241,7 @@ fn a_stale_expectation_fails_the_run() -> Result<()> {
 fn a_subset_run_does_not_report_stale_expectations() -> Result<()> {
     let expected = BTreeSet::from(["known gap".to_owned(), "not in this subset".to_owned()]);
 
-    let summary = read_junit_summary(fixtures!("report").path(), &expected, false)?;
+    let summary = read_junit_summary(fixtures!("report").path(), &expected, TestSelection::Subset)?;
     anyhow::ensure!(summary.stale_expectations.is_empty());
     anyhow::ensure!(!summary.is_failure(), "{}", summary.counts());
     Ok(())
@@ -231,7 +253,11 @@ fn a_subset_run_does_not_report_stale_expectations() -> Result<()> {
 fn expectations_match_either_name_form() -> Result<()> {
     let expected = BTreeSet::from(["c::known gap".to_owned()]);
 
-    let summary = read_junit_summary(fixtures!("report").path(), &expected, true)?;
+    let summary = read_junit_summary(
+        fixtures!("report").path(),
+        &expected,
+        TestSelection::WholeSuite,
+    )?;
     anyhow::ensure!(summary.xfailed == 1, "{}", summary.counts());
     anyhow::ensure!(summary.stale_expectations.is_empty());
     Ok(())
@@ -262,7 +288,9 @@ fn run_directories_preserve_existing_files_and_previous_results() -> Result<()> 
 
     anyhow::ensure!(first != second);
     anyhow::ensure!(root.read("starship/Dockerfile") == "FROM scratch\n");
-    anyhow::ensure!(read_junit_summary(&first, &BTreeSet::new(), true)?.tests == 2);
+    anyhow::ensure!(
+        read_junit_summary(&first, &BTreeSet::new(), TestSelection::WholeSuite)?.tests == 2
+    );
     anyhow::ensure!(fs::read_dir(second)?.next().is_none());
     Ok(())
 }
@@ -281,26 +309,26 @@ fn report_colors_distinguish_clean_expected_and_failed_outcomes() {
         select_args: PYTEST_SELECT_ARGS.to_owned(),
     };
     assert_eq!(
-        report.line(false),
+        report.line(Coloring::Plain),
         "        PASS [    1.0s] example   0 tests"
     );
     assert_eq!(
-        report.line(true),
+        report.line(Coloring::Ansi),
         "        \x1b[1m\x1b[32mPASS\x1b[0m [    1.0s] example   0 tests"
     );
     // Yellow marks a pass that a listed expectation explains.
     report.summary.as_mut().unwrap().listed_failures = 1;
     assert_eq!(
-        report.line(true),
+        report.line(Coloring::Ansi),
         "        \x1b[1m\x1b[33mPASS\x1b[0m [    1.0s] example   0 tests"
     );
     report.failed = true;
     assert_eq!(
-        report.line(true),
+        report.line(Coloring::Ansi),
         "        \x1b[1m\x1b[31mFAIL\x1b[0m [    1.0s] example   0 tests"
     );
     assert_eq!(
-        report.line(false),
+        report.line(Coloring::Plain),
         "        FAIL [    1.0s] example   0 tests"
     );
 }
@@ -318,7 +346,11 @@ fn formats_durations_for_short_and_long_runs() {
 /// would hide failures.
 #[test]
 fn nested_suites_are_counted() -> Result<()> {
-    let summary = read_junit_summary(fixtures!("nested-suites").path(), &BTreeSet::new(), true)?;
+    let summary = read_junit_summary(
+        fixtures!("nested-suites").path(),
+        &BTreeSet::new(),
+        TestSelection::WholeSuite,
+    )?;
     anyhow::ensure!(summary.tests == 2, "{}", summary.counts());
     anyhow::ensure!(summary.failures == ["nested"]);
     Ok(())
@@ -331,7 +363,11 @@ fn nested_suites_are_counted() -> Result<()> {
 fn an_expectation_for_a_skipped_test_is_stale() -> Result<()> {
     let expected = BTreeSet::from(["not run".to_owned(), "self declared".to_owned()]);
 
-    let summary = read_junit_summary(fixtures!("skipped-expectation").path(), &expected, true)?;
+    let summary = read_junit_summary(
+        fixtures!("skipped-expectation").path(),
+        &expected,
+        TestSelection::WholeSuite,
+    )?;
     // The runner's own xfail did run, so only the plain skip is stale.
     anyhow::ensure!(
         summary.stale_expectations == ["not run"],
@@ -347,7 +383,7 @@ fn an_expectation_for_a_skipped_test_is_stale() -> Result<()> {
 #[test]
 fn a_runner_declared_xfail_does_not_excuse_a_non_zero_exit() -> Result<()> {
     let results = fixtures!("runner-xfail");
-    let summary = read_junit_summary(results.path(), &BTreeSet::new(), true)?;
+    let summary = read_junit_summary(results.path(), &BTreeSet::new(), TestSelection::WholeSuite)?;
     anyhow::ensure!(summary.xfailed == 1 && !summary.has_expectations());
     anyhow::ensure!(
         AdapterReport::new(
@@ -371,9 +407,13 @@ fn an_empty_report_file_fails_a_whole_suite_run() -> Result<()> {
         .seed("results", fixtures!("report"))
         .overlay(fixtures!("empty-report"));
 
-    anyhow::ensure!(read_junit_summary(root.path(), &BTreeSet::new(), true).is_err());
+    anyhow::ensure!(
+        read_junit_summary(root.path(), &BTreeSet::new(), TestSelection::WholeSuite).is_err()
+    );
     // A subset run may legitimately select nothing for one phase.
-    anyhow::ensure!(read_junit_summary(root.path(), &BTreeSet::new(), false)?.tests == 2);
+    anyhow::ensure!(
+        read_junit_summary(root.path(), &BTreeSet::new(), TestSelection::Subset)?.tests == 2
+    );
     Ok(())
 }
 
@@ -389,7 +429,7 @@ fn only_a_container_that_ran_has_its_exit_excused() -> Result<()> {
             results.path().to_path_buf(),
             Duration::ZERO,
             outcome,
-            read_junit_summary(results.path(), &expected, true),
+            read_junit_summary(results.path(), &expected, TestSelection::WholeSuite),
         )
         .failed)
     };

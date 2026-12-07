@@ -20,7 +20,7 @@ use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
 use xshell::{Shell, cmd};
 
-use crate::common::{BuildProfile, find_workspace_root};
+use crate::common::{BuildProfile, Verbosity, find_workspace_root};
 #[cfg(unix)]
 use crate::e2e::E2eArgs;
 #[cfg(unix)]
@@ -166,16 +166,16 @@ pub(crate) struct CoverageArgs {
 }
 
 /// Run a test command.
-pub(crate) fn run(cmd: &TestCommand, verbose: bool) -> Result<()> {
+pub(crate) fn run(cmd: &TestCommand, verbosity: Verbosity) -> Result<()> {
     let sh = Shell::new()?;
 
     match &cmd.subcommand {
-        TestSubcommand::Unit(args) => run_unit_tests(&sh, &cmd.binary_args, args, verbose),
+        TestSubcommand::Unit(args) => run_unit_tests(&sh, &cmd.binary_args, args, verbosity),
         TestSubcommand::Integration(args) => {
-            run_integration_tests(&sh, &cmd.binary_args, args, verbose)
+            run_integration_tests(&sh, &cmd.binary_args, args, verbosity)
         }
         #[cfg(unix)]
-        TestSubcommand::E2e(args) => e2e::run(&cmd.binary_args, args, verbose),
+        TestSubcommand::E2e(args) => e2e::run(&cmd.binary_args, args, verbosity),
     }
 }
 
@@ -186,7 +186,7 @@ pub(crate) fn run_unit_tests(
     sh: &Shell,
     binary_args: &BinaryArgs,
     args: &UnitTestArgs,
-    verbose: bool,
+    verbosity: Verbosity,
 ) -> Result<()> {
     let profile = binary_args.effective_profile();
     eprintln!("Running unit tests ({profile:?} profile)...");
@@ -204,10 +204,10 @@ pub(crate) fn run_unit_tests(
             profile,
             Some(&filter_expr),
             &args.coverage.coverage_output,
-            verbose,
+            verbosity,
         )
     } else {
-        run_nextest(sh, profile, Some(&filter_expr), verbose)?;
+        run_nextest(sh, profile, Some(&filter_expr), verbosity)?;
         eprintln!("Unit tests passed.");
         Ok(())
     }
@@ -222,7 +222,7 @@ pub(crate) fn run_integration_tests(
     sh: &Shell,
     binary_args: &BinaryArgs,
     args: &IntegrationTestArgs,
-    verbose: bool,
+    verbosity: Verbosity,
 ) -> Result<()> {
     let profile = binary_args.effective_profile();
 
@@ -230,7 +230,7 @@ pub(crate) fn run_integration_tests(
         if args.coverage.coverage {
             eprintln!("Warning: --coverage is not supported with --wasi and will be ignored.");
         }
-        return run_integration_tests_wasi(sh, profile, args, verbose);
+        return run_integration_tests_wasi(sh, profile, args, verbosity);
     }
 
     eprintln!("Running integration tests ({profile:?} profile)...");
@@ -249,9 +249,15 @@ pub(crate) fn run_integration_tests(
     let filter = None;
 
     let test_result = if args.coverage.coverage {
-        run_tests_with_coverage(sh, profile, filter, &args.coverage.coverage_output, verbose)
+        run_tests_with_coverage(
+            sh,
+            profile,
+            filter,
+            &args.coverage.coverage_output,
+            verbosity,
+        )
     } else {
-        run_nextest(sh, profile, filter, verbose).map(|()| {
+        run_nextest(sh, profile, filter, verbosity).map(|()| {
             eprintln!("Integration tests passed.");
         })
     };
@@ -273,7 +279,7 @@ fn run_integration_tests_wasi(
     sh: &Shell,
     profile: BuildProfile,
     args: &IntegrationTestArgs,
-    verbose: bool,
+    verbosity: Verbosity,
 ) -> Result<()> {
     let is_release = profile == BuildProfile::Release;
 
@@ -292,7 +298,7 @@ fn run_integration_tests_wasi(
         if is_release {
             build_args.push("--release");
         }
-        if verbose {
+        if verbosity == Verbosity::Verbose {
             eprintln!("Running: cargo {}", build_args.join(" "));
         }
         cmd!(sh, "cargo {build_args...}")
@@ -353,7 +359,7 @@ fn run_integration_tests_wasi(
     // Only run the shrub integration tests; compat tests require a native
     // binary.
     let filter = "binary(shrub-integration-tests)";
-    let test_result = run_nextest(sh, profile, Some(filter), verbose);
+    let test_result = run_nextest(sh, profile, Some(filter), verbosity);
 
     // Copy nextest results if requested (even on test failure, so CI can upload
     // them).
@@ -369,7 +375,7 @@ fn run_nextest(
     sh: &Shell,
     profile: BuildProfile,
     filter_expr: Option<&str>,
-    verbose: bool,
+    verbosity: Verbosity,
 ) -> Result<()> {
     let mut args = vec!["nextest", "run", "--workspace", "--no-fail-fast"];
 
@@ -384,7 +390,7 @@ fn run_nextest(
         args.push(value);
     }
 
-    if verbose {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Running: cargo {}", args.join(" "));
     }
 
@@ -421,7 +427,7 @@ fn run_tests_with_coverage(
     profile: BuildProfile,
     filter_expr: Option<&str>,
     output: &Path,
-    verbose: bool,
+    verbosity: Verbosity,
 ) -> Result<()> {
     let output_path = output.display().to_string();
 
@@ -430,7 +436,7 @@ fn run_tests_with_coverage(
 
     // Set up llvm-cov environment
     eprintln!("Setting up llvm-cov environment...");
-    if verbose {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Running: cargo llvm-cov show-env --export-prefix");
     }
     let env_output = cmd!(sh, "cargo llvm-cov show-env --export-prefix")
@@ -445,7 +451,7 @@ fn run_tests_with_coverage(
         .for_each(|(k, v)| sh.set_var(k, v.trim_matches(['"', '\''])));
 
     // Clean previous coverage data
-    if verbose {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Running: cargo llvm-cov clean --workspace");
     }
     cmd!(sh, "cargo llvm-cov clean --workspace")
@@ -465,7 +471,7 @@ fn run_tests_with_coverage(
         test_args.push(value);
     }
 
-    if verbose {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Running: cargo {}", test_args.join(" "));
     }
 
@@ -480,7 +486,7 @@ fn run_tests_with_coverage(
 
     // Generate coverage report (always attempt this)
     eprintln!("Generating coverage report...");
-    if verbose {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Running: cargo llvm-cov report --cobertura --output-path {output_path}");
     }
     cmd!(

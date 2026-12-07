@@ -32,6 +32,16 @@ impl BuildProfile {
     }
 }
 
+/// How much an xtask command reports about the commands it runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Verbosity {
+    /// Reports results only, and captures what a child prints where the
+    /// command can.
+    Quiet,
+    /// Also prints each command before it runs, and streams its output.
+    Verbose,
+}
+
 /// Find the workspace root directory.
 ///
 /// This walks up from the xtask crate directory to find the workspace root

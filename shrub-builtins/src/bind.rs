@@ -166,19 +166,19 @@ impl BindCommand {
         }
 
         if self.list_funcs_and_bindings {
-            display_funcs_and_bindings(&*bindings, context, false /* reusable? */)?;
+            display_funcs_and_bindings(&*bindings, context, ListingFormat::Described)?;
         }
 
         if self.list_funcs_and_bindings_reusable {
-            display_funcs_and_bindings(&*bindings, context, true /* reusable? */)?;
+            display_funcs_and_bindings(&*bindings, context, ListingFormat::Reusable)?;
         }
 
         if self.list_key_seqs_that_invoke_macros {
-            display_macros(&*bindings, context, false /* reusable? */)?;
+            display_macros(&*bindings, context, ListingFormat::Described)?;
         }
 
         if self.list_key_seqs_that_invoke_macros_reusable {
-            display_macros(&*bindings, context, true /* reusable? */)?;
+            display_macros(&*bindings, context, ListingFormat::Reusable)?;
         }
 
         if self.list_vars {
@@ -188,12 +188,12 @@ impl BindCommand {
             writeln!(
                 context.stdout(),
                 "mark-directories is set to `{}'",
-                to_onoff(options.mark_directories)
+                if options.mark_directories { "on" } else { "off" }
             )?;
             writeln!(
                 context.stdout(),
                 "mark-symlinked-directories is set to `{}'",
-                to_onoff(options.mark_symlinked_directories)
+                if options.mark_symlinked_directories { "on" } else { "off" }
             )?;
         }
 
@@ -204,12 +204,12 @@ impl BindCommand {
             writeln!(
                 context.stdout(),
                 "set mark-directories {}",
-                to_onoff(options.mark_directories)
+                if options.mark_directories { "on" } else { "off" }
             )?;
             writeln!(
                 context.stdout(),
                 "set mark-symlinked-directories {}",
-                to_onoff(options.mark_symlinked_directories)
+                if options.mark_symlinked_directories { "on" } else { "off" }
             )?;
         }
 
@@ -443,14 +443,20 @@ fn parse_readline_function(func_name: &str) -> Result<InputFunction, BindError> 
         .map_err(|_err| BindError::UnknownKeyBindingFunction(func_name.to_owned()))
 }
 
-const fn to_onoff(value: bool) -> &'static str {
-    if value { "on" } else { "off" }
+/// How `bind` lists bindings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ListingFormat {
+    /// As sentences, as `-P` and `-S` print them.
+    Described,
+    /// As lines that `bind` can read back as input, as `-p` and `-s` print
+    /// them.
+    Reusable,
 }
 
 fn display_funcs_and_bindings(
     bindings: &dyn interfaces::KeyBindings,
     context: &shrub_core::ExecutionContext<'_, impl shrub_core::ShellExtensions>,
-    reusable: bool,
+    format: ListingFormat,
 ) -> Result<(), BindError> {
     let mut sequences_by_func: HashMap<InputFunction, Vec<KeySequence>> = HashMap::new();
     for (seq, action) in &bindings.get_current() {
@@ -467,23 +473,23 @@ fn display_funcs_and_bindings(
     let sorted_funcs = InputFunction::iter().sorted_by_key(ToString::to_string);
 
     for func in sorted_funcs {
-        match sequences_by_func.get(&func) {
-            Some(seqs) if reusable => {
+        match (sequences_by_func.get(&func), format) {
+            (Some(seqs), ListingFormat::Reusable) => {
                 for seq in seqs {
                     writeln!(context.stdout(), "\"{seq}\": {func}")?;
                 }
             }
-            Some(seqs) => {
+            (Some(seqs), ListingFormat::Described) => {
                 writeln!(
                     context.stdout(),
                     "{func} can be found on {}.",
                     seqs.iter().map(|seq| std::format!("\"{seq}\"")).join(", ")
                 )?;
             }
-            None if reusable => {
+            (None, ListingFormat::Reusable) => {
                 writeln!(context.stdout(), "# {func} (not bound)")?;
             }
-            None => {
+            (None, ListingFormat::Described) => {
                 writeln!(context.stdout(), "{func} is not bound to any keys")?;
             }
         }
@@ -495,13 +501,12 @@ fn display_funcs_and_bindings(
 fn display_macros(
     bindings: &dyn interfaces::KeyBindings,
     context: &shrub_core::ExecutionContext<'_, impl shrub_core::ShellExtensions>,
-    reusable: bool,
+    format: ListingFormat,
 ) -> Result<(), BindError> {
     for (left, right) in bindings.get_macros() {
-        if reusable {
-            writeln!(context.stdout(), "\"{left}\": \"{right}\"")?;
-        } else {
-            writeln!(context.stdout(), "{left} outputs {right}")?;
+        match format {
+            ListingFormat::Reusable => writeln!(context.stdout(), "\"{left}\": \"{right}\"")?,
+            ListingFormat::Described => writeln!(context.stdout(), "{left} outputs {right}")?,
         }
     }
 

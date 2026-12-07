@@ -5,6 +5,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::comparison::WhitespaceComparison;
+
 /// How to invoke the shell for a test case.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub enum ShellInvocation {
@@ -191,6 +193,17 @@ impl TestCase {
     #[must_use]
     pub const fn has_expectations(&self) -> bool {
         self.has_inline_expectations() || self.uses_snapshot()
+    }
+
+    /// How this test case's output comparisons treat whitespace, from
+    /// [`Self::ignore_whitespace`].
+    #[must_use]
+    pub(crate) const fn whitespace_comparison(&self) -> WhitespaceComparison {
+        if self.ignore_whitespace {
+            WhitespaceComparison::Collapsed
+        } else {
+            WhitespaceComparison::Exact
+        }
     }
 }
 

@@ -120,8 +120,12 @@ impl builtins::Command for ReadCommand {
         // Perform the read operation (potentially with timeout).
         let read_result = self.read_line(input_stream, context.stderr(), timeout)?;
 
-        // Determine whether to skip IFS splitting (for -N option).
-        let skip_ifs_splitting = self.return_after_n_chars_no_delimiter.is_some();
+        // `-N` keeps the input whole.
+        let field_splitting = if self.return_after_n_chars_no_delimiter.is_some() {
+            FieldSplitting::Whole
+        } else {
+            FieldSplitting::Ifs
+        };
 
         // Extract the input line and determine exit code based on result.
         let (input_line, result) = match &read_result {
@@ -145,13 +149,22 @@ impl builtins::Command for ReadCommand {
             context.shell,
             input_line.as_deref(),
             &ifs,
-            skip_ifs_splitting,
+            field_splitting,
             self.array_variable.as_deref(),
             &self.variable_names,
         )?;
 
         Ok(result)
     }
+}
+
+/// How `read` divides its input into fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FieldSplitting {
+    /// Splits the input at the characters of `IFS`.
+    Ifs,
+    /// Keeps the whole input as one field, as `-N` does.
+    Whole,
 }
 
 /// Assigns read input to shell variables based on the specified options.
@@ -165,12 +178,12 @@ fn assign_input_to_variables(
     shell: &mut shrub_core::Shell<impl shrub_core::ShellExtensions>,
     input_line: Option<&str>,
     ifs: &str,
-    skip_ifs_splitting: bool,
+    field_splitting: FieldSplitting,
     array_variable: Option<&str>,
     variable_names: &[String],
 ) -> Result<(), shrub_core::Error> {
     if let Some(array_variable) = array_variable {
-        let literal_fields = build_array_fields(input_line, ifs, skip_ifs_splitting);
+        let literal_fields = build_array_fields(input_line, ifs, field_splitting);
         shell.env_mut().update_or_add(
             array_variable,
             variables::ShellValueLiteral::Array(variables::ArrayLiteral(literal_fields)),
@@ -179,7 +192,7 @@ fn assign_input_to_variables(
             env::EnvironmentScope::Global,
         )?;
     } else if !variable_names.is_empty() {
-        assign_to_named_variables(shell, input_line, ifs, skip_ifs_splitting, variable_names)?;
+        assign_to_named_variables(shell, input_line, ifs, field_splitting, variable_names)?;
     } else {
         shell.env_mut().update_or_add(
             "REPLY",
@@ -201,11 +214,10 @@ fn assign_to_named_variables(
     shell: &mut shrub_core::Shell<impl shrub_core::ShellExtensions>,
     input_line: Option<&str>,
     ifs: &str,
-    skip_ifs_splitting: bool,
+    field_splitting: FieldSplitting,
     variable_names: &[String],
 ) -> Result<(), shrub_core::Error> {
-    let mut fields =
-        build_variable_fields(input_line, ifs, skip_ifs_splitting, variable_names.len());
+    let mut fields = build_variable_fields(input_line, ifs, field_splitting, variable_names.len());
 
     for (i, name) in variable_names.iter().enumerate() {
         let is_last = i == variable_names.len() - 1;
@@ -234,22 +246,22 @@ fn assign_to_named_variables(
     Ok(())
 }
 
-/// Builds array field values from input, optionally splitting by IFS.
+/// Builds array field values from input, divided as `field_splitting` says.
 fn build_array_fields(
     input_line: Option<&str>,
     ifs: &str,
-    skip_ifs_splitting: bool,
+    field_splitting: FieldSplitting,
 ) -> Vec<(Option<String>, String)> {
-    match input_line {
-        Some(line) if skip_ifs_splitting => {
+    match (input_line, field_splitting) {
+        (Some(line), FieldSplitting::Whole) => {
             // With -N, don't split - put entire input as single element.
             vec![(None, line.to_string())]
         }
-        Some(line) => {
+        (Some(line), FieldSplitting::Ifs) => {
             let fields: VecDeque<_> = split_line_by_ifs(ifs, line, None /* max_fields */);
             fields.into_iter().map(|f| (None, f)).collect()
         }
-        None => vec![],
+        (None, FieldSplitting::Ifs | FieldSplitting::Whole) => vec![],
     }
 }
 
@@ -257,16 +269,16 @@ fn build_array_fields(
 fn build_variable_fields(
     input_line: Option<&str>,
     ifs: &str,
-    skip_ifs_splitting: bool,
+    field_splitting: FieldSplitting,
     num_variables: usize,
 ) -> VecDeque<String> {
-    match input_line {
-        Some(line) if skip_ifs_splitting => {
+    match (input_line, field_splitting) {
+        (Some(line), FieldSplitting::Whole) => {
             // With -N, don't split - put entire input in first variable.
             VecDeque::from([line.to_string()])
         }
-        Some(line) => split_line_by_ifs(ifs, line, Some(num_variables)),
-        None => VecDeque::new(),
+        (Some(line), FieldSplitting::Ifs) => split_line_by_ifs(ifs, line, Some(num_variables)),
+        (None, FieldSplitting::Ifs | FieldSplitting::Whole) => VecDeque::new(),
     }
 }
 
@@ -866,7 +878,7 @@ mod tests {
 
     #[test]
     fn test_build_array_fields_basic() {
-        let result = build_array_fields(Some("a b c"), " ", false);
+        let result = build_array_fields(Some("a b c"), " ", FieldSplitting::Ifs);
         assert_eq!(
             result,
             vec![
@@ -880,13 +892,13 @@ mod tests {
     #[test]
     fn test_build_array_fields_skip_splitting() {
         // With -N option, entire input goes as single element.
-        let result = build_array_fields(Some("a b c"), " ", true);
+        let result = build_array_fields(Some("a b c"), " ", FieldSplitting::Whole);
         assert_eq!(result, vec![(None, "a b c".to_string())]);
     }
 
     #[test]
     fn test_build_array_fields_none_input() {
-        let result = build_array_fields(None, " ", false);
+        let result = build_array_fields(None, " ", FieldSplitting::Ifs);
         assert_eq!(result, Vec::<(Option<String>, String)>::new());
     }
 
@@ -894,27 +906,27 @@ mod tests {
 
     #[test]
     fn test_build_variable_fields_basic() {
-        let result = build_variable_fields(Some("a b c"), " ", false, 3);
+        let result = build_variable_fields(Some("a b c"), " ", FieldSplitting::Ifs, 3);
         assert_equal(result, VecDeque::from(vec!["a", "b", "c"]));
     }
 
     #[test]
     fn test_build_variable_fields_fewer_vars_than_fields() {
         // Last variable gets remainder.
-        let result = build_variable_fields(Some("a b c d"), " ", false, 2);
+        let result = build_variable_fields(Some("a b c d"), " ", FieldSplitting::Ifs, 2);
         assert_equal(result, VecDeque::from(vec!["a", "b c d"]));
     }
 
     #[test]
     fn test_build_variable_fields_skip_splitting() {
         // With -N option, entire input goes to first variable.
-        let result = build_variable_fields(Some("a b c"), " ", true, 3);
+        let result = build_variable_fields(Some("a b c"), " ", FieldSplitting::Whole, 3);
         assert_equal(result, VecDeque::from(vec!["a b c"]));
     }
 
     #[test]
     fn test_build_variable_fields_none_input() {
-        let result = build_variable_fields(None, " ", false, 3);
+        let result = build_variable_fields(None, " ", FieldSplitting::Ifs, 3);
         assert_eq!(result, VecDeque::<String>::new());
     }
 }

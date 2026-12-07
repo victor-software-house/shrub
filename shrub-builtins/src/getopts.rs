@@ -241,7 +241,6 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
                 arg,
                 args_to_parse,
                 next_char_index,
-                is_last_char_in_option,
                 next_index,
             )?;
         } else {
@@ -282,10 +281,6 @@ fn parse_next_option<SE: shrub_core::ShellExtensions>(
 
 /// Resolves the argument for an option that takes a value. Returns the updated
 /// `(variable_value, optarg, is_last_char, next_index)` tuple.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "each argument is one part of the parser's state for this option"
-)]
 fn resolve_option_argument<SE: shrub_core::ShellExtensions>(
     context: &shrub_core::ExecutionContext<'_, SE>,
     spec: &OptionSpec,
@@ -293,13 +288,12 @@ fn resolve_option_argument<SE: shrub_core::ShellExtensions>(
     arg: &str,
     args_to_parse: &[String],
     next_char_index: usize,
-    is_last_char_in_option: bool,
     mut next_index: usize,
 ) -> Result<(String, Option<String>, bool, usize), shrub_core::Error> {
     // If this is the last character in the token, the argument value comes from
     // the next token. Otherwise, the remainder of the current token is the
     // value.
-    if is_last_char_in_option {
+    if next_char_index == arg.chars().count() - 1 {
         if next_index >= args_to_parse.len() {
             // Missing required argument.
             let (variable_value, optarg) = if spec.silent_errors {

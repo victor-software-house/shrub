@@ -10,6 +10,8 @@ mod test;
 use anyhow::Result;
 use clap::Parser;
 
+use crate::common::Verbosity;
+
 /// Global options shared across all commands.
 #[derive(Parser, Debug, Clone, Copy)]
 pub struct GlobalArgs {
@@ -42,11 +44,11 @@ enum Command {
 
 fn main() -> Result<()> {
     let args = CommandLineArgs::parse();
-    let verbose = args.global.verbose;
+    let verbosity = if args.global.verbose { Verbosity::Verbose } else { Verbosity::Quiet };
 
     match &args.command {
-        Command::Analyze(cmd) => analyze::run(cmd, verbose),
-        Command::Gen(cmd) => generate::run(cmd, verbose),
-        Command::Test(cmd) => test::run(cmd, verbose),
+        Command::Analyze(cmd) => analyze::run(cmd, verbosity),
+        Command::Gen(cmd) => generate::run(cmd, verbosity),
+        Command::Test(cmd) => test::run(cmd, verbosity),
     }
 }

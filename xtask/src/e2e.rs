@@ -27,10 +27,12 @@ use std::{array, env, fs, io, process, thread};
 
 use anyhow::{Context, Result};
 use clap::Args;
-use clap::builder::styling::{AnsiColor, Style};
+use clap::builder::styling::AnsiColor;
 use indoc::indoc;
 
-use crate::common::find_workspace_root;
+use self::coloring::{Coloring, e2e_style};
+use self::selection::TestSelection;
+use crate::common::{Verbosity, find_workspace_root};
 use crate::test::BinaryArgs;
 
 /// Arguments for containerized end-to-end tests.
@@ -74,7 +76,7 @@ pub(crate) struct E2eArgs {
     adapter_args: Vec<OsString>,
 }
 
-pub(crate) fn run(binary_args: &BinaryArgs, args: &E2eArgs, verbose: bool) -> Result<()> {
+pub(crate) fn run(binary_args: &BinaryArgs, args: &E2eArgs, verbosity: Verbosity) -> Result<()> {
     let workspace = find_workspace_root()?;
     let e2e_dir = workspace.join("e2e");
     let apps = select_e2e_apps(&e2e_dir, args)?;
@@ -119,14 +121,12 @@ pub(crate) fn run(binary_args: &BinaryArgs, args: &E2eArgs, verbose: bool) -> Re
 
     let overall = Instant::now();
     let terminal = io::stderr().is_terminal();
-    let color = terminal
-        && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
-        && env::var_os("TERM").is_none_or(|value| value != "dumb");
+    let color = Coloring::for_stderr();
     // On a terminal, name the adapter while it runs: blesh alone takes about
     // nine minutes, and a silent wait that long reads as a hang. Piped
     // output skips the marker so logs stay clean, as does `--verbose`,
     // whose streamed output would scroll over it anyway.
-    let progress = terminal && !verbose;
+    let progress = terminal && verbosity == Verbosity::Quiet;
     let run = E2eRun {
         docker: &docker,
         e2e_dir: &e2e_dir,
@@ -134,8 +134,9 @@ pub(crate) fn run(binary_args: &BinaryArgs, args: &E2eArgs, verbose: bool) -> Re
         shell: shell.as_deref(),
         adapter_args: &args.adapter_args,
         timeout: Duration::from_secs(args.timeout),
-        verbose,
+        verbosity,
     };
+    let selection = TestSelection::of(&args.adapter_args);
     let mut reports = Vec::new();
     for (app, expected) in apps.iter().zip(&expectations) {
         if progress {
@@ -156,7 +157,7 @@ pub(crate) fn run(binary_args: &BinaryArgs, args: &E2eArgs, verbose: bool) -> Re
                 .to_path_buf(),
             elapsed,
             outcome,
-            read_junit_summary(&results, expected, args.adapter_args.is_empty()),
+            read_junit_summary(&results, expected, selection),
         );
         report.select_args = read_select_args(&e2e_dir.join(app))?;
         if e2e_dir.join(app).join(REPORT_ONLY).is_file() {
@@ -382,7 +383,7 @@ fn render_markdown_details(md: &mut String, report: &AdapterReport) {
 
 /// The adapters to run, rejecting a selection this runner cannot honor.
 fn select_e2e_apps(e2e_dir: &Path, args: &E2eArgs) -> Result<Vec<String>> {
-    let available = discover_e2e_apps(e2e_dir, true)?;
+    let available = discover_e2e_apps(e2e_dir)?;
     for app in args.apps.iter().chain(&args.with) {
         if !available.contains(app) {
             anyhow::bail!(
@@ -392,7 +393,7 @@ fn select_e2e_apps(e2e_dir: &Path, args: &E2eArgs) -> Result<Vec<String>> {
         }
     }
     let apps = if args.apps.is_empty() {
-        let mut apps = discover_e2e_apps(e2e_dir, false)?;
+        let mut apps = discover_default_e2e_apps(e2e_dir)?;
         apps.extend(args.with.iter().cloned());
         apps.sort();
         apps.dedup();
@@ -440,17 +441,9 @@ fn create_e2e_results_root(root: &Path) -> Result<PathBuf> {
         .keep())
 }
 
-fn e2e_style(color: bool, foreground: AnsiColor) -> Style {
-    if color {
-        Style::new().bold().fg_color(Some(foreground.into()))
-    } else {
-        Style::new()
-    }
-}
-
 /// Prints the closing summary, then the failing test names and where to read
 /// the rest.
-fn report_e2e_results(reports: &[AdapterReport], elapsed: Duration, color: bool) -> Result<()> {
+fn report_e2e_results(reports: &[AdapterReport], elapsed: Duration, color: Coloring) -> Result<()> {
     eprintln!("{}", "-".repeat(12));
     let failed: Vec<&AdapterReport> = reports.iter().filter(|report| report.failed).collect();
     let style = e2e_style(
@@ -597,7 +590,7 @@ impl AdapterReport {
         format!("cargo xtask test e2e {} -- {args}", self.app)
     }
 
-    fn line(&self, color: bool) -> String {
+    fn line(&self, color: Coloring) -> String {
         let status = if self.failed { "FAIL" } else { "PASS" };
         let style = e2e_style(
             color,
@@ -954,7 +947,7 @@ fn shell_quote(word: &str) -> String {
 fn read_junit_summary(
     results: &Path,
     expected: &BTreeSet<String>,
-    whole_suite: bool,
+    selection: TestSelection,
 ) -> Result<JunitSummary> {
     let junit = results.join("junit");
     let mut files = Vec::new();
@@ -988,7 +981,7 @@ fn read_junit_summary(
         // expected failures must not paper over. A subset run is
         // exempt: there, selecting nothing for a phase is the point.
         anyhow::ensure!(
-            !whole_suite || summary.tests > before,
+            selection == TestSelection::Subset || summary.tests > before,
             "JUnit report has no test cases: {}",
             file.display()
         );
@@ -998,7 +991,7 @@ fn read_junit_summary(
     // reality. Only a run of the whole suite can conclude that, though:
     // when the caller selected a subset, most entries name a test that
     // was simply not part of this run.
-    if whole_suite {
+    if selection == TestSelection::WholeSuite {
         summary.stale_expectations = expected.difference(&seen).cloned().collect();
     }
     anyhow::ensure!(summary.tests > 0, "JUnit reports contain no test cases");
@@ -1017,13 +1010,11 @@ const OPT_IN_ADAPTERS: &[&str] = &["blesh", "bash-tests", "bash-completion"];
 /// tracked by pass rate rather than an `xfail-list.txt`.
 const REPORT_ONLY: &str = "report-only";
 
-fn discover_e2e_apps(e2e_dir: &Path, include_opt_in: bool) -> Result<Vec<String>> {
+/// Every adapter under `e2e_dir`, the opt-in ones included, sorted.
+fn discover_e2e_apps(e2e_dir: &Path) -> Result<Vec<String>> {
     let mut apps = Vec::new();
     for entry in fs::read_dir(e2e_dir).context("failed to read e2e adapter directory")? {
         let entry = entry?;
-        if !include_opt_in && OPT_IN_ADAPTERS.iter().any(|app| entry.file_name() == *app) {
-            continue;
-        }
         if entry.path().join("Dockerfile").is_file() {
             #[expect(
                 clippy::map_err_ignore,
@@ -1042,6 +1033,14 @@ fn discover_e2e_apps(e2e_dir: &Path, include_opt_in: bool) -> Result<Vec<String>
     Ok(apps)
 }
 
+/// The adapters a run without names selects: every one but the opt-in ones.
+fn discover_default_e2e_apps(e2e_dir: &Path) -> Result<Vec<String>> {
+    let mut apps = discover_e2e_apps(e2e_dir)?;
+    apps.retain(|app| !OPT_IN_ADAPTERS.contains(&app.as_str()));
+    anyhow::ensure!(!apps.is_empty(), "no e2e adapters found");
+    Ok(apps)
+}
+
 /// Everything an adapter run needs that does not vary between adapters.
 struct E2eRun<'a> {
     docker: &'a OsStr,
@@ -1050,7 +1049,7 @@ struct E2eRun<'a> {
     shell: Option<&'a Path>,
     adapter_args: &'a [OsString],
     timeout: Duration,
-    verbose: bool,
+    verbosity: Verbosity,
 }
 
 fn run_e2e_adapter(run: &E2eRun<'_>, app: &str) -> Result<Option<String>> {
@@ -1061,7 +1060,7 @@ fn run_e2e_adapter(run: &E2eRun<'_>, app: &str) -> Result<Option<String>> {
         shell,
         adapter_args,
         timeout,
-        verbose,
+        verbosity,
     } = *run;
     let image = format!("shrub-e2e-{app}");
     let dockerfile = e2e_dir.join(app).join("Dockerfile");
@@ -1076,7 +1075,7 @@ fn run_e2e_adapter(run: &E2eRun<'_>, app: &str) -> Result<Option<String>> {
     build.arg("build");
     // A cold build takes minutes; `-q` keeps that noise out of the report, and
     // `--verbose` opts back into the progress output.
-    if !verbose {
+    if verbosity == Verbosity::Quiet {
         build.arg("-q");
     }
     build
@@ -1085,7 +1084,7 @@ fn run_e2e_adapter(run: &E2eRun<'_>, app: &str) -> Result<Option<String>> {
         .arg("-f")
         .arg(&dockerfile)
         .arg(e2e_dir);
-    let build = run_process(&mut build, timeout, verbose).context("container build failed")?;
+    let build = run_process(&mut build, timeout, verbosity).context("container build failed")?;
     anyhow::ensure!(
         !build.timed_out,
         "container build timed out after {}",
@@ -1121,7 +1120,7 @@ fn run_e2e_adapter(run: &E2eRun<'_>, app: &str) -> Result<Option<String>> {
             .arg(format!("SHELL_UNDER_TEST={target}"));
     }
     test.arg(&image).args(adapter_args);
-    let test = run_process(&mut test, timeout, verbose).context("container test failed")?;
+    let test = run_process(&mut test, timeout, verbosity).context("container test failed")?;
     if test.timed_out {
         // The client is already gone; stop the container it left behind.
         let _ = ProcessCommand::new(docker)
@@ -1179,11 +1178,11 @@ struct ProcessRun {
 fn run_process(
     command: &mut ProcessCommand,
     timeout: Duration,
-    verbose: bool,
+    verbosity: Verbosity,
 ) -> Result<ProcessRun> {
     let program = command.get_program().to_string_lossy().into_owned();
     let start = move || format!("failed to start {program}");
-    let captured = if verbose {
+    let captured = if verbosity == Verbosity::Verbose {
         eprintln!("Running: {command:?}");
         None
     } else {
@@ -1230,5 +1229,7 @@ fn run_process(
     })
 }
 
+mod coloring;
+mod selection;
 #[cfg(test)]
 mod tests;
