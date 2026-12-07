@@ -12,7 +12,7 @@ use crate::arithmetic::Evaluatable as _;
 use crate::extensions::ShellExtensions;
 use crate::interp::Execute as _;
 use crate::{
-    ExecutionControlFlow, ExecutionParameters, ExecutionResult, ProcessGroupPolicy, SourceInfo,
+    ExecutionControlFlow, ExecutionParameters, ExecutionResult, ProcessGroupPolicy, SourceOrigin,
     callstack, error, openfiles, trace_categories,
 };
 
@@ -55,7 +55,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// - [`crate::error::ErrorKind::FailedSourcingFile`] if the file cannot be
+    /// - [`crate::error::Failure::FailedSourcingFile`] if the file cannot be
     ///   opened or is a directory.
     pub async fn source_script<S: Into<String>, P: AsRef<Path>, I: Iterator<Item = S>>(
         &mut self,
@@ -80,7 +80,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     /// * `path` - The path to the file to source.
     /// * `args` - The arguments to pass to the script as positional parameters.
     /// * `params` - Execution parameters.
-    /// * `call_type` - The type of script call being made.
+    /// * `invocation` - How the script is being called.
     async fn parse_and_execute_script_file<
         S: Into<String>,
         P: AsRef<Path>,
@@ -90,7 +90,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         path: P,
         args: I,
         params: &ExecutionParameters,
-        call_type: callstack::ScriptInvocation,
+        invocation: callstack::ScriptInvocation,
     ) -> Result<ExecutionResult, error::Error> {
         let path = path.as_ref();
         tracing::debug!("sourcing: {}", path.display());
@@ -100,20 +100,20 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
 
         let opened_file: openfiles::OpenFile = self
             .open_file(&options, path, params)
-            .map_err(|e| error::ErrorKind::FailedSourcingFile(path.to_owned(), e))?;
+            .map_err(|e| error::Failure::FailedSourcingFile(path.to_owned(), e))?;
 
         if opened_file.is_dir() {
-            return Err(error::ErrorKind::FailedSourcingFile(
+            return Err(error::Failure::FailedSourcingFile(
                 path.to_owned(),
                 io::Error::from(ErrorKind::IsADirectory),
             )
             .into());
         }
 
-        let source_info = SourceInfo::from(path.to_owned());
+        let source_origin = SourceOrigin::from(path.to_owned());
 
         let mut result = self
-            .source_file(opened_file, &source_info, args, params, call_type)
+            .source_file(opened_file, &source_origin, args, params, invocation)
             .await?;
 
         // Handle control flow at script execution boundary. If execution
@@ -135,28 +135,28 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     /// # Arguments
     ///
     /// * `file` - The file to source.
-    /// * `source_info` - Information about the source of the script.
+    /// * `source_origin` - Information about the source of the script.
     /// * `args` - The arguments to pass to the script as positional parameters.
     /// * `params` - Execution parameters.
-    /// * `call_type` - The type of script call being made.
+    /// * `invocation` - How the script is being called.
     async fn source_file<F: Read, S: Into<String>, I: Iterator<Item = S>>(
         &mut self,
         file: F,
-        source_info: &SourceInfo,
+        source_origin: &SourceOrigin,
         args: I,
         params: &ExecutionParameters,
-        call_type: callstack::ScriptInvocation,
+        invocation: callstack::ScriptInvocation,
     ) -> Result<ExecutionResult, error::Error> {
         let mut reader = BufReader::new(file);
         let mut parser = shrub_parser::Parser::new(&mut reader, &self.parser_options());
 
-        tracing::debug!(target: trace_categories::PARSE, "Parsing sourced file: {}", source_info.source);
+        tracing::debug!(target: trace_categories::PARSE, "Parsing sourced file: {}", source_origin.source);
         let parse_result = parser.parse_program();
 
         let script_positional_args = args.map(Into::into);
 
-        self.enter_script(call_type, source_info, script_positional_args)
-            .run_parsed_result(parse_result, source_info, params)
+        self.enter_script(invocation, source_origin, script_positional_args)
+            .run_parsed_result(parse_result, source_origin, params)
             .await
     }
 
@@ -166,7 +166,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     /// # Arguments
     ///
     /// * `command` - The command to execute.
-    /// * `source_info` - Information about the source of the command text.
+    /// * `source_origin` - Information about the source of the command text.
     /// * `params` - Execution parameters.
     ///
     /// # Errors
@@ -176,11 +176,11 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     pub async fn run_string<S: Into<String>>(
         &mut self,
         command: S,
-        source_info: &SourceInfo,
+        source_origin: &SourceOrigin,
         params: &ExecutionParameters,
     ) -> Result<ExecutionResult, error::Error> {
         let parse_result = self.parse_string(command);
-        self.run_parsed_result(parse_result, source_info, params)
+        self.run_parsed_result(parse_result, source_origin, params)
             .await
     }
 
@@ -197,7 +197,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::NotExecutingCommandString`] if the
+    /// Returns [`crate::error::Failure::NotExecutingCommandString`] if the
     /// command string frame is no longer the current call stack frame once the
     /// command finishes. Errors from the command itself are handled as in
     /// [`Self::run_string`].
@@ -209,8 +209,8 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
 
         // Execute the command string.
         let params = self.default_exec_params();
-        let source_info = SourceInfo::from("-c");
-        let result = self.run_string(command, &source_info, &params).await?;
+        let source_origin = SourceOrigin::from("-c");
+        let result = self.run_string(command, &source_origin, &params).await?;
 
         self.end_command_string_mode()?;
 
@@ -233,7 +233,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// - [`crate::error::ErrorKind::FailedSourcingFile`] if the file cannot be
+    /// - [`crate::error::Failure::FailedSourcingFile`] if the file cannot be
     ///   opened or is a directory.
     /// - Errors from the script itself are reported on stderr and folded into
     ///   the returned exit status.
@@ -261,16 +261,16 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     pub(crate) async fn run_parsed_result(
         &mut self,
         parse_result: Result<Program, shrub_parser::ParseError>,
-        source_info: &SourceInfo,
+        source_origin: &SourceOrigin,
         params: &ExecutionParameters,
     ) -> Result<ExecutionResult, error::Error> {
         // If parsing succeeded, run the program. If there's a parse error, it's
         // fatal (per spec).
         let result = match parse_result {
             Ok(prog) => self.run_program(prog, params).await,
-            Err(parse_err) => Err(error::Error::from(error::ErrorKind::ParseError(
+            Err(parse_err) => Err(error::Error::from(error::Failure::ParseError(
                 parse_err,
-                source_info.clone(),
+                source_origin.clone(),
             ))
             .into_fatal()),
         };
@@ -314,7 +314,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::EvalError`] if evaluation fails, for
+    /// Returns [`crate::error::Failure::EvalError`] if evaluation fails, for
     /// example on division by zero, a negative exponent, or an unset variable
     /// under `set -u`.
     pub fn eval_arithmetic(&mut self, expr: &ArithmeticExpr) -> Result<i64, error::Error> {

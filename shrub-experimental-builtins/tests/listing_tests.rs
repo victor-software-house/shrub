@@ -48,7 +48,7 @@ async fn output(listed: &Path, command: &str) -> Result<Vec<String>> {
     let script = format!("{command} > '{}'", out.path().display());
     let params = shell.default_exec_params();
     let result = shell
-        .run_string(&script, &shrub_core::SourceInfo::default(), &params)
+        .run_string(&script, &shrub_core::SourceOrigin::default(), &params)
         .await?;
     assert!(result.is_success(), "{command} failed");
     let text = fs::read_to_string(out.path())?;

@@ -38,7 +38,7 @@ impl builtins::Command for BuiltinCommand {
             context.command_name = builtin_name;
             (builtin.execute_func)(context, args).await
         } else {
-            Err(shrub_core::ErrorKind::BuiltinNotFound(builtin_name).into())
+            Err(shrub_core::Failure::BuiltinNotFound(builtin_name).into())
         }
     }
 }

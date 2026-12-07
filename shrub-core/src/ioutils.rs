@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::os::fd::{BorrowedFd, OwnedFd};
 
 #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
-use crate::error::{self, ErrorKind};
+use crate::error::{self, Failure};
 use crate::openfiles;
 
 /// Error type for `FailingReaderWriter`.
@@ -51,12 +51,12 @@ impl openfiles::Stream for FailingReaderWriter {
 
     #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
     fn try_clone_to_owned(&self) -> Result<OwnedFd, error::Error> {
-        Err(ErrorKind::CannotConvertToNativeFd.into())
+        Err(Failure::CannotConvertToNativeFd.into())
     }
 
     #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
     fn try_borrow_as_fd(&self) -> Result<BorrowedFd<'_>, error::Error> {
-        Err(ErrorKind::CannotConvertToNativeFd.into())
+        Err(Failure::CannotConvertToNativeFd.into())
     }
 }
 

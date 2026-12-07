@@ -18,7 +18,7 @@ impl builtins::Command for SaveCommand {
         context: shrub_core::ExecutionContext<'_, SE>,
     ) -> Result<ExecutionResult, Self::Error> {
         let serialized_str = serde_json::to_string(&context.shell).map_err(|e| {
-            shrub_core::Error::from(shrub_core::ErrorKind::InternalError(e.to_string()))
+            shrub_core::Error::from(shrub_core::Failure::InternalError(e.to_string()))
         })?;
 
         writeln!(context.stdout(), "{serialized_str}")?;

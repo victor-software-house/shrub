@@ -176,7 +176,7 @@ pub(crate) fn init_well_known_vars(
             getter: |shell| {
                 shell
                     .program_location_cache()
-                    .to_value()
+                    .to_associative_array()
                     .unwrap_or_else(|_error| ShellValue::AssociativeArray(BTreeMap::new()))
             },
             setter: |_| (),
@@ -314,7 +314,7 @@ pub(crate) fn init_well_known_vars(
     shell.env_mut().set_global(
         "FUNCNAME",
         ShellVariable::new(ShellValue::Dynamic {
-            getter: |shell| get_funcname_value(shell),
+            getter: |shell| funcname(shell),
             setter: |_| (),
         }),
     )?;
@@ -471,7 +471,7 @@ pub(crate) fn init_well_known_vars(
 
     // RANDOM
     let mut random_var = ShellVariable::new(ShellValue::Dynamic {
-        getter: get_random_value,
+        getter: random,
         setter: |_| (),
     });
     random_var.treat_as_integer();
@@ -592,7 +592,7 @@ fn get_current_user_gids() -> Vec<u32> {
     groups
 }
 
-fn get_random_value(_shell: &dyn ShellState) -> ShellValue {
+fn random(_shell: &dyn ShellState) -> ShellValue {
     let mut rng = rand::rng();
     let num = rng.random_range(0..32768);
     let str = num.to_string();
@@ -606,7 +606,7 @@ fn srandom(_shell: &dyn ShellState) -> ShellValue {
     str.into()
 }
 
-fn get_funcname_value(shell: &dyn ShellState) -> ShellValue {
+fn funcname(shell: &dyn ShellState) -> ShellValue {
     let stack = shell.call_stack();
 
     if stack.iter_function_calls().next().is_none() {
@@ -620,7 +620,7 @@ fn get_funcname_value(shell: &dyn ShellState) -> ShellValue {
                 FrameOrigin::Function(func) => Some(func.function_name.as_str()),
                 FrameOrigin::Script(script) => {
                     // Only include sourced scripts, not run scripts
-                    matches!(script.call_type, ScriptInvocation::Source).then_some("source")
+                    matches!(script.invocation, ScriptInvocation::Source).then_some("source")
                 }
                 FrameOrigin::TrapHandler(_)
                 | FrameOrigin::Eval
@@ -670,7 +670,7 @@ fn bash_source(shell: &dyn ShellState) -> ShellValue {
     if stack.iter_function_calls().next().is_none() {
         stack
             .iter_script_calls()
-            .map(|frame| frame.source_info.source.clone())
+            .map(|frame| frame.source_origin.source.clone())
             .collect::<Vec<_>>()
             .into()
     } else {
@@ -683,8 +683,8 @@ fn bash_source(shell: &dyn ShellState) -> ShellValue {
                 FrameOrigin::Script(script) => {
                     // Only include sourced scripts (matching the "source" in
                     // FUNCNAME)
-                    matches!(script.call_type, ScriptInvocation::Source)
-                        .then(|| script.source_info.source.clone())
+                    matches!(script.invocation, ScriptInvocation::Source)
+                        .then(|| script.source_origin.source.clone())
                 }
                 FrameOrigin::TrapHandler(_)
                 | FrameOrigin::Eval
@@ -716,7 +716,7 @@ enum BashArgsFrames {
 fn frame_bash_args(frame: &Frame, frames: BashArgsFrames) -> Option<Cow<'_, [String]>> {
     match &frame.origin {
         FrameOrigin::Script(call)
-            if matches!(call.call_type, ScriptInvocation::Source) && frame.args.is_empty() =>
+            if matches!(call.invocation, ScriptInvocation::Source) && frame.args.is_empty() =>
         {
             Some(Cow::Owned(vec![call.name().into_owned()]))
         }

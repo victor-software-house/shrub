@@ -1,4 +1,4 @@
-//! Generic utilities.
+//! Parsing integers written in a given radix.
 
 use std::num::ParseIntError;
 
@@ -51,13 +51,13 @@ impl_parse_int_radix!(usize);
 ///
 /// # Errors
 ///
-/// Returns [`crate::error::ErrorKind::IntParseError`] if `s` is not a valid
+/// Returns [`crate::error::Failure::IntParseError`] if `s` is not a valid
 /// number in `radix` for the target type, including when it overflows.
 ///
 /// # Examples
 ///
 /// ```
-/// use shrub_core::int_utils::parse;
+/// use shrub_core::radix::parse;
 ///
 /// let result: u32 = parse("42", 10)?;
 /// assert_eq!(result, 42);
@@ -68,7 +68,7 @@ impl_parse_int_radix!(usize);
 /// ```
 pub fn parse<T: ParseIntRadix>(s: &str, radix: u32) -> Result<T, error::Error> {
     T::from_str_radix(s, radix).map_err(|inner| {
-        error::ErrorKind::IntParseError {
+        error::Failure::IntParseError {
             s: s.to_owned(),
             int_type_name: T::type_name(),
             radix,

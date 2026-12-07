@@ -27,7 +27,7 @@ impl builtins::Command for EvalCommand {
             // because we are only providing the raw string being
             // eval'd. TODO(source-info): Provide the location of
             // the specific tokens that make up `self.args`.
-            let source_info = context.shell.call_stack().current_pos_as_source_info();
+            let source_origin = context.shell.call_stack().current_source_origin();
 
             // Return the direct result of running the string; we intentionally
             // pass through the result and honor its requested control flow.
@@ -36,7 +36,7 @@ impl builtins::Command for EvalCommand {
             // propagate.
             context
                 .shell
-                .run_string(args_concatenated, &source_info, &context.params)
+                .run_string(args_concatenated, &source_origin, &context.params)
                 .await
         }
     }

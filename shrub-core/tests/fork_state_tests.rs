@@ -28,7 +28,7 @@ async fn new_shell() -> Result<shrub_core::Shell> {
 async fn run(shell: &mut shrub_core::Shell, script: &str) -> Result<shrub_core::ExecutionResult> {
     let params = shell.default_exec_params();
     Ok(shell
-        .run_string(script, &shrub_core::SourceInfo::default(), &params)
+        .run_string(script, &shrub_core::SourceOrigin::default(), &params)
         .await?)
 }
 

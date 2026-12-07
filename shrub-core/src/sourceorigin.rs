@@ -1,14 +1,15 @@
-//! Source info.
+//! Source origins.
 
 use std::fmt;
 use std::fmt::{Display, Formatter};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// Source context.
+/// Where source text comes from: the name of its source and, optionally,
+/// the position in that source where the text starts.
 #[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct SourceInfo {
+pub struct SourceOrigin {
     /// The name of the source.
     pub source: String,
     /// Optionally indicates a starting location after the beginning of the
@@ -16,7 +17,7 @@ pub struct SourceInfo {
     pub start: Option<Arc<crate::SourcePosition>>,
 }
 
-impl From<&str> for SourceInfo {
+impl From<&str> for SourceOrigin {
     fn from(source: &str) -> Self {
         Self {
             source: source.to_owned(),
@@ -25,7 +26,7 @@ impl From<&str> for SourceInfo {
     }
 }
 
-impl From<PathBuf> for SourceInfo {
+impl From<PathBuf> for SourceOrigin {
     fn from(path: PathBuf) -> Self {
         Self {
             source: path.to_string_lossy().to_string(),
@@ -34,7 +35,7 @@ impl From<PathBuf> for SourceInfo {
     }
 }
 
-impl Display for SourceInfo {
+impl Display for SourceOrigin {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.source)?;
 

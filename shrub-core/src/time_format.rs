@@ -16,7 +16,7 @@ use crate::error;
 ///
 /// # Errors
 ///
-/// Returns [`error::ErrorKind::TimeFormatError`] if writing the formatted
+/// Returns [`error::Failure::TimeFormatError`] if writing the formatted
 /// text fails.
 pub fn format_local(timestamp: Timestamp, format: &str) -> Result<String, error::Error> {
     format_zoned(&timestamp.to_zoned(TimeZone::system()), format)

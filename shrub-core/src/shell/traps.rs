@@ -81,7 +81,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         // The guard leaves the handler, restoring `$?`, once this finishes --
         // or is cancelled.
         self.enter_trap_handler(signal, Some(&handler))
-            .run_string(&handler.command, &handler.source_info, &params)
+            .run_string(&handler.command, &handler.source_origin, &params)
             .await
     }
 

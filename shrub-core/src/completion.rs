@@ -70,7 +70,7 @@ fn split_completion_word_list(
         let source = word_list
             .get(piece.start_index..piece.end_index)
             .ok_or_else(|| {
-                error::ErrorKind::InternalError(String::from(
+                error::Failure::InternalError(String::from(
                     "word parser returned an invalid source span",
                 ))
             })?;
@@ -1240,7 +1240,7 @@ pub(crate) async fn complete(
     const MAX_RESTARTS: u32 = 10;
 
     if !input.is_char_boundary(cursor) {
-        return Err(error::ErrorKind::InvalidCompletionPosition(cursor).into());
+        return Err(error::Failure::InvalidCompletionPosition(cursor).into());
     }
 
     let word_breaks = word_break_chars(shell);

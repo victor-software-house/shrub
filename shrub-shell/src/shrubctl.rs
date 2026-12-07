@@ -181,10 +181,10 @@ impl EventsCommand {
 
         #[expect(
             clippy::map_err_ignore,
-            reason = "`ErrorKind::Unimplemented` holds a message, not a source"
+            reason = "`Failure::Unimplemented` holds a message, not a source"
         )]
         let mut event_config = event_config.try_lock().map_err(|_| {
-            shrub_core::Error::from(shrub_core::ErrorKind::Unimplemented(
+            shrub_core::Error::from(shrub_core::Failure::Unimplemented(
                 "Failed to acquire lock on event configuration",
             ))
         })?;
@@ -203,7 +203,7 @@ impl EventsCommand {
 
             Ok(ExecutionResult::success())
         } else {
-            Err(shrub_core::ErrorKind::Unimplemented("event configuration not initialized").into())
+            Err(shrub_core::Failure::Unimplemented("event configuration not initialized").into())
         }
     }
 }

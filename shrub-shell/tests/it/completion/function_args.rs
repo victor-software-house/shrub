@@ -3,7 +3,7 @@
 use anyhow::Result;
 use indoc::indoc;
 use shrub_builtins::ShellBuilderExt;
-use shrub_core::{Error, ErrorKind};
+use shrub_core::{Error, Failure};
 
 use crate::common::{TestShell, candidate_texts, replaced_range};
 
@@ -22,7 +22,7 @@ async fn interactive_completion_sets_comp_type_and_comp_key() -> Result<()> {
 
     // Register a completion function that captures COMP_KEY and COMP_TYPE.
     let exec_params = shell.default_exec_params();
-    let source_info = shrub_core::SourceInfo::default();
+    let source_origin = shrub_core::SourceOrigin::default();
     shell
         .run_string(
             indoc! {r"
@@ -35,7 +35,7 @@ async fn interactive_completion_sets_comp_type_and_comp_key() -> Result<()> {
                 complete -F _test_comp mycmd
             "}
             .to_string(),
-            &source_info,
+            &source_origin,
             &exec_params,
         )
         .await?;
@@ -339,8 +339,8 @@ async fn completion_position_must_be_char_boundary() -> Result<()> {
         let error = test_shell.complete(line, pos).await.unwrap_err();
         assert!(
             matches!(
-                error.downcast_ref::<Error>().map(Error::kind),
-                Some(ErrorKind::InvalidCompletionPosition(at)) if *at == pos
+                error.downcast_ref::<Error>().map(Error::failure),
+                Some(Failure::InvalidCompletionPosition(at)) if *at == pos
             ),
             "{line:?} at {pos}: {error:?}"
         );

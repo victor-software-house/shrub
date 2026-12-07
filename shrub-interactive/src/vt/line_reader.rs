@@ -291,7 +291,7 @@ mod tests {
     use std::time::Duration;
 
     use shrub_core::completion::{Spec, SpecName};
-    use shrub_core::history::Item;
+    use shrub_core::history::Event;
     use shrub_core::interfaces::{Key, KeyAction, KeyBindings as _, KeySequence, KeyStroke};
 
     use super::*;
@@ -303,15 +303,15 @@ mod tests {
     /// What a test terminal sends, in turn.
     enum Chunk {
         /// Bytes, arriving together.
-        Data(Vec<u8>),
+        Bytes(Vec<u8>),
         /// A pause: nothing more arrives while the reader waits.
         Pause,
         /// A read interrupted by a signal.
         Interrupted,
     }
 
-    fn data(bytes: impl AsRef<[u8]>) -> Chunk {
-        Chunk::Data(bytes.as_ref().to_vec())
+    fn bytes(input: impl AsRef<[u8]>) -> Chunk {
+        Chunk::Bytes(input.as_ref().to_vec())
     }
 
     /// A terminal that sends the given chunks, and reports a width.
@@ -345,11 +345,11 @@ mod tests {
         fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
             while let Some(chunk) = self.input.pop_front() {
                 match chunk {
-                    Chunk::Data(bytes) => {
+                    Chunk::Bytes(bytes) => {
                         let count = bytes.len().min(buf.len());
                         buf[..count].copy_from_slice(&bytes[..count]);
                         if count < bytes.len() {
-                            self.input.push_front(Chunk::Data(bytes[count..].to_vec()));
+                            self.input.push_front(Chunk::Bytes(bytes[count..].to_vec()));
                         }
                         return Ok(count);
                     }
@@ -429,7 +429,7 @@ mod tests {
             .await
             .unwrap();
         for entry in entries {
-            shell.history_mut().unwrap().add(Item::new(*entry));
+            shell.history_mut().unwrap().add(Event::new(*entry));
         }
         Arc::new(Mutex::new(shell))
     }
@@ -475,7 +475,7 @@ mod tests {
         shell: &crate::ShellRef,
         keys: impl AsRef<[u8]>,
     ) -> (Outcome, String) {
-        read_with(reader, shell, "$ ", vec![data(keys)]).await
+        read_with(reader, shell, "$ ", vec![bytes(keys)]).await
     }
 
     /// Plays what was drawn on an 80-column terminal, translating newlines to
@@ -572,7 +572,7 @@ mod tests {
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         let prompt = "\x01\x1b[1m\x02info\x01\x1b[0m\x02\n$ ";
         let (outcome, drawn) =
-            read_with(&mut reader(), &shell().await, prompt, vec![data(b"ab\r")]).await;
+            read_with(&mut reader(), &shell().await, prompt, vec![bytes(b"ab\r")]).await;
         assert_eq!(outcome, input("ab\n"));
         // Without the markers of non-printing text, once on a row of its own.
         let drawn = drawn.trim_start_matches([' ', '\r']);
@@ -591,7 +591,7 @@ mod tests {
             &mut reader(),
             &shell,
             prompt,
-            vec![data(b"cmd alpha\t\t\r")],
+            vec![bytes(b"cmd alpha\t\t\r")],
         )
         .await;
         assert_eq!(
@@ -606,10 +606,10 @@ mod tests {
         );
 
         // After clearing the screen.
-        let (_, drawn) = read_with(&mut reader(), &shell, prompt, vec![data(b"x\x0c\r")]).await;
+        let (_, drawn) = read_with(&mut reader(), &shell, prompt, vec![bytes(b"x\x0c\r")]).await;
         assert_eq!(shown(&drawn).0, ["info", "$ x"]);
         let (_, drawn) =
-            read_with(&mut basic_reader(), &shell, prompt, vec![data(b"x\x0c\r")]).await;
+            read_with(&mut basic_reader(), &shell, prompt, vec![bytes(b"x\x0c\r")]).await;
         assert!(!drawn.contains('\x1b'), "{drawn:?}");
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(drawn, "info\n$ x\ninfo\n$ x\n");
@@ -621,19 +621,19 @@ mod tests {
         let shell = shell_with_history(&["for i in 1 2\ndo echo $i\ndone"]).await;
 
         // A multi-line history entry takes the row it's measured to.
-        let (outcome, drawn) = read_with(&mut reader(), &shell, "$ ", vec![data(b"\x1b[A")]).await;
+        let (outcome, drawn) = read_with(&mut reader(), &shell, "$ ", vec![bytes(b"\x1b[A")]).await;
         assert_eq!(outcome, Outcome::Eof);
         assert_eq!(shown(&drawn).0, ["$ for i in 1 2^Jdo echo $i^Jdone"]);
         let (outcome, drawn) = read_with(
             &mut reader(),
             &shell,
             "$ ",
-            vec![data(b"\x1b[A\x1b[B\x1b[A\x1b[Bx\r")],
+            vec![bytes(b"\x1b[A\x1b[B\x1b[A\x1b[Bx\r")],
         )
         .await;
         assert_eq!(outcome, input("x\n"));
         assert_eq!(shown(&drawn), (strings(&["$ x"]), (1, 0)));
-        let (outcome, _) = read_with(&mut reader(), &shell, "$ ", vec![data(b"\x1b[A\r")]).await;
+        let (outcome, _) = read_with(&mut reader(), &shell, "$ ", vec![bytes(b"\x1b[A\r")]).await;
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(outcome, input("for i in 1 2\ndo echo $i\ndone\n"));
 
@@ -652,7 +652,7 @@ mod tests {
             &mut reader(),
             &shell,
             "$ ",
-            vec![data(b"\xe7"), data(b"\x95\x8c"), data(b"\r")],
+            vec![bytes(b"\xe7"), bytes(b"\x95\x8c"), bytes(b"\r")],
         )
         .await;
         assert_eq!(outcome, input("界\n"));
@@ -663,7 +663,7 @@ mod tests {
             &mut reader(),
             &shell,
             "$ ",
-            vec![data(b"ab"), data(b"\x1b"), data(b"[D"), data(b"x\r")],
+            vec![bytes(b"ab"), bytes(b"\x1b"), bytes(b"[D"), bytes(b"x\r")],
         )
         .await;
         assert_eq!(outcome, input("axb\n"));
@@ -674,7 +674,7 @@ mod tests {
             &mut reader(),
             &shell,
             "$ ",
-            vec![data(b"ab\x1b"), Chunk::Pause, data(b"[Dx\r")],
+            vec![bytes(b"ab\x1b"), Chunk::Pause, bytes(b"[Dx\r")],
         )
         .await;
         assert_eq!(outcome, input("ab[Dx\n"));
@@ -682,7 +682,7 @@ mod tests {
             &mut reader(),
             &shell,
             "$ ",
-            vec![data(b"ab\x1bO"), Chunk::Pause, data(b"x\r")],
+            vec![bytes(b"ab\x1bO"), Chunk::Pause, bytes(b"x\r")],
         )
         .await;
         assert_eq!(outcome, input("abx\n"));
@@ -700,7 +700,7 @@ mod tests {
             &mut reader(),
             &shell().await,
             "$ ",
-            vec![Chunk::Interrupted, data(b"x\r")],
+            vec![Chunk::Interrupted, bytes(b"x\r")],
         )
         .await;
         assert_eq!(outcome, input("x\n"));
@@ -742,13 +742,13 @@ mod tests {
             let mut reader = reader();
             bind_command(&reader, vec![ctrl('x')], "cmd").await;
             let (outcome, mut drawn) =
-                read_with(&mut reader, &shell, prompt, vec![data(b"ab\x18")]).await;
+                read_with(&mut reader, &shell, prompt, vec![bytes(b"ab\x18")]).await;
             assert_eq!(outcome, Outcome::Bound("cmd".to_owned()));
 
             drawn.push_str(written);
             reader.next_line = reader.bound_line.take();
             let (outcome, redrawn) =
-                read_with(&mut reader, &shell, prompt, vec![data(b"\r")]).await;
+                read_with(&mut reader, &shell, prompt, vec![bytes(b"\r")]).await;
             drawn.push_str(&redrawn);
             assert_eq!(outcome, input("ab\n"));
             assert_eq!(shown(&drawn).0, rows);
@@ -758,9 +758,9 @@ mod tests {
         // afresh below.
         let mut reader = basic_reader();
         bind_command(&reader, vec![ctrl('x')], "cmd").await;
-        let (_, mut drawn) = read_with(&mut reader, &shell, prompt, vec![data(b"ab\x18")]).await;
+        let (_, mut drawn) = read_with(&mut reader, &shell, prompt, vec![bytes(b"ab\x18")]).await;
         reader.next_line = reader.bound_line.take();
-        let (_, redrawn) = read_with(&mut reader, &shell, prompt, vec![data(b"\r")]).await;
+        let (_, redrawn) = read_with(&mut reader, &shell, prompt, vec![bytes(b"\r")]).await;
         drawn.push_str(&redrawn);
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(drawn, "info\n$ ab\ninfo\n$ ab\n");
@@ -798,7 +798,7 @@ mod tests {
             &mut reader,
             &shell_with_history(&["echo one"]).await,
             "$ ",
-            vec![data(b"\x12one\x18")],
+            vec![bytes(b"\x12one\x18")],
         )
         .await;
         assert_eq!(outcome, Outcome::Bound("cmd".to_owned()));
@@ -927,21 +927,21 @@ mod tests {
         let read_chunks =
             async |reader: &mut LineReader, chunks| read_with(reader, &shell, "$ ", chunks).await.0;
         assert_eq!(
-            read_chunks(&mut reader, vec![data(b"\x18\x05")]).await,
+            read_chunks(&mut reader, vec![bytes(b"\x18\x05")]).await,
             Outcome::Bound("long".to_owned())
         );
         assert_eq!(
-            read_chunks(&mut reader, vec![data(b"\x18"), data(b"\x05")]).await,
+            read_chunks(&mut reader, vec![bytes(b"\x18"), bytes(b"\x05")]).await,
             Outcome::Bound("long".to_owned())
         );
         assert_eq!(
-            read_chunks(&mut reader, vec![data(b"\x18"), Chunk::Pause]).await,
+            read_chunks(&mut reader, vec![bytes(b"\x18"), Chunk::Pause]).await,
             Outcome::Bound("short".to_owned())
         );
         // A key that doesn't continue the sequence comes after the shorter
         // one's command.
         assert_eq!(
-            read_chunks(&mut reader, vec![data(b"\x18z\r")]).await,
+            read_chunks(&mut reader, vec![bytes(b"\x18z\r")]).await,
             Outcome::Bound("short".to_owned())
         );
     }
@@ -1033,7 +1033,7 @@ mod tests {
             &mut reader(),
             &shell_with_history(&["échec", "naïve café", "ls"]).await,
             "$ ",
-            vec![data("\x12café\x02!\r")],
+            vec![bytes("\x12café\x02!\r")],
         )
         .await;
         // The match is shown with the cursor at its start; Ctrl-B ends the

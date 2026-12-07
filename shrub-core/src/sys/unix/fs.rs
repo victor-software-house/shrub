@@ -240,7 +240,7 @@ fn confstr(name: libc::c_int) -> Result<Option<OsString>, io::Error> {
 ///
 /// # Errors
 ///
-/// Returns [`crate::error::ErrorKind::IoError`] if `/dev/null` cannot be opened
+/// Returns [`crate::error::Failure::IoError`] if `/dev/null` cannot be opened
 /// for reading and writing.
 pub fn open_null_file() -> Result<File, error::Error> {
     let f = File::options().read(true).write(true).open("/dev/null")?;

@@ -3,7 +3,7 @@ use std::io::Write;
 use std::ops::ControlFlow;
 
 use clap::Parser;
-use shrub_core::{Error, ErrorKind, ExecutionResult, builtins, escape, expansion};
+use shrub_core::{Error, ExecutionResult, Failure, builtins, escape, expansion};
 use uucore::format;
 
 /// Format a string.
@@ -40,10 +40,10 @@ impl builtins::Command for PrintfCommand {
             // Convert to a string.
             #[expect(
                 clippy::map_err_ignore,
-                reason = "`ErrorKind::PrintfInvalidUsage` holds a message, not a source"
+                reason = "`Failure::PrintfInvalidUsage` holds a message, not a source"
             )]
             let result_str = String::from_utf8(result)
-                .map_err(|_| ErrorKind::PrintfInvalidUsage("invalid UTF-8 output".into()))?;
+                .map_err(|_| Failure::PrintfInvalidUsage("invalid UTF-8 output".into()))?;
 
             // Assign to the selected variable.
             expansion::assign_to_named_parameter(
@@ -68,7 +68,7 @@ fn format(format_and_args: &[String], writer: impl Write) -> Result<(), Error> {
         [fmt, args @ ..] => format_via_uucore(fmt, args.iter(), writer),
         // Handle case with no format string (we shouldn't be able to get here
         // since clap will fail parsing when the format string is missing)
-        [] => Err(ErrorKind::PrintfInvalidUsage("missing operand".into()).into()),
+        [] => Err(Failure::PrintfInvalidUsage("missing operand".into()).into()),
     }
 }
 
@@ -131,7 +131,7 @@ fn format_via_uucore(
                     | format::FormatError::MissingHex(_)
                     | format::FormatError::InvalidCharacter(..)
                     | format::FormatError::InvalidEncoding(_)) => {
-                        Error::from(ErrorKind::PrintfInvalidUsage(std::format!(
+                        Error::from(Failure::PrintfInvalidUsage(std::format!(
                             "printf formatting error: {other}"
                         )))
                     }
@@ -200,7 +200,7 @@ fn parse_format_string(format_string: &str) -> Result<Vec<FormatDirective>, Erro
 
     // Observe any errors we encountered along the way.
     let format_items = format_items
-        .map_err(|e| ErrorKind::PrintfInvalidUsage(format!("printf parsing error: {e}")))?;
+        .map_err(|e| Failure::PrintfInvalidUsage(format!("printf parsing error: {e}")))?;
 
     Ok(format_items)
 }

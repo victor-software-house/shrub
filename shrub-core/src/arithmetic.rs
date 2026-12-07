@@ -237,7 +237,7 @@ fn variable_text<'a>(
     shell: &'a Shell<impl extensions::ShellExtensions>,
     name: &str,
 ) -> Result<Cow<'a, str>, EvalError> {
-    let value = shell.env_var(name).map(|var| var.resolve_value(shell));
+    let value = shell.env_var(name).map(|var| var.resolve(shell));
 
     if let Some(value) = value
         && value.is_set()

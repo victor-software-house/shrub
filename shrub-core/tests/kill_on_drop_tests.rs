@@ -91,7 +91,11 @@ fn spawn_child_then_tear_down(kill_on_drop: bool) -> Result<u32> {
 
         let params = shell.default_exec_params();
         shell
-            .run_string(script.as_str(), &shrub_core::SourceInfo::default(), &params)
+            .run_string(
+                script.as_str(),
+                &shrub_core::SourceOrigin::default(),
+                &params,
+            )
             .await?;
 
         // Wait for the child to report its own pid.

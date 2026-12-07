@@ -61,7 +61,7 @@ pub(crate) fn get_effective_gid() -> Result<u32, error::Error> {
 }
 
 pub(crate) fn get_current_username() -> Result<String, error::Error> {
-    let username = uzers::get_current_username().ok_or_else(|| error::ErrorKind::NoCurrentUser)?;
+    let username = uzers::get_current_username().ok_or_else(|| error::Failure::NoCurrentUser)?;
     Ok(username.to_string_lossy().to_string())
 }
 
@@ -88,7 +88,7 @@ pub(crate) fn get_all_groups() -> Result<Vec<String>, error::Error> {
 }
 
 fn get_current_user_groups() -> Result<Vec<uzers::Group>, error::Error> {
-    let username = uzers::get_current_username().ok_or_else(|| error::ErrorKind::NoCurrentUser)?;
+    let username = uzers::get_current_username().ok_or_else(|| error::Failure::NoCurrentUser)?;
     let gid = uzers::get_current_gid();
     let groups = uzers::get_user_groups(&username, gid).unwrap_or_default();
     Ok(groups)

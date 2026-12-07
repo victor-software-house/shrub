@@ -281,7 +281,7 @@ impl ResourceDescription {
             LimitArgument::Soft => soft,
             LimitArgument::Hard => hard,
             LimitArgument::Unlimited => rlimit::INFINITY,
-            LimitArgument::Value(v) => v * self.unit.scale(),
+            LimitArgument::Number(v) => v * self.unit.scale(),
             LimitArgument::Unset => return Ok(()),
         };
 
@@ -341,7 +341,7 @@ enum LimitArgument {
     Unlimited,
     Soft,
     Hard,
-    Value(u64),
+    Number(u64),
 }
 
 impl FromStr for LimitArgument {
@@ -352,7 +352,7 @@ impl FromStr for LimitArgument {
             "unlimited" => Self::Unlimited,
             "soft" => Self::Soft,
             "hard" => Self::Hard,
-            _ => Self::Value(s.parse()?),
+            _ => Self::Number(s.parse()?),
         };
         Ok(v)
     }
@@ -380,8 +380,8 @@ pub(crate) struct ULimitCommand {
     #[arg(short = 'c', default_missing_value = "", num_args(0..=1), help = ResourceDescription::CORE)]
     core: Option<LimitArgument>,
     /// the maximum size of a process's data segment
-    #[arg(short = 'd', default_missing_value = "", num_args(0..=1), help = ResourceDescription::DATA)]
-    data: Option<LimitArgument>,
+    #[arg(short = 'd', id = "data", value_name = "DATA", default_missing_value = "", num_args(0..=1), help = ResourceDescription::DATA)]
+    data_segment: Option<LimitArgument>,
     /// the maximum scheduling priority (`nice`)
     #[arg(short = 'e', default_missing_value = "", num_args(0..=1), help = ResourceDescription::NICE)]
     nice: Option<LimitArgument>,
@@ -465,7 +465,7 @@ impl builtins::Command for ULimitCommand {
 
         set_or_get(self.sbsize, ResourceDescription::SBSIZE);
         set_or_get(self.core, ResourceDescription::CORE);
-        set_or_get(self.data, ResourceDescription::DATA);
+        set_or_get(self.data_segment, ResourceDescription::DATA);
         set_or_get(self.file_size, ResourceDescription::FSIZE);
         set_or_get(self.sigpending, ResourceDescription::SIGPENDING);
         set_or_get(self.kqueues, ResourceDescription::KQUEUES);

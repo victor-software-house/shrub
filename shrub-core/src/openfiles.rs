@@ -304,17 +304,17 @@ impl Read for OpenFile {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self {
             Self::Stdin(f) => f.read(buf),
-            Self::Stdout(_) => Err(io::Error::other(error::ErrorKind::OpenFileNotReadable(
+            Self::Stdout(_) => Err(io::Error::other(error::Failure::OpenFileNotReadable(
                 "stdout",
             ))),
-            Self::Stderr(_) => Err(io::Error::other(error::ErrorKind::OpenFileNotReadable(
+            Self::Stderr(_) => Err(io::Error::other(error::Failure::OpenFileNotReadable(
                 "stderr",
             ))),
             // The handle is shared behind an `Arc`; read through a shared
             // reference (`&File` and `&PipeReader` both implement `Read`).
             Self::File(f) => f.as_ref().read(buf),
             Self::PipeReader(reader) => reader.as_ref().read(buf),
-            Self::PipeWriter(_) => Err(io::Error::other(error::ErrorKind::OpenFileNotReadable(
+            Self::PipeWriter(_) => Err(io::Error::other(error::Failure::OpenFileNotReadable(
                 "pipe writer",
             ))),
             Self::Stream(s) => s.read(buf),
@@ -325,7 +325,7 @@ impl Read for OpenFile {
 impl Write for OpenFile {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         match self {
-            Self::Stdin(_) => Err(io::Error::other(error::ErrorKind::OpenFileNotWritable(
+            Self::Stdin(_) => Err(io::Error::other(error::Failure::OpenFileNotWritable(
                 "stdin",
             ))),
             Self::Stdout(f) => f.write(buf),
@@ -333,7 +333,7 @@ impl Write for OpenFile {
             // The handle is shared behind an `Arc`; write through a shared
             // reference (`&File` and `&PipeWriter` both implement `Write`).
             Self::File(f) => f.as_ref().write(buf),
-            Self::PipeReader(_) => Err(io::Error::other(error::ErrorKind::OpenFileNotWritable(
+            Self::PipeReader(_) => Err(io::Error::other(error::Failure::OpenFileNotWritable(
                 "pipe reader",
             ))),
             Self::PipeWriter(writer) => writer.as_ref().write(buf),
@@ -512,14 +512,14 @@ impl OpenFiles {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::TooManyOpenFiles`] if every descriptor up to
+    /// Returns [`error::Failure::TooManyOpenFiles`] if every descriptor up to
     /// the maximum is already in use.
     pub fn add(&mut self, file: OpenFile) -> Result<ShellFd, error::Error> {
         // Start searching for free file descriptors after the standard ones.
         let mut fd = Self::FIRST_NON_STDIO_FD;
         while self.files.contains_key(&fd) {
             if fd >= Self::MAX_FD {
-                return Err(error::ErrorKind::TooManyOpenFiles.into());
+                return Err(error::Failure::TooManyOpenFiles.into());
             }
 
             fd += 1;

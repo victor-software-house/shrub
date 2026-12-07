@@ -54,15 +54,15 @@ pub enum SyntaxRole {
 pub struct HighlightSpan {
     /// Byte range of this span within the input string.
     pub range: Range<usize>,
-    /// Semantic category of this span.
-    pub kind: SyntaxRole,
+    /// Syntax role of this span.
+    pub role: SyntaxRole,
 }
 
 impl HighlightSpan {
     /// Creates a new highlight span over the given byte range.
     #[must_use]
-    pub const fn new(range: Range<usize>, kind: SyntaxRole) -> Self {
-        Self { range, kind }
+    pub const fn new(range: Range<usize>, role: SyntaxRole) -> Self {
+        Self { range, role }
     }
 }
 
@@ -111,9 +111,9 @@ impl<'a> Highlighted<'a> {
         self.line.get(span.range.clone()).unwrap_or("")
     }
 
-    /// Iterates `(kind, text)` for each span, with text borrowed from the line.
+    /// Iterates `(role, text)` for each span, with text borrowed from the line.
     pub fn iter(&self) -> impl Iterator<Item = (SyntaxRole, &'a str)> + '_ {
-        self.spans.iter().map(|span| (span.kind, self.text(span)))
+        self.spans.iter().map(|span| (span.role, self.text(span)))
     }
 }
 
@@ -306,7 +306,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
         self.skip_ahead(piece.end);
     }
 
-    fn append_span(&mut self, kind: SyntaxRole, range: Range<usize>) {
+    fn append_span(&mut self, role: SyntaxRole, range: Range<usize>) {
         debug_assert!(
             self.input_line.is_char_boundary(range.start),
             "span start {} is not a UTF-8 char boundary in {:?}",
@@ -333,7 +333,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
 
         let end = range.end;
         if !range.is_empty() {
-            self.spans.push(HighlightSpan::new(range, kind));
+            self.spans.push(HighlightSpan::new(range, role));
         }
 
         self.current_byte_index = end;
@@ -345,8 +345,8 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
         self.append_span(SyntaxRole::Default, dest..dest);
     }
 
-    const fn set_next_missing_role(&mut self, kind: SyntaxRole) {
-        self.next_missing_role = Some(kind);
+    const fn set_next_missing_role(&mut self, role: SyntaxRole) {
+        self.next_missing_role = Some(role);
     }
 
     fn get_kind_for_word(
@@ -462,7 +462,7 @@ mod tests {
             highlighted
                 .spans()
                 .iter()
-                .any(|s| s.kind == SyntaxRole::Quoted)
+                .any(|s| s.role == SyntaxRole::Quoted)
         );
     }
 
@@ -477,7 +477,7 @@ mod tests {
             highlighted
                 .spans()
                 .iter()
-                .any(|s| s.kind == SyntaxRole::Parameter)
+                .any(|s| s.role == SyntaxRole::Parameter)
         );
     }
 

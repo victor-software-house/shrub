@@ -12,7 +12,7 @@ use anyhow::Result;
 use clap::Parser;
 use ctl_fixture::fixtures;
 use shrub_test_harness::{
-    OracleConfig, RunnerConfig, ShellConfig, TestMode, TestOptions, TestRunner, WhichShell, util,
+    OracleConfig, RunnerConfig, ShellConfig, TestMode, TestOptions, TestRunner, WhichShell, host,
 };
 use tokio::runtime::Builder;
 
@@ -20,7 +20,7 @@ const BASH_CONFIG_NAME: &str = "bash";
 const SH_CONFIG_NAME: &str = "sh";
 
 fn get_bash_version_str(bash_path: &Path) -> Result<String> {
-    util::get_bash_version_str(bash_path)
+    host::get_bash_version_str(bash_path)
 }
 
 fn create_bash_oracle(options: &TestOptions) -> Result<OracleConfig> {

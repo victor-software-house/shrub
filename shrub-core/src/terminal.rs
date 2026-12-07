@@ -14,7 +14,7 @@ impl TerminalControl {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::PlatformError`] if masking `SIGTTOU` or
+    /// Returns [`error::Failure::PlatformError`] if masking `SIGTTOU` or
     /// moving the shell's process group to the terminal foreground fails,
     /// for example when there is no controlling terminal.
     pub fn acquire() -> Result<Self, error::Error> {

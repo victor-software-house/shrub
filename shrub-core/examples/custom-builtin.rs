@@ -137,7 +137,7 @@ async fn run_example() -> Result<()> {
     let result = shell
         .run_string(
             "greet -n 4",
-            &shrub_core::SourceInfo::default(),
+            &shrub_core::SourceOrigin::default(),
             &shell.default_exec_params(),
         )
         .await?;

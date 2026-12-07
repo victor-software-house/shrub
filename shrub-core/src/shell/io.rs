@@ -82,7 +82,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::IoError`] if writing to `file` fails.
+    /// Returns [`crate::error::Failure::IoError`] if writing to `file` fails.
     pub fn display_error(
         &self,
         file: &mut impl Write,

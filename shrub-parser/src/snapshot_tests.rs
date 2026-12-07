@@ -50,8 +50,9 @@ fn test_parser_using_test_case_set(test_case_set: &TestCaseSet) {
 
 // NOTE: The name of this function affects the name of the snapshot generated.
 fn parse(test_case_set_name: &str, test_case: &TestCase) {
+    /// The test case set and test case a snapshot was taken from.
     #[derive(serde::Serialize, serde::Deserialize)]
-    struct TestCaseInfo {
+    struct SnapshotSource {
         test_case_set: String,
         test_case: String,
     }
@@ -65,7 +66,7 @@ fn parse(test_case_set_name: &str, test_case: &TestCase) {
 
     let summary = parse_script_content(script_content);
 
-    let info = TestCaseInfo {
+    let source = SnapshotSource {
         test_case_set: test_case_set_name.to_string(),
         test_case: name.to_string(),
     };
@@ -77,7 +78,7 @@ fn parse(test_case_set_name: &str, test_case: &TestCase) {
         .replace(|c: char| !c.is_ascii_alphanumeric(), "_");
 
     insta::with_settings!({
-        info => &info,
+        info => &source,
         prepend_module_to_snapshot => false,
         omit_expression => true,
         snapshot_suffix => snapshot_suffix,

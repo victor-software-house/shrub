@@ -115,7 +115,7 @@ pub trait Command: clap::Parser {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::Unimplemented`] for
+    /// Returns [`error::Failure::Unimplemented`] for
     /// [`HelpFormat::ManPage`], since man page rendering is not yet
     /// implemented.
     fn get_content(
@@ -613,7 +613,7 @@ async fn call_builtin(
     let result = command
         .execute(context)
         .await
-        .map_err(|e| error::ErrorKind::BuiltinError(Box::new(e), builtin_name))?;
+        .map_err(|e| error::Failure::BuiltinError(Box::new(e), builtin_name))?;
 
     Ok(result)
 }

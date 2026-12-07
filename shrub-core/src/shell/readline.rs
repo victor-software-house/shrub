@@ -13,7 +13,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::MissingScopeForNewVariable`] if the
+    /// Returns [`crate::error::Failure::MissingScopeForNewVariable`] if the
     /// environment has no global scope to hold `READLINE_LINE` and
     /// `READLINE_POINT`.
     pub fn set_edit_buffer(&mut self, contents: String, cursor: usize) -> Result<(), error::Error> {
@@ -31,7 +31,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::ReadonlyVariable`] if `READLINE_LINE`
+    /// Returns [`crate::error::Failure::ReadonlyVariable`] if `READLINE_LINE`
     /// or `READLINE_POINT` is readonly and so cannot be unset.
     pub fn pop_edit_buffer(&mut self) -> Result<Option<(String, usize)>, error::Error> {
         let line = self

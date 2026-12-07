@@ -87,10 +87,10 @@ pub const fn get_default_standard_utils_paths() -> Vec<PathBuf> {
 ///
 /// # Errors
 ///
-/// Always returns [`crate::error::ErrorKind::NotSupportedOnThisPlatform`] on
+/// Always returns [`crate::error::Failure::NotSupportedOnThisPlatform`] on
 /// this platform (opening null file).
 pub fn open_null_file() -> Result<File, error::Error> {
-    Err(error::ErrorKind::NotSupportedOnThisPlatform("opening null file").into())
+    Err(error::Failure::NotSupportedOnThisPlatform("opening null file").into())
 }
 
 /// Gives the platform an opportunity to handle a special file path (e.g.

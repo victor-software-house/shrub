@@ -1,6 +1,6 @@
 use std::io;
 
-use shrub_core::history::{CommandLineFilter, Direction, History, Item, ItemTimestamp, Query};
+use shrub_core::history::{CommandLineFilter, Direction, Event, EventTimestamp, History, Query};
 use tokio::runtime::Handle;
 use tokio::sync::MutexGuard;
 use tokio::task;
@@ -158,7 +158,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     }
 }
 
-fn shrub_history_item_to_reedline(item: &Item) -> reedline::HistoryItem {
+fn shrub_history_item_to_reedline(item: &Event) -> reedline::HistoryItem {
     let mut rl_item = reedline::HistoryItem::from_command_line(item.command_line.as_str());
     rl_item.id = Some(reedline::HistoryItemId(item.id));
     rl_item.start_timestamp = item
@@ -172,9 +172,9 @@ fn shrub_history_item_to_reedline(item: &Item) -> reedline::HistoryItem {
     unused,
     reason = "the conversion for saving reedline's items, which `save` leaves to shrub's own history"
 )]
-fn reedline_history_item_to_shrub(item: &reedline::HistoryItem) -> Item {
-    // TODO(history): implement more fields when they are added to Item
-    Item {
+fn reedline_history_item_to_shrub(item: &reedline::HistoryItem) -> Event {
+    // TODO(history): implement more fields when they are added to Event
+    Event {
         id: item.id.map_or(0, |id| id.0),
         command_line: item.command_line.clone(),
         timestamp: item.start_timestamp.map(reedline_timestamp_to_shrub),
@@ -185,12 +185,12 @@ fn reedline_history_item_to_shrub(item: &reedline::HistoryItem) -> Item {
 /// Converts a reedline timestamp to shrub's. One outside the years -9999 to
 /// 9999 that shrub's timestamps hold takes the nearer end of that range, so a
 /// far query bound still excludes every item beyond it.
-fn reedline_timestamp_to_shrub(timestamp: reedline::HistoryTimestamp) -> ItemTimestamp {
+fn reedline_timestamp_to_shrub(timestamp: reedline::HistoryTimestamp) -> EventTimestamp {
     let millis = timestamp.to_millis();
-    ItemTimestamp::from_millisecond(millis).unwrap_or(if millis > 0 {
-        ItemTimestamp::MAX
+    EventTimestamp::from_millisecond(millis).unwrap_or(if millis > 0 {
+        EventTimestamp::MAX
     } else {
-        ItemTimestamp::MIN
+        EventTimestamp::MIN
     })
 }
 
@@ -301,7 +301,7 @@ mod tests {
             .await?;
         let history = shell.history_mut().ok_or("no history")?;
         for line in ["ls", "echo a", "echo b"] {
-            history.add(Item::new(line));
+            history.add(Event::new(line));
         }
         let history = ReedlineHistory {
             shell: Arc::new(Mutex::new(shell)),
@@ -328,20 +328,20 @@ mod tests {
         let years = 31_556_952_000 * 20_000;
         assert_eq!(
             reedline_timestamp_to_shrub(reedline::HistoryTimestamp::from_millis(years)),
-            ItemTimestamp::MAX
+            EventTimestamp::MAX
         );
         assert_eq!(
             reedline_timestamp_to_shrub(reedline::HistoryTimestamp::from_millis(-years)),
-            ItemTimestamp::MIN
+            EventTimestamp::MIN
         );
     }
 
     /// A shrub timestamp reaches reedline with its milliseconds.
     #[test]
     fn timestamps_keep_their_milliseconds() {
-        let item = Item {
-            timestamp: ItemTimestamp::from_millisecond(1_700_000_000_123).ok(),
-            ..Item::new("ls")
+        let item = Event {
+            timestamp: EventTimestamp::from_millisecond(1_700_000_000_123).ok(),
+            ..Event::new("ls")
         };
         assert_eq!(
             shrub_history_item_to_reedline(&item).start_timestamp,

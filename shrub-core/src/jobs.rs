@@ -429,7 +429,7 @@ impl Job {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::FailedToSendSignal`] if the job has no
+    /// Returns [`error::Failure::FailedToSendSignal`] if the job has no
     /// process to continue, or a platform error if the continue signal
     /// cannot be sent to a stopped job.
     pub fn move_to_background(&mut self) -> Result<(), error::Error> {
@@ -478,7 +478,7 @@ impl Job {
         self.own_process_group().map_or_else(
             || {
                 self.representative_pid().map_or_else(
-                    || Err(error::ErrorKind::FailedToSendSignal.into()),
+                    || Err(error::Failure::FailedToSendSignal.into()),
                     sys::signal::continue_process,
                 )
             },
@@ -490,16 +490,16 @@ impl Job {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::FailedToSendSignal`] if the job has no
+    /// Returns [`error::Failure::FailedToSendSignal`] if the job has no
     /// process, or a platform error such as
-    /// [`error::ErrorKind::NoSuchProcess`] or
-    /// [`error::ErrorKind::PermissionDenied`] if the process or group cannot be
+    /// [`error::Failure::NoSuchProcess`] or
+    /// [`error::Failure::PermissionDenied`] if the process or group cannot be
     /// signaled.
     pub fn check_signalable(&self) -> Result<(), error::Error> {
         self.own_process_group().map_or_else(
             || {
                 self.representative_pid().map_or_else(
-                    || Err(error::ErrorKind::FailedToSendSignal.into()),
+                    || Err(error::Failure::FailedToSendSignal.into()),
                     sys::signal::check_signalable,
                 )
             },
@@ -517,7 +517,7 @@ impl Job {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::FailedToSendSignal`] if the job has no
+    /// Returns [`error::Failure::FailedToSendSignal`] if the job has no
     /// process, or a platform error if sending the signal fails. A
     /// subsequent failure to continue a stopped job is also returned.
     pub fn kill(&mut self, signal: traps::TrapSignal) -> Result<(), error::Error> {
@@ -526,7 +526,7 @@ impl Job {
         } else if let Some(pid) = self.representative_pid() {
             sys::signal::kill_process(pid, signal)?;
         } else {
-            return Err(error::ErrorKind::FailedToSendSignal.into());
+            return Err(error::Failure::FailedToSendSignal.into());
         }
 
         // As bash does, continue a stopped job sent SIGTERM or SIGHUP, so that

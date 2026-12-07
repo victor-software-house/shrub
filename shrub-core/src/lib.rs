@@ -13,7 +13,7 @@
 //! directory between calls.
 //!
 //! ```
-//! use shrub_core::{Error, Shell, SourceInfo};
+//! use shrub_core::{Error, Shell, SourceOrigin};
 //!
 //! # #[tokio::main(flavor = "current_thread")]
 //! # async fn main() -> Result<(), Error> {
@@ -22,7 +22,7 @@
 //! let result = shell
 //!     .run_string(
 //!         "name=world; greet() { echo \"Hello, $1!\"; }; greet \"$name\"",
-//!         &SourceInfo::default(),
+//!         &SourceOrigin::default(),
 //!         &shell.default_exec_params(),
 //!     )
 //!     .await?;
@@ -87,7 +87,6 @@ mod extendedtests;
 pub mod extensions;
 pub mod functions;
 pub mod history;
-pub mod int_utils;
 pub mod interfaces;
 mod interp;
 mod ioutils;
@@ -102,11 +101,12 @@ pub mod pathsearch;
 pub mod patterns;
 pub mod processes;
 mod prompt;
+pub mod radix;
 mod regex;
 pub mod results;
 mod shell;
 pub mod snapshot;
-pub mod sourceinfo;
+pub mod sourceorigin;
 pub mod sys;
 pub mod tasks;
 pub mod terminal;
@@ -128,7 +128,7 @@ pub mod parser {
 }
 
 pub use commands::{CommandArg, ExecutionContext};
-pub use error::{BuiltinError, Error, ErrorKind};
+pub use error::{BuiltinError, Error, Failure};
 pub use extensions::ShellExtensions;
 pub use interp::{ExecutionParameters, ProcessGroupPolicy};
 pub use parser::{SourcePosition, SourcePositionOffset, SourceSpan};
@@ -137,5 +137,5 @@ pub use shell::{
     CreateOptions, ProfileLoadBehavior, RcLoadBehavior, SavedCommandStatus, Shell, ShellBuilder,
     ShellBuilderState, ShellFd, ShellState,
 };
-pub use sourceinfo::SourceInfo;
+pub use sourceorigin::SourceOrigin;
 pub use variables::{ShellValue, ShellVariable};

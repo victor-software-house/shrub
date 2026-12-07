@@ -15,7 +15,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::WordParseError`] if the value of
+    /// Returns [`crate::error::Failure::WordParseError`] if the value of
     /// `PS0` is not a valid prompt string, or the error from any expansion in
     /// it, such as a failing command substitution.
     pub async fn compose_precmd_prompt(&mut self) -> Result<String, error::Error> {
@@ -26,7 +26,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::WordParseError`] if the value of
+    /// Returns [`crate::error::Failure::WordParseError`] if the value of
     /// `PS1` is not a valid prompt string, or the error from any expansion in
     /// it, such as a failing command substitution.
     pub async fn compose_prompt(&mut self) -> Result<String, error::Error> {
@@ -38,7 +38,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::WordParseError`] if the value of
+    /// Returns [`crate::error::Failure::WordParseError`] if the value of
     /// `SHRUB_PS_ALT` is not a valid prompt string, or the error from any
     /// expansion in it, such as a failing command substitution.
     pub async fn compose_alt_side_prompt(&mut self) -> Result<String, error::Error> {
@@ -50,7 +50,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::WordParseError`] if the value of
+    /// Returns [`crate::error::Failure::WordParseError`] if the value of
     /// `PS2` is not a valid prompt string, or the error from any expansion in
     /// it, such as a failing command substitution.
     pub async fn compose_continuation_prompt(&mut self) -> Result<String, error::Error> {

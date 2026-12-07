@@ -3,7 +3,7 @@ use std::io::Write;
 use clap::Parser;
 use nix::sys::signal::Signal;
 use shrub_core::traps::TrapSignal;
-use shrub_core::{ExecutionExitCode, ExecutionResult, builtins, int_utils, sys, traps};
+use shrub_core::{ExecutionExitCode, ExecutionResult, builtins, radix, sys, traps};
 
 /// Signal a job or process.
 #[derive(Parser)]
@@ -134,7 +134,7 @@ impl builtins::Command for KillCommand {
                 return Ok(ExecutionResult::general_error());
             }
         } else {
-            let pid = int_utils::parse(pid_or_job_spec.as_str(), 10)?;
+            let pid = radix::parse(pid_or_job_spec.as_str(), 10)?;
 
             // It's a pid.
             if signal_zero {

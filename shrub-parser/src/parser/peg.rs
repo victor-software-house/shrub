@@ -166,13 +166,13 @@ peg::parser! {
                 let start = s.location();
                 let end = &d.loc;
                 let loc = SourceSpan::within(start, end);
-                ast::ForClauseCommand { variable_name: n.to_owned(), values: w, body: d, loc }
+                ast::ForClauseCommand { variable_name: n.to_owned(), words: w, body: d, loc }
             } /
             s:specific_word("for") n:name() sequential_sep()? d:do_group() {
                 let start = s.location();
                 let end = &d.loc;
                 let loc = SourceSpan::within(start, end);
-                ast::ForClauseCommand { variable_name: n.to_owned(), values: None, body: d, loc }
+                ast::ForClauseCommand { variable_name: n.to_owned(), words: None, body: d, loc }
             }
 
         // N.B. The arithmetic for loop is a non-sh extension.

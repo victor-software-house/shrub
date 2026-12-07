@@ -94,16 +94,16 @@ impl<SE: shrub_core::ShellExtensions> reedline::Highlighter for ReedlineHighligh
         drop(shell);
 
         let mut styled = reedline::StyledText::new();
-        for (kind, text) in highlighted.iter() {
-            styled.push((kind_to_style(kind), text.to_owned()));
+        for (role, text) in highlighted.iter() {
+            styled.push((role_to_style(role), text.to_owned()));
         }
 
         styled
     }
 }
 
-fn kind_to_style(kind: highlighting::SyntaxRole) -> Style {
-    match kind {
+fn role_to_style(role: highlighting::SyntaxRole) -> Style {
+    match role {
         highlighting::SyntaxRole::Default => styles::default(),
         highlighting::SyntaxRole::Comment => styles::comment(),
         highlighting::SyntaxRole::Arithmetic => styles::arithmetic(),

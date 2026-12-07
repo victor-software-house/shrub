@@ -37,10 +37,10 @@ pub trait PathExt {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::IoError`] if the path's metadata
+    /// Returns [`crate::error::Failure::IoError`] if the path's metadata
     /// cannot be read, for example because it does not exist. Platforms that
     /// cannot report device and inode numbers return
-    /// [`crate::error::ErrorKind::NotSupportedOnThisPlatform`] or placeholder
+    /// [`crate::error::Failure::NotSupportedOnThisPlatform`] or placeholder
     /// values.
     fn get_device_and_inode(&self) -> Result<(u64, u64), error::Error>;
 }

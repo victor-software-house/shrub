@@ -141,7 +141,7 @@ impl PathExt for Path {
 
     fn get_device_and_inode(&self) -> Result<(u64, u64), error::Error> {
         // TODO(windows): implement using file index / volume serial number.
-        Err(error::ErrorKind::NotSupportedOnThisPlatform("get_device_and_inode").into())
+        Err(error::Failure::NotSupportedOnThisPlatform("get_device_and_inode").into())
     }
 }
 
@@ -156,7 +156,7 @@ pub fn split_paths<T: AsRef<OsStr> + ?Sized>(s: &T) -> SplitPaths<'_> {
 ///
 /// # Errors
 ///
-/// Returns [`crate::error::ErrorKind::IoError`] if `NUL` cannot be opened for
+/// Returns [`crate::error::Failure::IoError`] if `NUL` cannot be opened for
 /// reading and writing.
 pub fn open_null_file() -> Result<File, error::Error> {
     let f = File::options().read(true).write(true).open("NUL")?;

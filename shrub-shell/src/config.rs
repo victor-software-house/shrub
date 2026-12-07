@@ -77,7 +77,7 @@ impl Config {
         // Get clap's defaults by parsing an empty argument list.
         // This lets us detect which CLI values were explicitly set vs.
         // defaulted.
-        let defaults = CommandLineArgs::default_values();
+        let defaults = CommandLineArgs::defaults();
 
         let enable_highlighting = merge_bool_setting(
             args.enable_highlighting,
@@ -404,7 +404,7 @@ mod tests {
     #[test]
     fn to_ui_options_defaults_only() {
         let config = Config::default();
-        let args = CommandLineArgs::default_values();
+        let args = CommandLineArgs::defaults();
         let ui = config.to_ui_options(&args);
 
         assert!(!ui.disable_bracketed_paste);
@@ -428,7 +428,7 @@ mod tests {
             terminal-shell-integration = true
         "};
         let config: Config = toml::from_str(toml).unwrap();
-        let args = CommandLineArgs::default_values();
+        let args = CommandLineArgs::defaults();
 
         // CLI values match defaults, so config should take effect
         let ui = config.to_ui_options(&args);

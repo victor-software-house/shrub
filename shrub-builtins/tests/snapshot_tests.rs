@@ -43,7 +43,7 @@ async fn new_shell(dir: &Path) -> Result<Shell> {
 async fn run(shell: &mut Shell, script: &str) -> Result<u8> {
     let params = shell.default_exec_params();
     let result = shell
-        .run_string(script, &shrub_core::SourceInfo::default(), &params)
+        .run_string(script, &shrub_core::SourceOrigin::default(), &params)
         .await?;
     Ok(u8::from(result.exit_code))
 }
@@ -88,7 +88,7 @@ async fn a_restored_shell_prints_the_same_state() -> Result<()> {
     assert_eq!(
         snapshot.not_kept,
         vec![NotKept {
-            kind: UncopiedResource::Function,
+            resource: UncopiedResource::Function,
             name: "greet".to_owned(),
         }]
     );
@@ -159,11 +159,11 @@ async fn a_job_and_an_open_descriptor_are_named_as_not_kept() -> Result<()> {
         snapshot.not_kept,
         vec![
             NotKept {
-                kind: UncopiedResource::Job,
+                resource: UncopiedResource::Job,
                 name: "%1 sleep".to_owned(),
             },
             NotKept {
-                kind: UncopiedResource::OpenFile,
+                resource: UncopiedResource::OpenFile,
                 name: "3".to_owned(),
             },
         ]
@@ -289,7 +289,7 @@ async fn an_item_that_cannot_apply_is_reported_and_the_rest_apply() -> Result<()
     let failed: Vec<_> = report
         .failed
         .iter()
-        .map(|failure| (failure.kind, failure.name.as_str(), failure.reason))
+        .map(|failure| (failure.step, failure.name.as_str(), failure.reason))
         .collect();
     let gone = dir.path().join("gone");
     assert_eq!(
@@ -366,7 +366,7 @@ async fn a_readonly_pwd_is_reported_as_readonly() -> Result<()> {
     let failed: Vec<_> = report
         .failed
         .iter()
-        .map(|failure| (failure.kind, failure.reason))
+        .map(|failure| (failure.step, failure.reason))
         .collect();
     assert_eq!(
         failed,
@@ -393,8 +393,8 @@ async fn a_snapshot_is_taken_and_restored_only_between_commands() -> Result<()> 
             .err()
             .ok_or_else(|| anyhow!("no error inside a scope"))?;
         assert!(matches!(
-            error.kind(),
-            shrub_core::ErrorKind::NotBetweenCommands
+            error.failure(),
+            shrub_core::Failure::NotBetweenCommands
         ));
     }
     Ok(())

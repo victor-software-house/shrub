@@ -20,8 +20,8 @@ use crate::interp::{self, Execute, ProcessGroupPolicy};
 use crate::openfiles::{OpenFile, OpenFiles};
 use crate::results::ExecutionSpawnResult;
 use crate::{
-    ErrorKind, ExecutionControlFlow, ExecutionExitCode, ExecutionParameters, ExecutionResult,
-    Shell, ShellFd, builtins, env, error, escape, functions, options, pathsearch, processes, sys,
+    ExecutionControlFlow, ExecutionExitCode, ExecutionParameters, ExecutionResult, Failure, Shell,
+    ShellFd, builtins, env, error, escape, functions, options, pathsearch, processes, sys,
     trace_categories, traps, variables,
 };
 
@@ -214,11 +214,11 @@ impl<SE: ShellExtensions> DerefMut for ShellForCommand<'_, SE> {
 ///
 /// # Errors
 ///
-/// Returns [`error::ErrorKind::IoError`] if a redirected file descriptor cannot
+/// Returns [`error::Failure::IoError`] if a redirected file descriptor cannot
 /// be duplicated into a `Stdio` for the child (for example under descriptor
 /// exhaustion), or an error if one of the shell's other open file descriptors
 /// cannot be duplicated, or, on a platform that cannot map descriptors into a
-/// child, [`error::ErrorKind::NotSupportedOnThisPlatform`] when there is one.
+/// child, [`error::Failure::NotSupportedOnThisPlatform`] when there is one.
 /// A setup step the platform cannot take fails the spawn, in
 /// [`shrub_process::spawn`] or [`shrub_process::exec`].
 pub fn compose_spawn<S: AsRef<OsStr>, SE: ShellExtensions>(
@@ -283,12 +283,10 @@ pub fn compose_spawn<S: AsRef<OsStr>, SE: ShellExtensions>(
 #[must_use]
 pub fn process_error(command_name: String, error: shrub_process::Error) -> error::Error {
     match error {
-        shrub_process::Error::Unsupported(step) => {
-            ErrorKind::NotSupportedOnThisPlatform(step).into()
-        }
-        shrub_process::Error::FdMapping => ErrorKind::ChildCreationFailure.into(),
+        shrub_process::Error::Unsupported(step) => Failure::NotSupportedOnThisPlatform(step).into(),
+        shrub_process::Error::FdMapping => Failure::FailedToCreateChild.into(),
         shrub_process::Error::Spawn(error) => {
-            ErrorKind::FailedToExecuteCommand(command_name, error).into()
+            Failure::FailedToExecuteCommand(command_name, error).into()
         }
     }
 }
@@ -407,11 +405,11 @@ impl<'a, SE: ShellExtensions> SimpleCommand<'a, SE> {
     ///
     /// # Errors
     ///
-    /// * [`ErrorKind::CommandNotFound`] if the name is not a builtin or
-    ///   function and is not found in the search path.
+    /// * [`Failure::CommandNotFound`] if the name is not a builtin or function
+    ///   and is not found in the search path.
     /// * Any error from starting a builtin, function, or external process; for
-    ///   example [`ErrorKind::FailedToExecuteCommand`] or
-    ///   [`ErrorKind::WorkingDirMissing`] when an external command cannot be
+    ///   example [`Failure::FailedToExecuteCommand`] or
+    ///   [`Failure::WorkingDirMissing`] when an external command cannot be
     ///   spawned.
     ///
     /// # Panics
@@ -478,7 +476,7 @@ impl<'a, SE: ShellExtensions> SimpleCommand<'a, SE> {
                 let last_arg = Self::take_last_arg(&self.args);
                 self.shell.update_last_arg_variable(last_arg);
 
-                Err(ErrorKind::CommandNotFound(self.command_name).into())
+                Err(Failure::CommandNotFound(self.command_name).into())
             }
         }
     }
@@ -806,11 +804,11 @@ fn spawn_error(
     }
 
     if let Some(missing) = missing_cgroup(context.shell.options()) {
-        ErrorKind::FailedToExecuteCommand(context.command_name, missing).into()
+        Failure::FailedToExecuteCommand(context.command_name, missing).into()
     } else if !context.shell.working_dir().exists() {
-        ErrorKind::WorkingDirMissing(context.shell.working_dir().to_owned()).into()
+        Failure::WorkingDirMissing(context.shell.working_dir().to_owned()).into()
     } else {
-        ErrorKind::CommandNotFound(context.command_name).into()
+        Failure::CommandNotFound(context.command_name).into()
     }
 }
 
@@ -957,11 +955,11 @@ async fn run_substitution_command(
     }
 
     // TODO(source-info): review this
-    let source_info = crate::SourceInfo::from("main");
+    let source_origin = crate::SourceOrigin::from("main");
 
     // Handle the parse result using default shell behavior.
     shell
-        .run_parsed_result(parse_result, &source_info, &params)
+        .run_parsed_result(parse_result, &source_origin, &params)
         .await
 }
 

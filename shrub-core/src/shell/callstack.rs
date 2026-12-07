@@ -31,7 +31,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::NotInInteractiveSession`] if the
+    /// Returns [`crate::error::Failure::NotInInteractiveSession`] if the
     /// current call stack frame is not an interactive session.
     pub fn end_interactive_session(&mut self) -> Result<(), error::Error> {
         if self
@@ -39,7 +39,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             .current_frame()
             .is_none_or(|frame| !frame.origin.is_interactive_session())
         {
-            return Err(error::ErrorKind::NotInInteractiveSession.into());
+            return Err(error::Failure::NotInInteractiveSession.into());
         }
 
         self.call_stack.pop();
@@ -58,7 +58,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::NotExecutingCommandString`] if the
+    /// Returns [`crate::error::Failure::NotExecutingCommandString`] if the
     /// current call stack frame is not a command string.
     pub fn end_command_string_mode(&mut self) -> Result<(), error::Error> {
         if self
@@ -66,7 +66,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             .current_frame()
             .is_none_or(|frame| !frame.origin.is_command_string())
         {
-            return Err(error::ErrorKind::NotExecutingCommandString.into());
+            return Err(error::Failure::NotExecutingCommandString.into());
         }
 
         self.call_stack.pop();
@@ -97,11 +97,11 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     /// Enters a script on the shell, until the returned guard is dropped.
     pub(crate) fn enter_script(
         &mut self,
-        call_type: callstack::ScriptInvocation,
-        source_info: &crate::SourceInfo,
+        invocation: callstack::ScriptInvocation,
+        source_origin: &crate::SourceOrigin,
         args: impl IntoIterator<Item = String>,
     ) -> ShellGuard<'_, SE> {
-        self.call_stack.push_script(call_type, source_info, args);
+        self.call_stack.push_script(invocation, source_origin, args);
         let frames = self.call_stack.depth();
         ShellGuard::new(self, Leave::Script { frames })
     }
@@ -123,7 +123,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         if let Some(max_call_depth) = self.options.max_function_call_depth
             && self.call_stack.function_call_depth() >= max_call_depth
         {
-            return Err(error::ErrorKind::MaxFunctionCallDepthExceeded.into());
+            return Err(error::Failure::MaxFunctionCallDepthExceeded.into());
         }
 
         if tracing::enabled!(target: trace_categories::FUNCTIONS, tracing::Level::DEBUG) {
@@ -368,13 +368,13 @@ mod tests {
             .await?;
         let params = shell.default_exec_params();
         shell
-            .run_string("f() { :; }", &crate::SourceInfo::default(), &params)
+            .run_string("f() { :; }", &crate::SourceOrigin::default(), &params)
             .await?;
         let f = shell
             .funcs()
             .get("f")
             .cloned()
-            .ok_or_else(|| error::ErrorKind::FunctionNotFound("f".into()))?;
+            .ok_or_else(|| error::Failure::FunctionNotFound("f".into()))?;
         let frames = shell.call_stack.depth();
         let scopes = shell.env.scope_depth();
 
@@ -388,7 +388,7 @@ mod tests {
         // A script whose frame was replaced by another.
         let mut script = shell.enter_script(
             callstack::ScriptInvocation::Source,
-            &crate::SourceInfo::default(),
+            &crate::SourceOrigin::default(),
             iter::empty(),
         );
         script.call_stack.pop();

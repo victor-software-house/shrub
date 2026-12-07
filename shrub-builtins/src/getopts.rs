@@ -5,7 +5,7 @@ use std::io::Write;
 use clap::Parser;
 use shrub_core::builtins::try_parse_known;
 use shrub_core::env::{EnvironmentLookup, EnvironmentScope};
-use shrub_core::int_utils::parse;
+use shrub_core::radix::parse;
 use shrub_core::{ExecutionResult, builtins, env, variables};
 
 /// Parse command options.

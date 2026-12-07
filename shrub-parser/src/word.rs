@@ -225,10 +225,10 @@ pub enum ParameterExpr {
         /// reference, which should be subsequently dereferenced
         /// for the expansion.
         indirect: bool,
-        /// The type of test to perform.
-        test_type: ParameterTest,
-        /// Default value to conditionally use.
-        default_value: Option<String>,
+        /// The test to perform.
+        test: ParameterTest,
+        /// Default word to conditionally use.
+        word: Option<String>,
     },
     /// Conditionally assign default values.
     AssignDefaultValues {
@@ -238,10 +238,10 @@ pub enum ParameterExpr {
         /// reference, which should be subsequently dereferenced
         /// for the expansion.
         indirect: bool,
-        /// The type of test to perform.
-        test_type: ParameterTest,
-        /// Default value to conditionally assign.
-        default_value: Option<String>,
+        /// The test to perform.
+        test: ParameterTest,
+        /// Default word to conditionally assign.
+        word: Option<String>,
     },
     /// Indicate error if null or unset.
     IndicateErrorIfNullOrUnset {
@@ -251,8 +251,8 @@ pub enum ParameterExpr {
         /// reference, which should be subsequently dereferenced
         /// for the expansion.
         indirect: bool,
-        /// The type of test to perform.
-        test_type: ParameterTest,
+        /// The test to perform.
+        test: ParameterTest,
         /// Error message to conditionally yield.
         error_message: Option<String>,
     },
@@ -264,10 +264,10 @@ pub enum ParameterExpr {
         /// reference, which should be subsequently dereferenced
         /// for the expansion.
         indirect: bool,
-        /// The type of test to perform.
-        test_type: ParameterTest,
-        /// Alternative value to conditionally use.
-        alternative_value: Option<String>,
+        /// The test to perform.
+        test: ParameterTest,
+        /// Alternative word to conditionally use.
+        word: Option<String>,
     },
     /// Compute the length of the given parameter.
     ParameterLength {
@@ -409,8 +409,8 @@ pub enum ParameterExpr {
         pattern: String,
         /// Replacement string.
         replacement: Option<String>,
-        /// Kind of match to perform.
-        match_kind: MatchScope,
+        /// Where the pattern must match.
+        scope: MatchScope,
     },
     /// Select variable names from the environment with a given prefix.
     VariableNames {
@@ -1078,17 +1078,17 @@ peg::parser! {
         rule expansion_opener() = "$" ['(' | '[']
 
         rule parameter_expression() -> ParameterExpr =
-            indirect:parameter_indirection() parameter:parameter() test_type:parameter_test_type() "-" default_value:parameter_expression_word()? {
-                ParameterExpr::UseDefaultValues { parameter, indirect, test_type, default_value }
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test_type() "-" word:parameter_expression_word()? {
+                ParameterExpr::UseDefaultValues { parameter, indirect, test, word }
             } /
-            indirect:parameter_indirection() parameter:parameter() test_type:parameter_test_type() "=" default_value:parameter_expression_word()? {
-                ParameterExpr::AssignDefaultValues { parameter, indirect, test_type, default_value }
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test_type() "=" word:parameter_expression_word()? {
+                ParameterExpr::AssignDefaultValues { parameter, indirect, test, word }
             } /
-            indirect:parameter_indirection() parameter:parameter() test_type:parameter_test_type() "?" error_message:parameter_expression_word()? {
-                ParameterExpr::IndicateErrorIfNullOrUnset { parameter, indirect, test_type, error_message }
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test_type() "?" error_message:parameter_expression_word()? {
+                ParameterExpr::IndicateErrorIfNullOrUnset { parameter, indirect, test, error_message }
             } /
-            indirect:parameter_indirection() parameter:parameter() test_type:parameter_test_type() "+" alternative_value:parameter_expression_word()? {
-                ParameterExpr::UseAlternativeValue { parameter, indirect, test_type, alternative_value }
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test_type() "+" word:parameter_expression_word()? {
+                ParameterExpr::UseAlternativeValue { parameter, indirect, test, word }
             } /
             "#" parameter:parameter() {
                 ParameterExpr::ParameterLength { parameter, indirect: false }
@@ -1140,16 +1140,16 @@ peg::parser! {
                 ParameterExpr::VariableNames { prefix: prefix.to_owned(), concatenate: false }
             } /
             indirect:parameter_indirection() parameter:parameter() "/#" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: MatchScope::Prefix }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, scope: MatchScope::Prefix }
             } /
             indirect:parameter_indirection() parameter:parameter() "/%" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: MatchScope::Suffix }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, scope: MatchScope::Suffix }
             } /
             indirect:parameter_indirection() parameter:parameter() "//" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: MatchScope::Anywhere }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, scope: MatchScope::Anywhere }
             } /
             indirect:parameter_indirection() parameter:parameter() "/" pattern:parameter_search_pattern() replacement:parameter_replacement_str()? {
-                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, match_kind: MatchScope::FirstOccurrence }
+                ParameterExpr::ReplaceSubstring { parameter, indirect, pattern, replacement, scope: MatchScope::FirstOccurrence }
             } /
             indirect:parameter_indirection() parameter:parameter() "^^" pattern:parameter_expression_word()? {
                 ParameterExpr::UppercasePattern { parameter, indirect, pattern }

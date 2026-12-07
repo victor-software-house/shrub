@@ -122,7 +122,7 @@ async fn measure() -> Result<()> {
 async fn run(shell: &mut shrub_core::Shell, script: &str) -> Result<()> {
     let params = shell.default_exec_params();
     let result = shell
-        .run_string(script, &shrub_core::SourceInfo::default(), &params)
+        .run_string(script, &shrub_core::SourceOrigin::default(), &params)
         .await?;
     anyhow::ensure!(
         result.is_success(),

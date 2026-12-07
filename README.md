@@ -15,7 +15,7 @@ let mut shell = shrub_core::Shell::builder().build().await?;
 let result = shell
     .run_string(
         r#"greet() { echo "Hello, $1!"; }; greet world"#,
-        &shrub_core::SourceInfo::default(),
+        &shrub_core::SourceOrigin::default(),
         &shell.default_exec_params(),
     )
     .await?;

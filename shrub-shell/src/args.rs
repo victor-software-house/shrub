@@ -275,7 +275,7 @@ impl CommandLineArgs {
     /// Panics if clap cannot parse the program name alone, which would mean an
     /// argument was declared required without a default.
     #[must_use]
-    pub fn default_values() -> Self {
+    pub fn defaults() -> Self {
         // Parse with just the program name to get all defaults.
         // This won't fail because all arguments have defaults or are optional.
         #[expect(
@@ -358,7 +358,7 @@ mod tests {
 
     #[test]
     fn test_default_values() {
-        let args = CommandLineArgs::default_values();
+        let args = CommandLineArgs::defaults();
         // Verify some basic defaults
         assert!(!args.interactive);
         assert!(!args.login);

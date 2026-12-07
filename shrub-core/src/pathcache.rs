@@ -38,14 +38,14 @@ impl PathCache {
         self.cache.insert(name.into(), path);
     }
 
-    /// Projects the cache into a shell value.
+    /// Projects the cache into an associative array, as `BASH_CMDS` holds it.
     ///
     /// # Errors
     ///
     /// Returns any error from
     /// [`variables::ShellValue::associative_array_from_literals`].
     /// Cache entries always carry keys, so this does not fail in practice.
-    pub fn to_value(&self) -> Result<variables::ShellValue, error::Error> {
+    pub fn to_associative_array(&self) -> Result<variables::ShellValue, error::Error> {
         let pairs = self
             .cache
             .iter()

@@ -752,7 +752,7 @@ mod tests {
         copy.tasks().abort_and_wait().await;
 
         // `touch` is an external command: shrub-core alone has no builtins.
-        let source = crate::SourceInfo::from("test");
+        let source = crate::SourceOrigin::from("test");
         let params = copy.default_exec_params();
         copy.run_string("touch copy.txt &", &source, &params)
             .await?;

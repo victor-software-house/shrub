@@ -122,8 +122,8 @@ pub struct SavedFunction {
 /// An item a snapshot could not copy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NotKept {
-    /// What kind of item it is.
-    pub kind: UncopiedResource,
+    /// Which resource it is.
+    pub resource: UncopiedResource,
     /// Which one: a job spec and command name such as `%1 sleep`, a
     /// descriptor number, or a function name. Never a value.
     pub name: String,
@@ -155,10 +155,10 @@ impl RestoreReport {
         self.failed.is_empty()
     }
 
-    /// Records that the item `name` of `kind` failed to apply.
-    pub(crate) fn fail(&mut self, kind: RestoreStep, name: &str, reason: RestoreFailureReason) {
+    /// Records that the item `name` failed to apply in `step`.
+    pub(crate) fn fail(&mut self, step: RestoreStep, name: &str, reason: RestoreFailureReason) {
         self.failed.push(RestoreFailure {
-            kind,
+            step,
             name: name.to_owned(),
             reason,
         });
@@ -168,8 +168,8 @@ impl RestoreReport {
 /// One item that could not be applied.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RestoreFailure {
-    /// What kind of item it is.
-    pub kind: RestoreStep,
+    /// Which step of the restore failed.
+    pub step: RestoreStep,
     /// Which one: a path, variable, function, alias, signal, option or
     /// builtin name. Never a value.
     pub name: String,

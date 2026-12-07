@@ -76,14 +76,14 @@ impl ParserOptions {
     }
 }
 
-/// Information about the source of tokens.
+/// The name of the source of tokens.
 #[derive(Clone, Debug, Default)]
-pub struct SourceInfo {
+pub struct SourceName {
     /// The source of the tokens.
     pub source: String,
 }
 
-impl From<PathBuf> for SourceInfo {
+impl From<PathBuf> for SourceName {
     fn from(path: PathBuf) -> Self {
         Self {
             source: path.to_string_lossy().to_string(),
@@ -218,7 +218,7 @@ impl<R: BufRead> Parser<R> {
                     }
                 })?;
 
-                winnow_str::parse_program(&input_str, &self.options, &SourceInfo::default())
+                winnow_str::parse_program(&input_str, &self.options, &SourceName::default())
                     .map_err(|_e| {
                         // Convert winnow error to ParseError
                         // TODO: Extract position information from winnow error

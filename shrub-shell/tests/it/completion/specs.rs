@@ -308,7 +308,7 @@ async fn completion_filter_is_interpreted_when_completing() -> Result<()> {
         .run_string(
             "shopt -u extglob; complete -W 'foo bar fab' -X '!(f*)' mycmd; shopt -s extglob"
                 .to_owned(),
-            &shrub_core::SourceInfo::default(),
+            &shrub_core::SourceOrigin::default(),
             &exec_params,
         )
         .await?;

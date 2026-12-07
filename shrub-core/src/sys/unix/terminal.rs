@@ -28,7 +28,7 @@ impl Config {
     /// # Errors
     ///
     /// Returns an error if the file's descriptor cannot be borrowed, or
-    /// [`crate::error::ErrorKind::PlatformError`] wrapping the OS error if
+    /// [`crate::error::Failure::PlatformError`] wrapping the OS error if
     /// `tcgetattr` fails, for example because the file is not a terminal.
     pub fn from_term(file: &openfiles::OpenFile) -> Result<Self, error::Error> {
         let fd = file.try_borrow_as_fd()?;
@@ -46,7 +46,7 @@ impl Config {
     /// # Errors
     ///
     /// Returns an error if the file's descriptor cannot be borrowed, or
-    /// [`crate::error::ErrorKind::PlatformError`] wrapping the OS error if
+    /// [`crate::error::Failure::PlatformError`] wrapping the OS error if
     /// `tcsetattr` fails.
     pub fn apply_to_term(&self, file: &openfiles::OpenFile) -> Result<(), error::Error> {
         let fd = file.try_borrow_as_fd()?;
@@ -130,7 +130,7 @@ pub fn get_foreground_pid() -> Option<sys::process::ProcessId> {
 ///
 /// # Errors
 ///
-/// Returns [`crate::error::ErrorKind::PlatformError`] wrapping the OS error if
+/// Returns [`crate::error::Failure::PlatformError`] wrapping the OS error if
 /// `tcsetpgrp` fails, for example when standard input is not a terminal.
 pub fn move_to_foreground(pid: sys::process::ProcessId) -> Result<(), error::Error> {
     unistd::tcsetpgrp(io::stdin(), Pid::from_raw(pid))?;

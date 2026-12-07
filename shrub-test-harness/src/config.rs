@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use clap::Parser;
 
-use crate::util;
+use crate::host;
 
 /// Which shell to use for a test.
 #[derive(Clone, Debug)]
@@ -139,7 +139,7 @@ impl RunnerConfig {
             },
             test_cases_dir,
             snapshot_dir_name: String::from("snaps"),
-            host_os_id: util::get_host_os_id(),
+            host_os_id: host::get_host_os_id(),
             platform_tags: HashSet::new(),
         }
     }
@@ -353,7 +353,7 @@ impl TestOptions {
                 .split_whitespace()
                 .map(Into::into)
                 .collect();
-            util::resolve_launcher_path(&mut tokens)?;
+            host::resolve_launcher_path(&mut tokens)?;
             Some(tokens)
         };
 

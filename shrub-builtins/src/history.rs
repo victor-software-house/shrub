@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use clap::Parser;
 use shrub_core::{
-    ExecutionExitCode, ExecutionResult, builtins, error, history, int_utils, time_format,
+    ExecutionExitCode, ExecutionResult, builtins, error, history, radix, time_format,
 };
 
 /// Query or manipulate the shell's command history.
@@ -76,7 +76,7 @@ impl builtins::Command for HistoryCommand {
         let stderr = context.stderr();
 
         context.shell.history_mut().map_or_else(
-            || Err(shrub_core::ErrorKind::HistoryNotEnabled.into()),
+            || Err(shrub_core::Failure::HistoryNotEnabled.into()),
             |history| self.execute_with_history(history, &config, stdout, stderr),
         )
     }
@@ -171,12 +171,12 @@ impl HistoryCommand {
         }
 
         if let Some(args) = &self.append_args_to_session {
-            history.add(history::Item::new(args.join(" ")));
+            history.add(history::Event::new(args.join(" ")));
             return Ok(ExecutionResult::success());
         }
 
         let max_entries: Option<usize> = if let Some(arg) = self.args.first() {
-            Some(int_utils::parse(arg.as_str(), 10)?)
+            Some(radix::parse(arg.as_str(), 10)?)
         } else {
             None
         };

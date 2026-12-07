@@ -56,14 +56,14 @@ impl ExitStatusExt for ExitStatus {
 ///
 /// # Errors
 ///
-/// [`crate::error::ErrorKind::NotSupportedOnThisPlatform`] if `open_files`
+/// [`crate::error::Failure::NotSupportedOnThisPlatform`] if `open_files`
 /// yields any file.
 pub(crate) fn map_fds(
     spawn: shrub_process::Spawn,
     mut open_files: impl Iterator<Item = (ShellFd, openfiles::OpenFile)>,
 ) -> Result<shrub_process::Spawn, error::Error> {
     if open_files.next().is_some() {
-        return Err(error::ErrorKind::NotSupportedOnThisPlatform("fd redirections").into());
+        return Err(error::Failure::NotSupportedOnThisPlatform("fd redirections").into());
     }
     Ok(spawn)
 }

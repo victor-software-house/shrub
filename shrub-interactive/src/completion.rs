@@ -26,7 +26,7 @@ pub(crate) async fn complete_async(
             result
         }
         _ = signal::await_ctrl_c() => {
-            Err(shrub_core::ErrorKind::Interrupted.into())
+            Err(shrub_core::Failure::Interrupted.into())
         },
     };
 

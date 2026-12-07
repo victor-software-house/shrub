@@ -67,7 +67,7 @@ impl FcCommand {
         let history = context
             .shell
             .history()
-            .ok_or_else(|| shrub_core::Error::from(shrub_core::ErrorKind::HistoryNotEnabled))?;
+            .ok_or_else(|| shrub_core::Error::from(shrub_core::Failure::HistoryNotEnabled))?;
 
         let (first_idx, last_idx, reverse) = self.resolve_range(history)?;
 
@@ -100,7 +100,7 @@ impl FcCommand {
         let history = context
             .shell
             .history()
-            .ok_or_else(|| shrub_core::Error::from(shrub_core::ErrorKind::HistoryNotEnabled))?;
+            .ok_or_else(|| shrub_core::Error::from(shrub_core::Failure::HistoryNotEnabled))?;
 
         // Parse the first argument for pattern=replacement
         let (pattern, replacement) = self
@@ -128,7 +128,7 @@ impl FcCommand {
             history
                 .get(effective_count.saturating_sub(1))
                 .map(|item| item.command_line.clone())
-                .ok_or_else(|| shrub_core::Error::from(error::ErrorKind::HistoryItemNotFound))?
+                .ok_or_else(|| shrub_core::Error::from(error::Failure::HistoryItemNotFound))?
         };
 
         // Apply substitution if present
@@ -147,15 +147,15 @@ impl FcCommand {
         let history_mut = context
             .shell
             .history_mut()
-            .ok_or_else(|| shrub_core::Error::from(shrub_core::ErrorKind::HistoryNotEnabled))?;
+            .ok_or_else(|| shrub_core::Error::from(shrub_core::Failure::HistoryNotEnabled))?;
         history_mut.remove_nth_event(history_mut.count().saturating_sub(1));
 
-        let source_info = shrub_core::SourceInfo::from("(history)");
+        let source_origin = shrub_core::SourceOrigin::from("(history)");
 
         // Execute the command
         let result = context
             .shell
-            .run_string(final_cmd.clone(), &source_info, &context.params)
+            .run_string(final_cmd.clone(), &source_origin, &context.params)
             .await?;
 
         // Add the executed command to history.
@@ -269,7 +269,7 @@ impl FcCommand {
         history
             .get(idx)
             .map(|item| item.command_line.clone())
-            .ok_or_else(|| shrub_core::Error::from(error::ErrorKind::HistoryItemNotFound))
+            .ok_or_else(|| shrub_core::Error::from(error::Failure::HistoryItemNotFound))
     }
 
     /// Finds the most recent command starting with the given prefix. Returns
@@ -296,9 +296,7 @@ impl FcCommand {
             }
         }
 
-        Err(shrub_core::Error::from(
-            error::ErrorKind::HistoryItemNotFound,
-        ))
+        Err(shrub_core::Error::from(error::Failure::HistoryItemNotFound))
     }
 }
 

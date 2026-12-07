@@ -573,8 +573,8 @@ impl Display for SubshellCommand {
 pub struct ForClauseCommand {
     /// The name of the iterator variable.
     pub variable_name: String,
-    /// The values being iterated over.
-    pub values: Option<Vec<Word>>,
+    /// The words being iterated over.
+    pub words: Option<Vec<Word>>,
     /// The command to run for each iteration of the loop.
     pub body: DoGroupCommand,
     /// Location of the for command.
@@ -593,13 +593,13 @@ impl Display for ForClauseCommand {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "for {} in ", self.variable_name)?;
 
-        if let Some(values) = &self.values {
-            for (i, value) in values.iter().enumerate() {
+        if let Some(words) = &self.words {
+            for (i, word) in words.iter().enumerate() {
                 if i > 0 {
                     write!(f, " ")?;
                 }
 
-                write!(f, "{value}")?;
+                write!(f, "{word}")?;
             }
         }
 

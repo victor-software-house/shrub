@@ -41,7 +41,7 @@ mod unix {
         let _ = shell
             .run_string(
                 command.to_owned(),
-                &shrub_core::SourceInfo::default(),
+                &shrub_core::SourceOrigin::default(),
                 &shell.default_exec_params(),
             )
             .await
@@ -137,7 +137,7 @@ mod unix {
                     None,
                 ),
             },
-            &shrub_core::SourceInfo::default(),
+            &shrub_core::SourceOrigin::default(),
         );
         c.bench_function("function_call", |b| {
             b.iter_batched_ref(

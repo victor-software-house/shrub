@@ -224,7 +224,6 @@ peg::parser! {
 
 #[cfg(test)]
 #[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
-// ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;
 

@@ -57,9 +57,9 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
     ///
     /// # Errors
     ///
-    /// - [`crate::error::ErrorKind::FailedSourcingFile`] if a profile or rc
-    ///   file exists but cannot be read, or is a directory.
-    /// - [`crate::error::ErrorKind::Unimplemented`] for a non-interactive,
+    /// - [`crate::error::Failure::FailedSourcingFile`] if a profile or rc file
+    ///   exists but cannot be read, or is a directory.
+    /// - [`crate::error::Failure::Unimplemented`] for a non-interactive,
     ///   non-login shell with `BASH_ENV` (or `ENV` in `sh` mode) set.
     /// - Failure to load the history file is not an error.
     pub async fn load_config(

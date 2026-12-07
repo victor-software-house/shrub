@@ -9,7 +9,7 @@ use shrub_core::variables::{
     self, ArrayLiteral, AssignmentMode, DeclaredShape, ShellValue, ShellValueLiteral,
     ShellVariable, ShellVariableUpdateTransform,
 };
-use shrub_core::{ErrorKind, ExecutionResult, builtins};
+use shrub_core::{ExecutionResult, Failure, builtins};
 
 crate::minus_or_plus_flag_arg!(
     MakeIndexedArrayFlag,
@@ -237,7 +237,7 @@ impl DeclareCommand {
                 cs.push('-');
             }
 
-            let resolved_value = variable.resolve_value(context.shell);
+            let resolved_value = variable.resolve(context.shell);
             let separator_str =
                 if matches!(resolved_value, ShellValue::Unset(_)) { "" } else { "=" };
 
@@ -467,7 +467,7 @@ impl DeclareCommand {
                 if let Some(captures) = ARRAY_AND_INDEX_RE.captures(s)? {
                     name = captures
                         .get(1)
-                        .ok_or_else(|| ErrorKind::InternalError("declaration parse error".into()))?
+                        .ok_or_else(|| Failure::InternalError("declaration parse error".into()))?
                         .as_str()
                         .to_owned();
 
@@ -489,7 +489,7 @@ impl DeclareCommand {
                     }
                     ast::AssignmentName::ArrayElementName(var_name, index) => {
                         if matches!(assignment.value, ast::AssignmentValue::Array(_)) {
-                            return Err(ErrorKind::AssigningListToArrayMember.into());
+                            return Err(Failure::AssigningListToArrayMember.into());
                         }
 
                         name = var_name.to_owned();

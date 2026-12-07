@@ -12,7 +12,7 @@ use crate::snapshot::{
 };
 use crate::traps::{TrapHandlerConfig, TrapSignal};
 use crate::variables::{ShellValue, ShellVariable, ShellVariableUpdateTransform};
-use crate::{SourceInfo, error, extensions, wellknownvars};
+use crate::{SourceOrigin, error, extensions, wellknownvars};
 
 /// `shopt` options that record how the shell was started, which bash refuses
 /// to change; a snapshot neither copies nor restores them.
@@ -35,7 +35,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::NotBetweenCommands`] if a function or
+    /// Returns [`error::Failure::NotBetweenCommands`] if a function or
     /// command scope is open.
     pub fn snapshot(&self, options: &SnapshotOptions) -> Result<ShellSnapshot, error::Error> {
         self.check_between_commands()?;
@@ -82,7 +82,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
                 );
             } else {
                 snapshot.not_kept.push(NotKept {
-                    kind: UncopiedResource::Function,
+                    resource: UncopiedResource::Function,
                     name: name.clone(),
                 });
             }
@@ -112,7 +112,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
 
         for job in &self.jobs.jobs {
             snapshot.not_kept.push(NotKept {
-                kind: UncopiedResource::Job,
+                resource: UncopiedResource::Job,
                 name: std::format!("%{} {}", job.id, job.command_name()),
             });
         }
@@ -126,7 +126,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
         descriptors.sort_unstable();
         for fd in descriptors {
             snapshot.not_kept.push(NotKept {
-                kind: UncopiedResource::OpenFile,
+                resource: UncopiedResource::OpenFile,
                 name: fd.to_string(),
             });
         }
@@ -151,7 +151,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`error::ErrorKind::NotBetweenCommands`] if a function or
+    /// Returns [`error::Failure::NotBetweenCommands`] if a function or
     /// command scope is open; nothing is applied then.
     pub fn restore_snapshot(
         &mut self,
@@ -189,7 +189,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             .get_using_policy("OLDPWD", EnvironmentLookup::OnlyInGlobal)
             .cloned();
         if let Err(error) = self.set_working_dir(dir) {
-            let reason = if matches!(error.kind(), error::ErrorKind::ReadonlyVariable) {
+            let reason = if matches!(error.failure(), error::Failure::ReadonlyVariable) {
                 RestoreFailureReason::Readonly
             } else {
                 RestoreFailureReason::NotADirectory
@@ -269,7 +269,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             match TrapSignal::try_from(signal.as_str()) {
                 Ok(signal) => {
                     self.traps
-                        .register_handler(signal, command, SourceInfo::default());
+                        .register_handler(signal, command, SourceOrigin::default());
                 }
                 Err(_) => report.fail(
                     RestoreStep::Trap,
@@ -325,7 +325,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
         if self.env.scope_depth() == 1 {
             Ok(())
         } else {
-            Err(error::ErrorKind::NotBetweenCommands.into())
+            Err(error::Failure::NotBetweenCommands.into())
         }
     }
 

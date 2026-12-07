@@ -34,14 +34,14 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// * `name` - The name of the function to define.
     /// * `definition` - The function's definition.
-    /// * `source_info` - Source information for the function definition.
+    /// * `source_origin` - Source origin for the function definition.
     pub fn define_func(
         &mut self,
         name: impl Into<String>,
         definition: FunctionDefinition,
-        source_info: &crate::SourceInfo,
+        source_origin: &crate::SourceOrigin,
     ) {
-        let reg = functions::Registration::new(definition, source_info);
+        let reg = functions::Registration::new(definition, source_origin);
         self.funcs.update(name.into(), reg);
     }
 
@@ -65,7 +65,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::error::ErrorKind::FunctionParseError`] if `body_text`
+    /// Returns [`crate::error::Failure::FunctionParseError`] if `body_text`
     /// is not a valid function body (`()` followed by a compound command).
     pub fn define_func_from_str(
         &mut self,
@@ -76,16 +76,16 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
 
         let mut parser =
             super::parsing::create_parser(body_text.as_bytes(), &self.parser_options());
-        let func_body = parser.parse_function_parens_and_body().map_err(|e| {
-            error::Error::from(error::ErrorKind::FunctionParseError(name.clone(), e))
-        })?;
+        let func_body = parser
+            .parse_function_parens_and_body()
+            .map_err(|e| error::Error::from(error::Failure::FunctionParseError(name.clone(), e)))?;
 
         let def = FunctionDefinition {
             fname: name.clone().into(),
             body: func_body,
         };
 
-        self.define_func(name, def, &crate::SourceInfo::default());
+        self.define_func(name, def, &crate::SourceOrigin::default());
 
         Ok(())
     }
@@ -101,12 +101,12 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// # Errors
     ///
-    /// - [`crate::error::ErrorKind::FunctionNotFound`] if no function has the
+    /// - [`crate::error::Failure::FunctionNotFound`] if no function has the
     ///   given name.
-    /// - [`crate::error::ErrorKind::Unimplemented`] if the function's execution
+    /// - [`crate::error::Failure::Unimplemented`] if the function's execution
     ///   is stopped (job control).
     /// - Any error raised while running the function body, such as
-    ///   [`crate::error::ErrorKind::MaxFunctionCallDepthExceeded`].
+    ///   [`crate::error::Failure::MaxFunctionCallDepthExceeded`].
     pub async fn invoke_function<N: AsRef<str>, I: IntoIterator<Item = A>, A: AsRef<str>>(
         &mut self,
         name: N,
@@ -119,7 +119,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
         let func_registration = self
             .funcs
             .get(name)
-            .ok_or_else(|| error::ErrorKind::FunctionNotFound(name.to_owned()))?
+            .ok_or_else(|| error::Failure::FunctionNotFound(name.to_owned()))?
             .to_owned();
 
         let context = commands::ExecutionContext {

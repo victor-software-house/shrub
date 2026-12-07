@@ -120,7 +120,7 @@ impl TestShell {
         self.shell
             .run_string(
                 script.to_owned(),
-                &shrub_core::SourceInfo::default(),
+                &shrub_core::SourceOrigin::default(),
                 &exec_params,
             )
             .await?;

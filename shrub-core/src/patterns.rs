@@ -498,8 +498,8 @@ impl Pattern {
     ///
     /// Returns an error if the pattern cannot be translated to a regular
     /// expression (an invalid pattern), if that expression does not compile
-    /// ([`error::ErrorKind::InvalidRegexError`]), or if matching fails
-    /// ([`error::ErrorKind::RegexError`]).
+    /// ([`error::Failure::InvalidRegexError`]), or if matching fails
+    /// ([`error::Failure::RegexError`]).
     pub fn exactly_matches(&self, value: &str) -> Result<bool, error::Error> {
         let re = self.to_regex(MatchSpan::WholeString)?;
         Ok(re.is_match(value)?)

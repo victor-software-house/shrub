@@ -28,7 +28,7 @@ async fn new_shell(max: usize) -> Result<Shell> {
 async fn succeeds(shell: &mut Shell, script: &str) -> bool {
     let params = shell.default_exec_params();
     shell
-        .run_string(script, &shrub_core::SourceInfo::default(), &params)
+        .run_string(script, &shrub_core::SourceOrigin::default(), &params)
         .await
         .is_ok_and(|result| result.is_success())
 }

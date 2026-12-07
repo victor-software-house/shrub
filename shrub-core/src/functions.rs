@@ -69,8 +69,8 @@ impl FunctionEnv {
 pub struct Registration {
     /// The parsed definition of the function.
     definition: Arc<FunctionDefinition>,
-    /// The source info for the function definition.
-    source_info: crate::SourceInfo,
+    /// The source origin for the function definition.
+    source_origin: crate::SourceOrigin,
     /// Whether or not this function definition should be exported to children.
     exported: bool,
 }
@@ -79,7 +79,7 @@ impl From<FunctionDefinition> for Registration {
     fn from(definition: FunctionDefinition) -> Self {
         Self {
             definition: Arc::new(definition),
-            source_info: crate::SourceInfo::default(),
+            source_origin: crate::SourceOrigin::default(),
             exported: false,
         }
     }
@@ -91,12 +91,12 @@ impl Registration {
     /// # Arguments
     ///
     /// * `definition` - The function definition.
-    /// * `source_info` - Source information for the function definition.
+    /// * `source_origin` - Source origin for the function definition.
     #[must_use]
-    pub fn new(definition: FunctionDefinition, source_info: &crate::SourceInfo) -> Self {
+    pub fn new(definition: FunctionDefinition, source_origin: &crate::SourceOrigin) -> Self {
         Self {
             definition: Arc::new(definition),
-            source_info: source_info.clone(),
+            source_origin: source_origin.clone(),
             exported: false,
         }
     }
@@ -107,10 +107,10 @@ impl Registration {
         &self.definition
     }
 
-    /// Returns a reference to the source info for the function definition.
+    /// Returns a reference to the source origin for the function definition.
     #[must_use]
-    pub const fn source(&self) -> &crate::SourceInfo {
-        &self.source_info
+    pub const fn source(&self) -> &crate::SourceOrigin {
+        &self.source_origin
     }
 
     /// Marks the function for export.
