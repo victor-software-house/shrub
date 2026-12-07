@@ -27,9 +27,10 @@ pub type ShellFd = i32;
 // NOTE: The submodule files below (e.g., `shell/run/traps.rs`,
 // `shell/session/callstack.rs`) contain `impl Shell<SE>` blocks that provide
 // methods coordinating with types defined in the corresponding top-level
-// modules (e.g., `traps.rs`, `callstack.rs`). This is an intentional layered
-// architecture: top-level modules define domain types and data structures,
-// while shell/ submodules implement Shell methods that operate on those types.
+// modules (e.g., `exec/traps.rs`, `state/callstack.rs`). This is an intentional
+// layered architecture: top-level modules define domain types and data
+// structures, while shell/ submodules implement Shell methods that operate on
+// those types.
 
 mod frontend;
 mod run;
@@ -89,7 +90,7 @@ pub struct Shell<SE: extensions::ShellExtensions = extensions::DefaultShellExten
     last_exit_status: u8,
 
     /// Tracks changes to `last_exit_status`. Assignment-only commands observe
-    /// it to tell whether an expansion set a status (see `interp.rs`), so
+    /// it to tell whether an expansion set a status (see `exec/interp.rs`), so
     /// code that rolls back `$?` must roll this back too.
     last_exit_status_change_count: usize,
 

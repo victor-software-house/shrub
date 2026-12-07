@@ -11,9 +11,10 @@ use crate::snapshot::{
     NotKept, RestoreFailureReason, RestoreReport, RestoreStep, SavedFunction, SavedValue,
     SavedVariable, ShellSnapshot, SnapshotOptions, UncopiedResource,
 };
+use crate::state::wellknownvars;
 use crate::traps::{TrapHandlerConfig, TrapSignal};
 use crate::variables::{ShellValue, ShellVariable, ShellVariableUpdateTransform};
-use crate::{SourceOrigin, error, extensions, wellknownvars};
+use crate::{SourceOrigin, error, extensions};
 
 /// `shopt` options that record how the shell was started, which bash refuses
 /// to change; a snapshot neither copies nor restores them.

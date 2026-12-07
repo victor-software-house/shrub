@@ -72,51 +72,13 @@
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-pub mod arithmetic;
-mod braceexpansion;
-pub mod builtins;
-pub mod callstack;
-pub mod commands;
-pub mod completion;
-pub mod env;
-pub mod error;
-pub mod escape;
-pub mod expansion;
-mod extendedtests;
-pub mod extensions;
-pub mod functions;
-pub mod history;
-pub mod interfaces;
-mod interp;
-mod ioutils;
-pub mod jobs;
-mod keywords;
-pub mod listing;
-pub mod namedoptions;
-pub mod openfiles;
-pub mod options;
-pub mod pathcache;
-pub mod pathsearch;
-pub mod patterns;
-pub mod processes;
-mod prompt;
-pub mod radix;
-mod regex;
-pub mod results;
+mod api;
+mod exec;
+mod expand;
+mod interactive;
+mod io;
 mod shell;
-pub mod snapshot;
-pub mod sourceorigin;
-pub mod sys;
-pub mod tasks;
-pub mod terminal;
-pub mod tests;
-pub mod time_format;
-pub mod timing;
-pub mod trace_categories;
-pub mod traps;
-pub mod variables;
-mod wellknownvars;
-pub mod window;
+mod state;
 
 /// Re-export parser types used in core definitions.
 pub mod parser {
@@ -126,15 +88,25 @@ pub mod parser {
     };
 }
 
-pub use commands::{CommandArg, ExecutionContext};
-pub use error::{BuiltinError, Error, Failure};
-pub use extensions::ShellExtensions;
-pub use interp::{ExecutionParameters, ProcessGroupPolicy};
+pub use api::error::{BuiltinError, Error, Failure};
+pub use api::extensions::ShellExtensions;
+pub use api::sourceorigin::SourceOrigin;
+pub use api::{
+    builtins, error, extensions, interfaces, sourceorigin, tests, time_format, trace_categories,
+};
+pub use exec::commands::{CommandArg, ExecutionContext};
+pub use exec::interp::{ExecutionParameters, ProcessGroupPolicy};
+pub use exec::results::{
+    ExecutionControlFlow, ExecutionExitCode, ExecutionResult, ExecutionSpawnResult,
+};
+pub use exec::{commands, jobs, processes, results, tasks, timing, traps};
+pub use expand::{arithmetic, escape, expansion, patterns, radix};
+pub use interactive::{completion, history, listing};
+pub use io::{openfiles, pathcache, pathsearch, sys, terminal, window};
 pub use parser::{SourcePosition, SourcePositionOffset, SourceSpan};
-pub use results::{ExecutionControlFlow, ExecutionExitCode, ExecutionResult, ExecutionSpawnResult};
 pub use shell::{
     CreateOptions, ProfileLoadBehavior, RcLoadBehavior, SavedCommandStatus, Shell, ShellBuilder,
     ShellBuilderState, ShellFd, ShellState,
 };
-pub use sourceorigin::SourceOrigin;
-pub use variables::{ShellValue, ShellVariable};
+pub use state::variables::{ShellValue, ShellVariable};
+pub use state::{callstack, env, functions, namedoptions, options, snapshot, variables};

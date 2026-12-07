@@ -2,9 +2,10 @@
 
 use std::path::PathBuf;
 
+use crate::exec::interp;
 use crate::history::History;
 use crate::sys::fs;
-use crate::{Shell, error, extensions, interp};
+use crate::{Shell, error, extensions};
 
 /// Behavior for loading profile files.
 #[derive(Debug, Default)]
