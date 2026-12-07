@@ -889,6 +889,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ctl-fixture"
+version = "0.9.0-rc.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bfa25b351cd1e6fe2c300a6b0fc188792ab708c49047dc6ef934550323e0a050"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "ctrlc"
 version = "3.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1972,6 +1981,15 @@ dependencies = [
  "unicode-width 0.2.2",
  "unit-prefix",
  "web-time",
+]
+
+[[package]]
+name = "indoc"
+version = "2.0.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a37b2691796cffeb8a8cd305ac66e65841559f147f4e63231d0eafa4db5384d1"
+dependencies = [
+ "rustversion",
 ]
 
 [[package]]
@@ -3537,7 +3555,9 @@ dependencies = [
  "anyhow",
  "assert_cmd",
  "clap",
+ "ctl-fixture",
  "expectrl",
+ "indoc",
  "shrub-shell",
  "shrub-test-harness",
  "tempfile",
@@ -3553,7 +3573,9 @@ dependencies = [
  "anyhow",
  "cfg-if",
  "clap",
+ "ctl-fixture",
  "fancy-regex",
+ "indoc",
  "itertools 0.15.0",
  "nix 0.31.3",
  "pretty_assertions",
@@ -3585,10 +3607,12 @@ dependencies = [
  "check_elevation",
  "clap",
  "color-print",
+ "ctl-fixture",
  "fancy-regex",
  "futures",
  "getrandom 0.4.3",
  "hostname",
+ "indoc",
  "inherent",
  "itertools 0.15.0",
  "jiff",
@@ -3709,6 +3733,8 @@ version = "0.8.0-rc.4"
 dependencies = [
  "anyhow",
  "clap",
+ "ctl-fixture",
+ "indoc",
  "serde_json",
  "shrub-core",
  "tempfile",
@@ -3733,7 +3759,9 @@ name = "shrub-interactive"
 version = "0.8.0-rc.4"
 dependencies = [
  "bon",
+ "ctl-fixture",
  "indexmap",
+ "indoc",
  "nu-ansi-term",
  "pretty_assertions",
  "radix_trie",
@@ -3756,8 +3784,10 @@ dependencies = [
  "bon",
  "cached",
  "criterion",
+ "ctl-fixture",
  "getrandom 0.4.3",
  "indenter",
+ "indoc",
  "insta",
  "miette",
  "peg",
@@ -3778,6 +3808,8 @@ version = "0.8.0-rc.4"
 dependencies = [
  "anyhow",
  "command-fds",
+ "ctl-fixture",
+ "indoc",
  "libc",
  "nix 0.31.3",
  "proptest",
@@ -3800,10 +3832,12 @@ dependencies = [
  "const_format",
  "criterion",
  "crossterm",
+ "ctl-fixture",
  "etcetera",
  "getrandom 0.4.3",
  "git-version",
  "human-panic",
+ "indoc",
  "pretty_assertions",
  "schemars",
  "serde",
@@ -6310,6 +6344,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "ctl-fixture",
+ "indoc",
  "junit-parser",
  "libc",
  "tempfile",

@@ -101,6 +101,8 @@ jiff = { workspace = true, features = ["js"] }
 uuid = { workspace = true, features = ["js"] }
 
 [dev-dependencies]
+ctl-fixture = { workspace = true }
+indoc = { workspace = true }
 anyhow = { workspace = true }
 pretty_assertions = { workspace = true, features = ["unstable"] }
 tempfile = { workspace = true }
