@@ -28,7 +28,7 @@ CARGO_COMMENT_WARN_PERCENT = 40
 CARGO_COMMENT_MAX_PERCENT = 50
 CARGO_COMMENT_MIN_LINES = 20
 GENERATED_PATHS = []
-FIXTURE_PATHS = ["tests/fixtures/**", "crates/*/tests/fixtures/**"]
+FIXTURE_PATHS = ["tests/fixtures/**", "*/tests/fixtures/**"]
 CHECK_FIXTURE_SUFFIX = True
 BASELINE_FILE = Path("structure-baseline.toml")
 

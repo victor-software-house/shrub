@@ -8,7 +8,7 @@ note: >-
   INSTA_UPDATE=always so the expected output is reviewed as its own file.
 ignores:
   - "tests/fixtures/**"
-  - "crates/*/tests/fixtures/**"
+  - "*/tests/fixtures/**"
 rule:
   all:
     - any:

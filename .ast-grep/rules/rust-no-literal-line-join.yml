@@ -13,7 +13,7 @@ note: >-
   owned-literal + dynamic expressions stay allowed.
 ignores:
   - "tests/fixtures/**"
-  - "crates/*/tests/fixtures/**"
+  - "*/tests/fixtures/**"
 utils:
   literal-string-array:
     any:

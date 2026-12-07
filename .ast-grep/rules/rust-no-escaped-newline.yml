@@ -12,7 +12,7 @@ note: >-
   '\n' push stay allowed.
 ignores:
   - "tests/fixtures/**"
-  - "crates/*/tests/fixtures/**"
+  - "*/tests/fixtures/**"
 utils:
   newline-push-stmt:
     kind: expression_statement

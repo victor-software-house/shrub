@@ -10,7 +10,7 @@ note: >-
   flow.
 ignores:
   - "tests/fixtures/**"
-  - "crates/*/tests/fixtures/**"
+  - "*/tests/fixtures/**"
 rule:
   all:
     - kind: match_arm

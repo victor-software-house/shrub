@@ -9,7 +9,7 @@ note: >-
   failure layers with `.expect("outer").expect("inner")`.
 ignores:
   - "tests/fixtures/**"
-  - "crates/*/tests/fixtures/**"
+  - "*/tests/fixtures/**"
 rule:
   all:
     - kind: call_expression

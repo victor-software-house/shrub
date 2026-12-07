@@ -9,7 +9,7 @@ note: >-
   binding (u1, u2, u3, ...) = (x.clone(), x.clone(), x.clone(), ...).
 ignores:
   - "tests/fixtures/**"
-  - "crates/*/tests/fixtures/**"
+  - "*/tests/fixtures/**"
 rule:
   all:
     - kind: tuple_expression

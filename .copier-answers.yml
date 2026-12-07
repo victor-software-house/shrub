@@ -81,7 +81,7 @@ rust_declarative_tests: true
 rust_embedded_text_max_lines: 20
 rust_fixture_globs:
 - tests/fixtures/**
-- crates/*/tests/fixtures/**
+- '*/tests/fixtures/**'
 rust_fixture_support_globs:
 - '**/test_support/**'
 - '**/*-test-support/**'

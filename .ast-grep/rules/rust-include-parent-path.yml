@@ -11,7 +11,7 @@ note: >-
   use concat!(env!(...), ...).
 ignores:
   - "tests/fixtures/**"
-  - "crates/*/tests/fixtures/**"
+  - "*/tests/fixtures/**"
 rule:
   all:
     - kind: macro_invocation

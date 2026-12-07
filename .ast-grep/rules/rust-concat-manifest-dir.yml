@@ -11,7 +11,7 @@ ignores:
   - "**/benches/**"
   - "**/examples/**"
   - "tests/fixtures/**"
-  - "crates/*/tests/fixtures/**"
+  - "*/tests/fixtures/**"
 utils:
   doctest-attr:
     all:
