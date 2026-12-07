@@ -122,14 +122,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         let path_var = self.env.get_str("PATH", self).unwrap_or_default();
         let paths = sys::fs::split_paths(path_var.as_ref());
 
-        pathsearch::search_for_executable_with_prefix(
-            paths,
-            filename_prefix,
-            match case {
-                CaseSensitivity::Sensitive => false,
-                CaseSensitivity::Insensitive => true,
-            },
-        )
+        pathsearch::search_for_executable_with_prefix(paths, filename_prefix, case)
     }
 
     /// Determines whether the given filename is the name of an executable in

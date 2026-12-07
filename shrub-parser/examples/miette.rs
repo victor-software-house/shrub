@@ -17,7 +17,7 @@ fn main() -> miette::Result<()> {
 
     let ast = parser
         .parse_program()
-        .map_err(|e| e.to_pretty_error(&source))?;
+        .map_err(|e| e.into_pretty_error(&source))?;
 
     println!("{ast:#?}");
 

@@ -35,8 +35,7 @@ pub enum ExtendedGlobKind {
 /// # Arguments
 ///
 /// * `pattern` - The shell pattern to convert.
-/// * `enable_extended_globbing` - Whether to enable extended globbing
-///   (extglob).
+/// * `syntax` - Which pattern operators the pattern may use.
 ///
 /// # Errors
 ///
@@ -44,9 +43,9 @@ pub enum ExtendedGlobKind {
 /// pattern syntax.
 pub fn pattern_to_regex_str(
     pattern: &str,
-    enable_extended_globbing: bool,
+    syntax: GlobSyntax,
 ) -> Result<String, error::WordParseError> {
-    let regex_str = pattern_to_regex_translator::pattern(pattern, enable_extended_globbing)
+    let regex_str = pattern_to_regex_translator::pattern(pattern, syntax)
         .map_err(|e| error::WordParseError::Pattern(e.into()))?;
     Ok(regex_str)
 }
@@ -61,7 +60,7 @@ fn bracket_range(from: (String, char), to: (String, char)) -> Option<String> {
 }
 
 peg::parser! {
-    grammar pattern_to_regex_translator(enable_extended_globbing: bool) for str {
+    grammar pattern_to_regex_translator(syntax: GlobSyntax) for str {
         pub(crate) rule pattern() -> String =
             pieces:(pattern_piece()*) {
                 pieces.join("")
@@ -158,7 +157,12 @@ peg::parser! {
             "*" { String::from(".*") }
 
         rule extglob_enabled() -> () =
-            &[_] {? if enable_extended_globbing { Ok(()) } else { Err("extglob disabled") } }
+            &[_] {?
+                match syntax {
+                    GlobSyntax::Extended => Ok(()),
+                    GlobSyntax::Basic => Err("extglob disabled"),
+                }
+            }
 
         pub(crate) rule extended_glob_pattern() -> String =
             kind:extended_glob_prefix() "(" branches:extended_glob_body() ")" {
@@ -239,12 +243,10 @@ peg::parser! {
 /// # Arguments
 ///
 /// * `pattern` - The shell pattern to check.
-/// * `enable_extended_globbing` - Whether to enable extended globbing
-///   (extglob).
+/// * `syntax` - Which pattern operators the pattern may use.
 #[must_use]
-pub fn pattern_has_glob_metacharacters(pattern: &str, enable_extended_globbing: bool) -> bool {
-    pattern_to_regex_translator::has_glob_metacharacters(pattern, enable_extended_globbing)
-        .unwrap_or(false)
+pub fn pattern_has_glob_metacharacters(pattern: &str, syntax: GlobSyntax) -> bool {
+    pattern_to_regex_translator::has_glob_metacharacters(pattern, syntax).unwrap_or(false)
 }
 
 /// Returns whether or not a given character needs to be escaped in a regular
@@ -269,50 +271,51 @@ mod tests {
 
     use super::*;
 
+    fn extended_regex(pattern: &str) -> Result<String, error::WordParseError> {
+        pattern_to_regex_str(pattern, GlobSyntax::Extended)
+    }
+
     #[test]
     fn test_bracket_exprs() -> Result<()> {
-        assert_eq!(pattern_to_regex_str("[a-z]", true)?, "[a-z]");
-        assert_eq!(pattern_to_regex_str("[z-a]", true)?, "(?!)");
-        assert_eq!(pattern_to_regex_str("[+-/]", true)?, "[+-/]");
-        assert_eq!(pattern_to_regex_str(r"[\*-/]", true)?, r"[\*-/]");
-        assert_eq!(pattern_to_regex_str("[abc]", true)?, "[abc]");
-        assert_eq!(pattern_to_regex_str(r"[\(]", true)?, r"[\(]");
-        assert_eq!(pattern_to_regex_str(r"[(]", true)?, "[(]");
-        assert_eq!(pattern_to_regex_str("[[:digit:]]", true)?, "[[:digit:]]");
-        assert_eq!(pattern_to_regex_str(r"[-(),!]*", true)?, r"[\-(),!].*");
-        assert_eq!(
-            pattern_to_regex_str(r"[-\(\),\!]*", true)?,
-            r"[\-\(\),\!].*"
-        );
-        assert_eq!(pattern_to_regex_str(r"[a\-b]", true)?, r"[a\-b]");
-        assert_eq!(pattern_to_regex_str(r"[a\-\*]", true)?, r"[a\-\*]");
+        assert_eq!(extended_regex("[a-z]")?, "[a-z]");
+        assert_eq!(extended_regex("[z-a]")?, "(?!)");
+        assert_eq!(extended_regex("[+-/]")?, "[+-/]");
+        assert_eq!(extended_regex(r"[\*-/]")?, r"[\*-/]");
+        assert_eq!(extended_regex("[abc]")?, "[abc]");
+        assert_eq!(extended_regex(r"[\(]")?, r"[\(]");
+        assert_eq!(extended_regex(r"[(]")?, "[(]");
+        assert_eq!(extended_regex("[[:digit:]]")?, "[[:digit:]]");
+        assert_eq!(extended_regex(r"[-(),!]*")?, r"[\-(),!].*");
+        assert_eq!(extended_regex(r"[-\(\),\!]*")?, r"[\-\(\),\!].*");
+        assert_eq!(extended_regex(r"[a\-b]")?, r"[a\-b]");
+        assert_eq!(extended_regex(r"[a\-\*]")?, r"[a\-\*]");
 
         // A ']' in the first member position (after any '!' or '^') is a member
         // of the bracket expression, not its terminator.
-        assert_eq!(pattern_to_regex_str("[]]", true)?, r"[\]]");
-        assert_eq!(pattern_to_regex_str("[][]", true)?, r"[\]\[]");
-        assert_eq!(pattern_to_regex_str("[]abc[]", true)?, r"[\]abc\[]");
-        assert_eq!(pattern_to_regex_str("[]]]", true)?, r"[\]]\]");
-        assert_eq!(pattern_to_regex_str("[!]]", true)?, r"[^\]]");
-        assert_eq!(pattern_to_regex_str("[^][]", true)?, r"[^\]\[]");
+        assert_eq!(extended_regex("[]]")?, r"[\]]");
+        assert_eq!(extended_regex("[][]")?, r"[\]\[]");
+        assert_eq!(extended_regex("[]abc[]")?, r"[\]abc\[]");
+        assert_eq!(extended_regex("[]]]")?, r"[\]]\]");
+        assert_eq!(extended_regex("[!]]")?, r"[^\]]");
+        assert_eq!(extended_regex("[^][]")?, r"[^\]\[]");
 
         // A range starting at that ']' is validated like any other range.
-        assert_eq!(pattern_to_regex_str("[]-a]", true)?, r"[\]-a]");
-        assert_eq!(pattern_to_regex_str("[]-a[]", true)?, r"[\]-a\[]");
-        assert_eq!(pattern_to_regex_str("[]-A]", true)?, "(?!)");
-        assert_eq!(pattern_to_regex_str("[!]-A]", true)?, ".");
+        assert_eq!(extended_regex("[]-a]")?, r"[\]-a]");
+        assert_eq!(extended_regex("[]-a[]")?, r"[\]-a\[]");
+        assert_eq!(extended_regex("[]-A]")?, "(?!)");
+        assert_eq!(extended_regex("[!]-A]")?, ".");
 
         // '^' and '-' are escaped as members, so a '^' left first by a dropped
         // range can't negate the class and a '-' endpoint can't be read as a
         // range separator.
-        assert_eq!(pattern_to_regex_str("[9-0^a]", true)?, r"[\^a]");
-        assert_eq!(pattern_to_regex_str("[z-a^]", true)?, r"[\^]");
-        assert_eq!(pattern_to_regex_str("[+--]", true)?, r"[+-\-]");
-        assert_eq!(pattern_to_regex_str("[--/]", true)?, r"[\--/]");
+        assert_eq!(extended_regex("[9-0^a]")?, r"[\^a]");
+        assert_eq!(extended_regex("[z-a^]")?, r"[\^]");
+        assert_eq!(extended_regex("[+--]")?, r"[+-\-]");
+        assert_eq!(extended_regex("[--/]")?, r"[\--/]");
 
         // An unterminated bracket expression is still just literal text.
-        assert_eq!(pattern_to_regex_str("[]", true)?, r"\[\]");
-        assert_eq!(pattern_to_regex_str("[!]", true)?, r"\[!\]");
+        assert_eq!(extended_regex("[]")?, r"\[\]");
+        assert_eq!(extended_regex("[!]")?, r"\[!\]");
 
         Ok(())
     }
@@ -320,32 +323,32 @@ mod tests {
     #[test]
     fn test_extended_glob() -> Result<()> {
         assert_eq!(
-            pattern_to_regex_translator::extended_glob_pattern("@(a|b)", true)?,
+            pattern_to_regex_translator::extended_glob_pattern("@(a|b)", GlobSyntax::Extended)?,
             "(a|b)"
         );
 
         assert_eq!(
-            pattern_to_regex_translator::extended_glob_pattern("@(|a)", true)?,
+            pattern_to_regex_translator::extended_glob_pattern("@(|a)", GlobSyntax::Extended)?,
             "(|a)"
         );
 
         assert_eq!(
-            pattern_to_regex_translator::extended_glob_pattern("@(|)", true)?,
+            pattern_to_regex_translator::extended_glob_pattern("@(|)", GlobSyntax::Extended)?,
             "(|)"
         );
 
         assert_eq!(
-            pattern_to_regex_translator::extended_glob_body("ab|ac", true)?,
+            pattern_to_regex_translator::extended_glob_body("ab|ac", GlobSyntax::Extended)?,
             vec!["ab", "ac"],
         );
 
         assert_eq!(
-            pattern_to_regex_translator::extended_glob_pattern("*(ab|ac)", true)?,
+            pattern_to_regex_translator::extended_glob_pattern("*(ab|ac)", GlobSyntax::Extended)?,
             "(ab|ac)*"
         );
 
         assert_eq!(
-            pattern_to_regex_translator::extended_glob_body("", true)?,
+            pattern_to_regex_translator::extended_glob_body("", GlobSyntax::Extended)?,
             Vec::<String>::new(),
         );
 
@@ -355,54 +358,66 @@ mod tests {
     #[test]
     fn test_has_glob_metacharacters() {
         // Basic metacharacters.
-        assert!(pattern_has_glob_metacharacters("*", false));
-        assert!(pattern_has_glob_metacharacters("?", false));
-        assert!(pattern_has_glob_metacharacters("a*b", false));
-        assert!(pattern_has_glob_metacharacters("a?b", false));
+        assert!(pattern_has_glob_metacharacters("*", GlobSyntax::Basic));
+        assert!(pattern_has_glob_metacharacters("?", GlobSyntax::Basic));
+        assert!(pattern_has_glob_metacharacters("a*b", GlobSyntax::Basic));
+        assert!(pattern_has_glob_metacharacters("a?b", GlobSyntax::Basic));
 
         // Valid bracket expressions.
-        assert!(pattern_has_glob_metacharacters("[abc]", false));
-        assert!(pattern_has_glob_metacharacters("[a-z]", false));
-        assert!(pattern_has_glob_metacharacters("[!a]", false));
+        assert!(pattern_has_glob_metacharacters("[abc]", GlobSyntax::Basic));
+        assert!(pattern_has_glob_metacharacters("[a-z]", GlobSyntax::Basic));
+        assert!(pattern_has_glob_metacharacters("[!a]", GlobSyntax::Basic));
 
         // A leading ']' is a member, so these are bracket expressions too.
-        assert!(pattern_has_glob_metacharacters("[]]", false));
-        assert!(pattern_has_glob_metacharacters("[][]", false));
-        assert!(pattern_has_glob_metacharacters("[!]]", false));
+        assert!(pattern_has_glob_metacharacters("[]]", GlobSyntax::Basic));
+        assert!(pattern_has_glob_metacharacters("[][]", GlobSyntax::Basic));
+        assert!(pattern_has_glob_metacharacters("[!]]", GlobSyntax::Basic));
 
         // Lone `]` is NOT a glob metacharacter.
-        assert!(!pattern_has_glob_metacharacters("]", false));
-        assert!(!pattern_has_glob_metacharacters("foo]", false));
-        assert!(!pattern_has_glob_metacharacters("a]b", false));
+        assert!(!pattern_has_glob_metacharacters("]", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters("foo]", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters("a]b", GlobSyntax::Basic));
 
         // Lone `[` without matching `]` is NOT a glob metacharacter.
-        assert!(!pattern_has_glob_metacharacters("[", false));
-        assert!(!pattern_has_glob_metacharacters("[]", false));
-        assert!(!pattern_has_glob_metacharacters("[!]", false));
-        assert!(!pattern_has_glob_metacharacters("[abc", false));
-        assert!(!pattern_has_glob_metacharacters("a[b", false));
+        assert!(!pattern_has_glob_metacharacters("[", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters("[]", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters("[!]", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters("[abc", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters("a[b", GlobSyntax::Basic));
 
         // Plain text — no glob chars.
-        assert!(!pattern_has_glob_metacharacters("hello", false));
-        assert!(!pattern_has_glob_metacharacters("", false));
+        assert!(!pattern_has_glob_metacharacters("hello", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters("", GlobSyntax::Basic));
 
         // Backslash-escaped metacharacters are not globs.
-        assert!(!pattern_has_glob_metacharacters(r"\*", false));
-        assert!(!pattern_has_glob_metacharacters(r"\?", false));
-        assert!(!pattern_has_glob_metacharacters(r"\[abc]", false));
+        assert!(!pattern_has_glob_metacharacters(r"\*", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters(r"\?", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters(
+            r"\[abc]",
+            GlobSyntax::Basic
+        ));
 
         // Extglob patterns — not detected without extended globbing.
-        assert!(!pattern_has_glob_metacharacters("@(a)", false));
-        assert!(!pattern_has_glob_metacharacters("!(a)", false));
-        assert!(!pattern_has_glob_metacharacters("+(a)", false));
+        assert!(!pattern_has_glob_metacharacters("@(a)", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters("!(a)", GlobSyntax::Basic));
+        assert!(!pattern_has_glob_metacharacters("+(a)", GlobSyntax::Basic));
 
         // Extglob patterns — detected with extended globbing.
-        assert!(pattern_has_glob_metacharacters("@(a)", true));
-        assert!(pattern_has_glob_metacharacters("!(a)", true));
-        assert!(pattern_has_glob_metacharacters("+(a)", true));
+        assert!(pattern_has_glob_metacharacters(
+            "@(a)",
+            GlobSyntax::Extended
+        ));
+        assert!(pattern_has_glob_metacharacters(
+            "!(a)",
+            GlobSyntax::Extended
+        ));
+        assert!(pattern_has_glob_metacharacters(
+            "+(a)",
+            GlobSyntax::Extended
+        ));
 
         // *( and ?( are already caught by * and ? checks.
-        assert!(pattern_has_glob_metacharacters("*(a)", false));
-        assert!(pattern_has_glob_metacharacters("?(a)", false));
+        assert!(pattern_has_glob_metacharacters("*(a)", GlobSyntax::Basic));
+        assert!(pattern_has_glob_metacharacters("?(a)", GlobSyntax::Basic));
     }
 }

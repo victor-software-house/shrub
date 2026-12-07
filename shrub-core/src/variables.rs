@@ -9,14 +9,9 @@ use std::fmt::{Display, Formatter, Write};
 use crate::shell::{Shell, ShellState};
 use crate::{error, escape, extensions};
 
-/// How an assignment combines its value with the variable's present value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AssignmentMode {
-    /// The value replaces the present one, as `name=value` does.
-    Replace,
-    /// The value is added to the present one, as `name+=value` does.
-    Append,
-}
+mod assignment;
+
+pub use assignment::AssignmentMode;
 
 /// A shell variable.
 #[derive(Clone, Debug)]
@@ -275,14 +270,12 @@ impl ShellVariable {
         }
     }
 
-    /// Assign the given value to the variable, conditionally appending to the
-    /// preexisting value.
+    /// Assign the given value to the variable, as `mode` says.
     ///
     /// # Arguments
     ///
     /// * `value` - The value to assign to the variable.
-    /// * `append` - Whether or not to append the value to the preexisting
-    ///   value.
+    /// * `mode` - Whether the value replaces or extends the preexisting value.
     ///
     /// # Errors
     ///
@@ -295,14 +288,18 @@ impl ShellVariable {
         clippy::too_many_lines,
         reason = "each value and literal pair has an arm"
     )]
-    pub fn assign(&mut self, value: ShellValueLiteral, append: bool) -> Result<(), error::Error> {
+    pub fn assign(
+        &mut self,
+        value: ShellValueLiteral,
+        mode: AssignmentMode,
+    ) -> Result<(), error::Error> {
         if self.is_readonly() {
             return Err(error::ErrorKind::ReadonlyVariable.into());
         }
 
         let value = self.convert_value_literal_for_assignment(value);
 
-        if append {
+        if mode == AssignmentMode::Append {
             match (&self.value, &value) {
                 // If we're appending an array to a declared-but-unset variable
                 // (or appending anything to a declared-but-unset array), then
@@ -314,13 +311,19 @@ impl ShellVariable {
                     ),
                     _,
                 ) => {
-                    self.assign(ShellValueLiteral::Array(ArrayLiteral(vec![])), false)?;
+                    self.assign(
+                        ShellValueLiteral::Array(ArrayLiteral(vec![])),
+                        AssignmentMode::Replace,
+                    )?;
                 }
                 // If we're appending a scalar to a declared-but-unset variable,
                 // then start with the empty string. This will result in the
                 // right thing happening, even in treat-as-integer cases.
                 (ShellValue::Unset(_), ShellValueLiteral::Scalar(_)) => {
-                    self.assign(ShellValueLiteral::Scalar(String::new()), false)?;
+                    self.assign(
+                        ShellValueLiteral::Scalar(String::new()),
+                        AssignmentMode::Replace,
+                    )?;
                 }
                 // If we're trying to append an array to a string, we first
                 // promote the string to be an array with the string being
@@ -344,7 +347,7 @@ impl ShellVariable {
                             base.push_str(int_value.to_string().as_str());
                         } else {
                             base.push_str(suffix.as_str());
-                            Self::apply_value_transforms(base, treat_as_int, update_transform);
+                            Self::apply_update_transform(base, update_transform);
                         }
                         Ok(())
                     }
@@ -355,7 +358,7 @@ impl ShellVariable {
                 },
                 ShellValue::IndexedArray(existing_values) => match value {
                     ShellValueLiteral::Scalar(new_value) => {
-                        self.assign_at_index(String::from("0"), new_value, append)
+                        self.assign_at_index(String::from("0"), new_value, mode)
                     }
                     ShellValueLiteral::Array(new_values) => {
                         ShellValue::update_indexed_array_from_literals(existing_values, new_values);
@@ -364,7 +367,7 @@ impl ShellVariable {
                 },
                 ShellValue::AssociativeArray(existing_values) => match value {
                     ShellValueLiteral::Scalar(new_value) => {
-                        self.assign_at_index(String::from("0"), new_value, append)
+                        self.assign_at_index(String::from("0"), new_value, mode)
                     }
                     ShellValueLiteral::Array(new_values) => {
                         ShellValue::update_associative_array_from_literals(
@@ -391,7 +394,7 @@ impl ShellVariable {
                         ShellValueUnsetType::AssociativeArray | ShellValueUnsetType::IndexedArray,
                     ),
                     ShellValueLiteral::Scalar(s),
-                ) => self.assign_at_index(String::from("0"), s, false),
+                ) => self.assign_at_index(String::from("0"), s, AssignmentMode::Replace),
 
                 // If we're updating an indexed array value with an array, then
                 // preserve the array type. We also default to using an indexed
@@ -452,8 +455,7 @@ impl ShellVariable {
     ///
     /// * `array_index` - The index at which to assign the value.
     /// * `value` - The value to assign to the variable at the given index.
-    /// * `append` - Whether or not to append the value to the preexisting value
-    ///   stored at the given index.
+    /// * `mode` - Whether the value replaces or extends the element's value.
     ///
     /// # Errors
     ///
@@ -466,11 +468,14 @@ impl ShellVariable {
         &mut self,
         array_index: String,
         value: String,
-        append: bool,
+        mode: AssignmentMode,
     ) -> Result<(), error::Error> {
         match &self.value {
             ShellValue::Unset(_) => {
-                self.assign(ShellValueLiteral::Array(ArrayLiteral(vec![])), false)?;
+                self.assign(
+                    ShellValueLiteral::Array(ArrayLiteral(vec![])),
+                    AssignmentMode::Replace,
+                )?;
             }
             ShellValue::String(_) => {
                 self.convert_to_indexed_array()?;
@@ -490,7 +495,7 @@ impl ShellVariable {
             ShellValue::IndexedArray(arr) => {
                 let key = get_key_for_indexed_array(arr, array_index.as_str())?;
 
-                if append {
+                if mode == AssignmentMode::Append {
                     let existing_value = arr.get(&key).map_or("", |v| v.as_str());
 
                     let mut new_value;
@@ -511,7 +516,7 @@ impl ShellVariable {
                 Ok(())
             }
             ShellValue::AssociativeArray(arr) => {
-                if append {
+                if mode == AssignmentMode::Append {
                     let existing_value = arr.get(array_index.as_str()).map_or("", |v| v.as_str());
 
                     let mut new_value;
@@ -558,34 +563,23 @@ impl ShellVariable {
     }
 
     fn convert_value_str_for_assignment(&self, mut s: String) -> String {
-        Self::apply_value_transforms(
-            &mut s,
-            self.is_treated_as_integer(),
-            self.get_update_transform(),
-        );
-
+        if self.is_treated_as_integer() {
+            return s.parse::<i64>().unwrap_or(0).to_string();
+        }
+        Self::apply_update_transform(&mut s, self.get_update_transform());
         s
     }
 
-    fn apply_value_transforms(
-        s: &mut String,
-        treat_as_int: bool,
-        update_transform: ShellVariableUpdateTransform,
-    ) {
-        if treat_as_int {
-            *s = (*s).parse::<i64>().unwrap_or(0).to_string();
-        } else {
-            match update_transform {
-                ShellVariableUpdateTransform::None => (),
-                ShellVariableUpdateTransform::Lowercase => *s = (*s).to_lowercase(),
-                ShellVariableUpdateTransform::Uppercase => *s = (*s).to_uppercase(),
-                ShellVariableUpdateTransform::Capitalize => {
-                    // This isn't really title-case; only the first character is
-                    // capitalized.
-                    *s = s.to_lowercase();
-                    if let Some(c) = s.chars().next() {
-                        s.replace_range(0..1, &c.to_uppercase().to_string());
-                    }
+    fn apply_update_transform(s: &mut String, update_transform: ShellVariableUpdateTransform) {
+        match update_transform {
+            ShellVariableUpdateTransform::None => (),
+            ShellVariableUpdateTransform::Lowercase => *s = (*s).to_lowercase(),
+            ShellVariableUpdateTransform::Uppercase => *s = (*s).to_uppercase(),
+            ShellVariableUpdateTransform::Capitalize => {
+                // Only the first character is capitalized, not each word's.
+                *s = s.to_lowercase();
+                if let Some(c) = s.chars().next() {
+                    s.replace_range(0..1, &c.to_uppercase().to_string());
                 }
             }
         }

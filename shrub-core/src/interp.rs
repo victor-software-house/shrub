@@ -19,7 +19,7 @@ use crate::results::{
 use crate::shell::Shell;
 use crate::traps::TrapSignal;
 use crate::variables::{
-    ArrayLiteral, ShellValue, ShellValueLiteral, ShellValueUnsetType, ShellVariable,
+    ArrayLiteral, AssignmentMode, ShellValue, ShellValueLiteral, ShellValueUnsetType, ShellVariable,
 };
 use crate::{
     ShellFd, error, expansion, extendedtests, extensions, ioutils, jobs, openfiles, sys, timing,
@@ -1091,7 +1091,7 @@ impl Execute for ast::ArithmeticCommand {
         shell: &mut Shell<impl extensions::ShellExtensions>,
         params: &ExecutionParameters,
     ) -> Result<ExecutionResult, error::Error> {
-        let value = self.expr.eval(shell, params, true).await?;
+        let value = self.expr.eval_traced(shell, params).await?;
         let result = if value != 0 {
             ExecutionResult::success()
         } else {
@@ -1113,14 +1113,14 @@ impl Execute for ast::ArithmeticForClauseCommand {
     ) -> Result<ExecutionResult, error::Error> {
         let mut result = ExecutionResult::success();
         if let Some(initializer) = &self.initializer {
-            initializer.eval(shell, params, true).await?;
+            initializer.eval_traced(shell, params).await?;
         }
 
         loop {
             if let Some(condition) = &self.condition {
                 // An empty condition (e.g., `for (( ; ; ))`) means "always
                 // true".
-                if !condition.value.is_empty() && condition.eval(shell, params, true).await? == 0 {
+                if !condition.value.is_empty() && condition.eval_traced(shell, params).await? == 0 {
                     break;
                 }
             }
@@ -1139,7 +1139,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
             }
 
             if let Some(updater) = &self.updater {
-                updater.eval(shell, params, true).await?;
+                updater.eval_traced(shell, params).await?;
             }
         }
 
@@ -1674,7 +1674,7 @@ async fn apply_assignment(
 
         if will_be_indexed_array {
             array_index = Some(
-                arithmetic::expand_and_eval(shell, params, idx.as_str(), false)
+                arithmetic::expand_and_eval(shell, params, idx.as_str())
                     .await?
                     .to_string(),
             );
@@ -1708,11 +1708,12 @@ async fn apply_assignment(
     let existing_value = shell
         .env_mut()
         .get_mut_using_policy(variable_name.as_str(), lookup);
+    let mode = if assignment.append { AssignmentMode::Append } else { AssignmentMode::Replace };
     if let Some(existing_value) = existing_value {
         if let Some(array_index) = array_index {
             match new_value {
                 ShellValueLiteral::Scalar(s) => {
-                    existing_value.assign_at_index(array_index, s, assignment.append)?;
+                    existing_value.assign_at_index(array_index, s, mode)?;
                 }
                 ShellValueLiteral::Array(_) => {
                     return error::unimp("replacing an array item with an array");
@@ -1726,7 +1727,7 @@ async fn apply_assignment(
                 export = true;
             }
 
-            existing_value.assign(new_value, assignment.append)?;
+            existing_value.assign(new_value, mode)?;
         }
 
         if export {
@@ -1759,7 +1760,7 @@ async fn apply_assignment(
                 let s = match shell.env().get(variable_name.as_str()) {
                     Some((_, visible)) if assignment.append => {
                         let mut appended = visible.clone();
-                        appended.assign(ShellValueLiteral::Scalar(s), true)?;
+                        appended.assign(ShellValueLiteral::Scalar(s), AssignmentMode::Append)?;
                         appended.value().to_cow_str(shell).into_owned()
                     }
                     _ => s,

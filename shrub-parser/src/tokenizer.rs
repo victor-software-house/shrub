@@ -8,7 +8,11 @@ use utf8_chars::BufReadCharsExt;
 use crate::{SourcePosition, SourceSpan};
 
 mod char_reader;
+mod here_tag;
+mod quoting;
 use char_reader::CharReader;
+use here_tag::LineEnd;
+use quoting::Quoting;
 
 #[derive(Clone, Debug)]
 pub(crate) enum TokenEndReason {
@@ -1184,14 +1188,12 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
 
     /// Consumes a `$` or backquote (`c`, the next char) and whatever expansion
     /// it begins (e.g., `$(...)`, `${...}`, `` `...` ``), appending all of
-    /// it to `state`'s token. `in_double_quotes` says whether `c` is inside
-    /// double quotes, which `state` doesn't always track (e.g., within an
-    /// extglob pattern).
+    /// it to `state`'s token. `quoting` is the quoting `c` appears in.
     fn consume_dollar_or_backquote(
         &mut self,
         state: &mut TokenParseState,
         c: char,
-        in_double_quotes: bool,
+        quoting: Quoting,
     ) -> Result<(), TokenizerError> {
         if c == '$' {
             // Consume the '$' so we can peek beyond.
@@ -1256,7 +1258,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                 }
 
                 // `$'...'` is ANSI-C quoting, but only outside double quotes.
-                Some('\'') if !in_double_quotes => {
+                Some('\'') if quoting == Quoting::Unquoted => {
                     state.append_char('$');
                     state.quote_mode = QuoteMode::AnsiC(self.cross_state.cursor.clone());
                     self.consume_char()?;
@@ -1417,7 +1419,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                     // tag would "match" on every pass
                     // without making progress, looping forever.
                     if matches!(self.cross_state.frame.here_state, HereState::InHereDocs)
-                        && self.remove_here_end_tag(&mut state, &mut result, false)?
+                        && self.remove_here_end_tag(&mut state, &mut result, LineEnd::EndOfInput)?
                     {
                         // If we hit end tag without a trailing newline, try to
                         // get next token.
@@ -1471,7 +1473,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                     // See if this was a newline character following the
                     // terminating here tag.
                     if c == '\n' {
-                        self.remove_here_end_tag(&mut state, &mut result, true)?;
+                        self.remove_here_end_tag(&mut state, &mut result, LineEnd::Newline)?;
                     } else if c == '\\'
                         && self
                             .cross_state
@@ -1618,8 +1620,8 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                 && (c == '$' || c == '`')
             {
                 // TODO(tokenizer): handle quoted $ or ` in a double quote
-                let in_double_quotes = matches!(state.quote_mode, QuoteMode::Double(_));
-                self.consume_dollar_or_backquote(&mut state, c, in_double_quotes)?;
+                let quoting = Quoting::of(&state.quote_mode);
+                self.consume_dollar_or_backquote(&mut state, c, quoting)?;
             }
             //
             // [Extension]
@@ -1675,12 +1677,9 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                         // never taken as starting `$'..
                         // .'`, which would set `state`'s quote mode rather than
                         // this loop's own `quote`.
-                        let in_double_quotes = quote.is_some();
-                        self.consume_dollar_or_backquote(
-                            &mut state,
-                            extglob_char,
-                            in_double_quotes,
-                        )?;
+                        let quoting =
+                            if quote.is_some() { Quoting::DoubleQuoted } else { Quoting::Unquoted };
+                        self.consume_dollar_or_backquote(&mut state, extglob_char, quoting)?;
                         continue;
                     }
 
@@ -1810,7 +1809,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
         &mut self,
         state: &mut TokenParseState,
         result: &mut Option<TokenizeResult>,
-        ends_with_newline: bool,
+        line_end: LineEnd,
     ) -> Result<bool, TokenizerError> {
         // Bail immediately if we don't even have a *starting* here tag.
         if self.cross_state.frame.current_here_tags.is_empty() {
@@ -1825,12 +1824,11 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
             next_here_tag.tag.as_str().into()
         };
 
-        let tag_str = if ends_with_newline {
-            tag_str.as_ref()
-        } else {
-            tag_str
+        let tag_str = match line_end {
+            LineEnd::Newline => tag_str.as_ref(),
+            LineEnd::EndOfInput => tag_str
                 .strip_suffix('\n')
-                .unwrap_or_else(|| tag_str.as_ref())
+                .unwrap_or_else(|| tag_str.as_ref()),
         };
 
         // At the end of input, the tag's line may lack its newline (`cat

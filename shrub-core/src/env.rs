@@ -5,7 +5,7 @@ use std::collections::{HashMap, hash_map};
 use std::fmt;
 use std::fmt::{Display, Formatter};
 
-use crate::variables::{self, ShellValue, ShellValueUnsetType, ShellVariable};
+use crate::variables::{self, AssignmentMode, ShellValue, ShellValueUnsetType, ShellVariable};
 use crate::{Shell, error, extensions};
 
 /// Represents the policy for looking up variables in a shell environment.
@@ -414,14 +414,14 @@ impl ShellEnvironment {
 
         let auto_export = self.export_variables_on_modification;
         if let Some(var) = self.get_mut_using_policy(&name, lookup_policy) {
-            var.assign(value, false)?;
+            var.assign(value, AssignmentMode::Replace)?;
             if auto_export {
                 var.export();
             }
             updater(var)
         } else {
             let mut var = ShellVariable::new(ShellValue::Unset(ShellValueUnsetType::Untyped));
-            var.assign(value, false)?;
+            var.assign(value, AssignmentMode::Replace)?;
             if auto_export {
                 var.export();
             }
@@ -463,7 +463,7 @@ impl ShellEnvironment {
         let name = name.into();
 
         if let Some(var) = self.get_mut_using_policy(&name, lookup_policy) {
-            var.assign_at_index(index, value, false)?;
+            var.assign_at_index(index, value, AssignmentMode::Replace)?;
             updater(var)
         } else {
             let mut var = ShellVariable::new(ShellValue::Unset(ShellValueUnsetType::Untyped));
@@ -472,7 +472,7 @@ impl ShellEnvironment {
                     Some(index),
                     value,
                 )])),
-                false,
+                AssignmentMode::Replace,
             )?;
             updater(&mut var)?;
 
