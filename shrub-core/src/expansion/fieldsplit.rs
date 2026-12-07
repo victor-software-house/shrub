@@ -169,8 +169,18 @@ mod tests {
         ExpansionPiece::UnquotedLiteral(text.into())
     }
 
-    const fn e(has_following: bool) -> ExpansionPiece {
-        ExpansionPiece::EmptyListElement { has_following }
+    /// An empty list element that another element follows.
+    const fn e_followed() -> ExpansionPiece {
+        ExpansionPiece::EmptyListElement {
+            has_following: true,
+        }
+    }
+
+    /// An empty list element that ends its list.
+    const fn e_last() -> ExpansionPiece {
+        ExpansionPiece::EmptyListElement {
+            has_following: false,
+        }
     }
 
     fn split(ifs: &str, fields: Pieces) -> Pieces {
@@ -303,15 +313,15 @@ mod tests {
     #[test]
     fn preserves_non_trailing_empty_list_elements_with_hard_ifs() {
         assert_eq!(
-            split(":", vec![vec![e(true)], vec![s("2")]]),
+            split(":", vec![vec![e_followed()], vec![s("2")]]),
             vec![vec![], vec![s("2")]]
         );
         assert_eq!(
-            split(":", vec![vec![s("2")], vec![e(false)]]),
+            split(":", vec![vec![s("2")], vec![e_last()]]),
             vec![vec![s("2")]]
         );
         assert_eq!(
-            split(" ", vec![vec![e(true)], vec![s("2")]]),
+            split(" ", vec![vec![e_followed()], vec![s("2")]]),
             vec![vec![s("2")]]
         );
     }

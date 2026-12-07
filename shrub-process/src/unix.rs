@@ -116,6 +116,10 @@ pub(crate) fn command(request: &mut Spawn) -> Result<Command, Error> {
 }
 
 /// Spawns `command` on tokio's process driver.
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "the parameter is the value of the request's kill-on-drop setting, passed on to tokio"
+)]
 pub(crate) fn spawn(command: Command, kill_on_drop: bool) -> io::Result<Child> {
     let mut command = process::Command::from(command);
     command.kill_on_drop(kill_on_drop);

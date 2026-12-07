@@ -3,22 +3,23 @@
 
 #![cfg(target_os = "linux")]
 #![cfg(test)]
-#![expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 
-use anyhow::Result;
-use shrub_core::history::{History, Item};
+use shrub_core::history::{FlushOptions, History, Item};
 
 /// A flush that fails leaves the items it was to write unsaved, so a later one
 /// retries them rather than losing them (e.g. after a full disk).
 #[test]
-fn failed_flush_leaves_items_unsaved() -> Result<()> {
+fn failed_flush_leaves_items_unsaved() {
     let mut history = History::default();
     for line in ["a", "b", "c"] {
-        history.add(Item::new(line))?;
+        history.add(Item::new(line));
     }
 
-    assert!(history.flush("/dev/full", true, true, false).is_err());
+    let options = FlushOptions {
+        append: true,
+        unsaved_items_only: true,
+        write_timestamps: false,
+    };
+    assert!(history.flush("/dev/full", options).is_err());
     assert!(history.iter().all(|item| item.dirty));
-
-    Ok(())
 }

@@ -4,6 +4,7 @@ use clap::Parser;
 use itertools::Itertools;
 use shrub_core::env::{EnvironmentLookup, EnvironmentScope};
 use shrub_core::parser::ast;
+use shrub_core::variables::AssignmentMode;
 use shrub_core::{ExecutionExitCode, ExecutionResult, builtins, variables};
 
 /// Add or update exported shell variables.
@@ -123,7 +124,7 @@ impl ExportCommand {
                 if assignment.append
                     && let Some((_, variable)) = context.shell.env_mut().get_mut(name)
                 {
-                    variable.assign(value, true)?;
+                    variable.assign(value, AssignmentMode::Append)?;
                     if self.unexport {
                         variable.unexport();
                     } else {

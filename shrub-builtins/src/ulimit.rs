@@ -94,6 +94,15 @@ impl Resource {
     }
 }
 
+/// Which of a resource's two limits `ulimit` reads or sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Limit {
+    /// The soft limit, which the kernel enforces.
+    Soft,
+    /// The hard limit, the ceiling for the soft limit.
+    Hard,
+}
+
 #[derive(Clone, Copy)]
 struct ResourceDescription {
     resource: Resource,
@@ -252,9 +261,12 @@ impl ResourceDescription {
         unit: Unit::Number,
     };
 
-    fn get(&self, hard: bool) -> io::Result<String> {
+    fn get(&self, limit: Limit) -> io::Result<String> {
         let (soft_limit, hard_limit) = self.resource.get()?;
-        let val = if hard { hard_limit } else { soft_limit };
+        let val = match limit {
+            Limit::Soft => soft_limit,
+            Limit::Hard => hard_limit,
+        };
 
         if val == rlimit::INFINITY {
             Ok("unlimited".into())
@@ -263,7 +275,7 @@ impl ResourceDescription {
         }
     }
 
-    fn set(&self, set_hard: bool, value: LimitValue) -> io::Result<()> {
+    fn set(&self, limit: Limit, value: LimitValue) -> io::Result<()> {
         let (soft, hard) = self.resource.get()?;
         let value = match value {
             LimitValue::Soft => soft,
@@ -273,10 +285,9 @@ impl ResourceDescription {
             LimitValue::Unset => return Ok(()),
         };
 
-        if set_hard {
-            self.resource.set(soft, value)
-        } else {
-            self.resource.set(value, hard)
+        match limit {
+            Limit::Soft => self.resource.set(value, hard),
+            Limit::Hard => self.resource.set(soft, value),
         }
     }
 
@@ -284,7 +295,7 @@ impl ResourceDescription {
     fn print(
         &self,
         context: &shrub_core::ExecutionContext<'_, impl shrub_core::ShellExtensions>,
-        hard: bool,
+        limit: Limit,
     ) -> io::Result<()> {
         if !self.resource.is_supported() {
             return Ok(());
@@ -298,7 +309,7 @@ impl ResourceDescription {
             Unit::Number => format!("(-{})", self.short),
             Unit::Seconds => format!("(seconds, -{})", self.short),
         };
-        let resource = self.get(hard).unwrap_or_else(|e| format!("{e}"));
+        let resource = self.get(limit).unwrap_or_else(|e| format!("{e}"));
         writeln!(
             context.stdout(),
             "{:<26}{:>16} {}",
@@ -482,15 +493,16 @@ impl builtins::Command for ULimitCommand {
             }
         }
 
+        let limit = if self.hard { Limit::Hard } else { Limit::Soft };
         for (resource, value) in resources_to_set {
-            resource.set(self.hard, value)?;
+            resource.set(limit, value)?;
         }
 
         if resources_to_get.len() == 1 {
-            writeln!(context.stdout(), "{}", resources_to_get[0].get(self.hard)?)?;
+            writeln!(context.stdout(), "{}", resources_to_get[0].get(limit)?)?;
         } else {
             for resource in resources_to_get {
-                resource.print(&context, self.hard)?;
+                resource.print(&context, limit)?;
             }
         }
 

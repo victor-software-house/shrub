@@ -178,7 +178,7 @@ pub enum ExecutionExitCode {
 impl ExecutionExitCode {
     /// Returns whether the exit code indicates success.
     #[must_use]
-    pub const fn is_success(&self) -> bool {
+    pub const fn is_success(self) -> bool {
         matches!(self, Self::Success)
     }
 }

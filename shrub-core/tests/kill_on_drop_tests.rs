@@ -56,6 +56,10 @@ fn poll_until(mut condition: impl FnMut() -> bool) -> bool {
 /// Builds a shell with the option set as requested, backgrounds a long-running
 /// external child, tears the whole runtime down, and returns the child's pid so
 /// the caller can check whether it survived.
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "the parameter is the value of the kill_external_commands_on_drop setting"
+)]
 fn spawn_child_then_tear_down(kill_on_drop: bool) -> Result<u32> {
     let suite = suite!();
     let dir = suite.scenario("pid");

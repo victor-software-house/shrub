@@ -261,12 +261,20 @@ pub const fn try_open_special_file(_path: &Path) -> Option<Result<File, io::Erro
 
 /// Returns the path to the system-wide shell profile script.
 #[must_use]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the twins in `sys/windows/fs.rs` and `sys/wasm/fs.rs` return `None`"
+)]
 pub fn get_system_profile_path() -> Option<&'static Path> {
     Some(Path::new("/etc/profile"))
 }
 
 /// Returns the path to the system-wide shell rc script.
 #[must_use]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the twins in `sys/windows/fs.rs` and `sys/wasm/fs.rs` return `None`"
+)]
 pub fn get_system_rc_path() -> Option<&'static Path> {
     Some(Path::new("/etc/bash.bashrc"))
 }

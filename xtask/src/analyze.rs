@@ -10,6 +10,8 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use xshell::{Shell, cmd};
 
+use crate::common::Verbosity;
+
 /// Run analysis and comparison tools.
 #[derive(Parser)]
 pub(crate) enum AnalyzeCommand {
@@ -40,12 +42,12 @@ pub(crate) struct PublicApiArgs {
 }
 
 /// Run an analysis command.
-pub(crate) fn run(cmd: &AnalyzeCommand, verbose: bool) -> Result<()> {
+pub(crate) fn run(cmd: &AnalyzeCommand, verbosity: Verbosity) -> Result<()> {
     let sh = Shell::new()?;
 
     match cmd {
-        AnalyzeCommand::Bench(args) => run_bench(&sh, args, verbose),
-        AnalyzeCommand::PublicApi(args) => run_public_api(&sh, args, verbose),
+        AnalyzeCommand::Bench(args) => run_bench(&sh, args, verbosity),
+        AnalyzeCommand::PublicApi(args) => run_public_api(&sh, args, verbosity),
     }
 }
 
@@ -54,12 +56,12 @@ pub(crate) fn run(cmd: &AnalyzeCommand, verbose: bool) -> Result<()> {
 /// When an output file is specified, benchmarks are run with `--output-format
 /// bencher` to produce machine-readable output suitable for CI comparison
 /// tools.
-fn run_bench(sh: &Shell, args: &BenchArgs, verbose: bool) -> Result<()> {
+fn run_bench(sh: &Shell, args: &BenchArgs, verbosity: Verbosity) -> Result<()> {
     eprintln!("Running benchmarks...");
 
     if let Some(output) = &args.output {
         // Run with output capture to file using tee
-        if verbose {
+        if verbosity == Verbosity::Verbose {
             eprintln!("Running: cargo bench --workspace --benches -- --output-format bencher");
         }
         let bench_output = cmd!(
@@ -75,7 +77,7 @@ fn run_bench(sh: &Shell, args: &BenchArgs, verbose: bool) -> Result<()> {
         println!("{bench_output}");
     } else {
         // Run without file output
-        if verbose {
+        if verbosity == Verbosity::Verbose {
             eprintln!("Running: cargo bench --workspace --benches");
         }
         cmd!(sh, "cargo bench --workspace --benches")
@@ -92,11 +94,11 @@ fn run_bench(sh: &Shell, args: &BenchArgs, verbose: bool) -> Result<()> {
 /// This uses `cargo-public-api` to generate diffs for each library crate,
 /// then formats them into markdown reports using a Python script.
 /// Requires nightly Rust and `cargo-public-api` to be installed.
-fn run_public_api(sh: &Shell, args: &PublicApiArgs, verbose: bool) -> Result<()> {
+fn run_public_api(sh: &Shell, args: &PublicApiArgs, verbosity: Verbosity) -> Result<()> {
     eprintln!("Analyzing public API against {}...", args.base);
 
     // Ensure cargo-public-api is available
-    if verbose {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Running: cargo +nightly public-api --version");
     }
     cmd!(sh, "cargo +nightly public-api --version")
@@ -111,7 +113,7 @@ fn run_public_api(sh: &Shell, args: &PublicApiArgs, verbose: bool) -> Result<()>
     sh.create_dir(&reports_dir)?;
 
     // Get list of library crates
-    if verbose {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Running: ./scripts/enum-lib-crates.sh");
     }
     let crates_output = cmd!(sh, "./scripts/enum-lib-crates.sh")
@@ -145,7 +147,7 @@ fn run_public_api(sh: &Shell, args: &PublicApiArgs, verbose: bool) -> Result<()>
         // traits, etc.) to focus on the most important public API
         // changes. We use ignore_status() because diff returns non-zero
         // if there are differences.
-        if verbose {
+        if verbosity == Verbosity::Verbose {
             eprintln!("Running: cargo +nightly public-api diff -sss -p {crate_name} {base}..HEAD");
         }
         let diff_result = cmd!(
@@ -160,7 +162,7 @@ fn run_public_api(sh: &Shell, args: &PublicApiArgs, verbose: bool) -> Result<()>
                 sh.write_file(&diff_file, &diff_output)?;
 
                 // Format the report using the Python script
-                if verbose {
+                if verbosity == Verbosity::Verbose {
                     eprintln!(
                         "Running: ./scripts/format-api-diff-report.py {diff_path} -p {crate_name}"
                     );

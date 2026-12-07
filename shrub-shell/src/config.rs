@@ -113,6 +113,10 @@ impl Config {
 /// and "not provided" (both result in `false`), we use a heuristic:
 /// - If the CLI value differs from the default, the user explicitly provided it
 /// - Otherwise, use the config value if present, or fall back to the default
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "the parameters are the command-line value, the command-line default and the configuration file's value of one on/off setting"
+)]
 const fn merge_bool_setting(
     cli_value: bool,
     cli_default: bool,
@@ -247,11 +251,22 @@ pub fn load_from_path(path: &Path) -> ConfigLoadResult {
     }
 }
 
+/// Whether [`load_config`] reads a configuration file at all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigLoadBehavior {
+    /// Read the configuration file at the explicit path, or else at the
+    /// default path.
+    Load,
+    /// Read no configuration file and return the defaults, as `--no-config`
+    /// asks.
+    Skip,
+}
+
 /// Loads configuration based on the provided options.
 ///
 /// # Arguments
 ///
-/// * `disabled` - If true, skip loading and return defaults
+/// * `behavior` - Whether to read a configuration file at all
 /// * `explicit_path` - If provided, use this path instead of the default
 ///
 /// # Returns
@@ -261,8 +276,8 @@ pub fn load_from_path(path: &Path) -> ConfigLoadResult {
 /// will have `explicit_path: true` to indicate that the error should be treated
 /// as fatal.
 #[must_use]
-pub fn load_config(disabled: bool, explicit_path: Option<&Path>) -> ConfigLoadResult {
-    if disabled {
+pub fn load_config(behavior: ConfigLoadBehavior, explicit_path: Option<&Path>) -> ConfigLoadResult {
+    if behavior == ConfigLoadBehavior::Skip {
         return ConfigLoadResult::default();
     }
 
@@ -363,7 +378,7 @@ mod tests {
 
     #[test]
     fn load_config_disabled() {
-        let result = load_config(true, None);
+        let result = load_config(ConfigLoadBehavior::Skip, None);
         assert!(result.path.is_none());
         assert!(result.error.is_none());
     }
@@ -372,7 +387,7 @@ mod tests {
     fn load_config_nonexistent_default() {
         // When using default path and file doesn't exist, should return
         // defaults without error
-        let result = load_config(false, None);
+        let result = load_config(ConfigLoadBehavior::Load, None);
         // We may or may not get a path depending on platform, but shouldn't
         // error
         assert!(result.error.is_none());
@@ -381,7 +396,7 @@ mod tests {
     #[test]
     fn load_config_nonexistent_explicit() {
         let path = Path::new("/nonexistent/path/to/config.toml");
-        let result = load_config(false, Some(path));
+        let result = load_config(ConfigLoadBehavior::Load, Some(path));
         assert!(result.error.is_some());
         assert!(matches!(result.error, Some(ConfigLoadError::Io(_))));
     }

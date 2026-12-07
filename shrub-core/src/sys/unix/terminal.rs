@@ -102,12 +102,20 @@ impl Config {
 
 /// Get the process ID of this process's parent.
 #[must_use]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the twin in `sys/stubs/terminal.rs`, used on Windows and WebAssembly, returns `None`"
+)]
 pub fn get_parent_process_id() -> Option<sys::process::ProcessId> {
     Some(unistd::getppid().as_raw())
 }
 
 /// Get the process group ID for this process's process group.
 #[must_use]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the twin in `sys/stubs/terminal.rs`, used on Windows and WebAssembly, returns `None`"
+)]
 pub fn get_process_group_id() -> Option<sys::process::ProcessId> {
     Some(unistd::getpgrp().as_raw())
 }

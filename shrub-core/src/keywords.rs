@@ -25,11 +25,22 @@ const KEYWORDS: [(&str, bool); 22] = [
     ("coproc", false),
 ];
 
-/// Returns the reserved words, in bash's order; in sh mode, only those reserved
-/// there.
-pub(crate) fn keywords(sh_mode: bool) -> impl Iterator<Item = &'static str> {
+/// Which shell's reserved words [`keywords`] lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReservedWords {
+    /// All of bash's.
+    Bash,
+    /// Only those sh reserves too, as in sh mode.
+    Sh,
+}
+
+/// Returns the reserved words `words` names, in bash's order.
+pub(crate) fn keywords(words: ReservedWords) -> impl Iterator<Item = &'static str> {
     KEYWORDS
         .iter()
-        .filter(move |(_, in_sh_mode)| *in_sh_mode || !sh_mode)
+        .filter(move |(_, in_sh_mode)| match words {
+            ReservedWords::Bash => true,
+            ReservedWords::Sh => *in_sh_mode,
+        })
         .map(|(keyword, _)| *keyword)
 }

@@ -212,15 +212,21 @@ async fn run_async(
     args: CommandLineArgs,
 ) -> Result<u8, shrub_interactive::ShellError> {
     // Initializing tracing.
-    let mut event_config = TRACE_EVENT_CONFIG.lock().await;
-    *event_config = Some(events::TraceEventConfig::init(
-        &args.enabled_debug_events,
-        &args.disabled_events,
-    ));
-    drop(event_config);
+    {
+        let mut event_config = TRACE_EVENT_CONFIG.lock().await;
+        *event_config = Some(events::TraceEventConfig::init(
+            &args.enabled_debug_events,
+            &args.disabled_events,
+        ));
+    }
 
     // Load configuration file.
-    let file_config = config::load_config(args.no_config, args.config_file.as_deref())
+    let config_behavior = if args.no_config {
+        config::ConfigLoadBehavior::Skip
+    } else {
+        config::ConfigLoadBehavior::Load
+    };
+    let file_config = config::load_config(config_behavior, args.config_file.as_deref())
         .into_config_or_log()
         .map_err(|e| shrub_interactive::ShellError::IoError(io::Error::other(e)))?;
 
@@ -248,7 +254,7 @@ async fn run_async(
         #[cfg(reedline_backend)]
         InputBackendType::Reedline => {
             let mut input_backend =
-                shrub_interactive::ReedlineInputBackend::new(&ui_options, &shell)?;
+                shrub_interactive::ReedlineInputBackend::new(&ui_options, &shell);
             run_in_shell(&shell, args, &mut input_backend, &ui_options).await
         }
         #[cfg(not(reedline_backend))]
@@ -257,9 +263,7 @@ async fn run_async(
         #[cfg(basic_backend)]
         InputBackendType::Basic => {
             let mut input_backend = shrub_interactive::VtInputBackend::default().with_basic_style();
-            let mut locked_shell = shell.lock().await;
-            input_backend.install_key_bindings(&mut locked_shell);
-            drop(locked_shell);
+            input_backend.install_key_bindings(&mut *shell.lock().await);
             run_in_shell(&shell, args, &mut input_backend, &ui_options).await
         }
         #[cfg(not(basic_backend))]
@@ -276,9 +280,7 @@ async fn run_async(
         #[cfg(vt_backend)]
         InputBackendType::Vt => {
             let mut input_backend = shrub_interactive::VtInputBackend::default();
-            let mut locked_shell = shell.lock().await;
-            input_backend.install_key_bindings(&mut locked_shell);
-            drop(locked_shell);
+            input_backend.install_key_bindings(&mut *shell.lock().await);
             run_in_shell(&shell, args, &mut input_backend, &ui_options).await
         }
         #[cfg(not(vt_backend))]
@@ -288,7 +290,7 @@ async fn run_async(
     // Display any error that percolated up.
     let exit_code = match result {
         Ok(code) => code,
-        Err(shrub_interactive::ShellError::ShellError(e)) => {
+        Err(shrub_interactive::ShellError::Shell(e)) => {
             let shell = shell.lock().await;
             let mut stderr = shell.stderr();
             let _ = shell.display_error(&mut stderr, &e);
@@ -313,6 +315,10 @@ async fn run_async(
 /// * `args` - The parsed command-line arguments.
 /// * `input_backend` - The input backend to use.
 /// * `ui_options` - The user interface options to use.
+#[expect(
+    clippy::await_holding_invalid_type,
+    reason = "the shell stays locked while it runs the `-c` command or the script, so that no other command runs in it until that ends"
+)]
 async fn run_in_shell(
     shell_ref: &shrub_interactive::ShellRef<impl shrub_core::ShellExtensions>,
     args: CommandLineArgs,
@@ -371,6 +377,10 @@ async fn run_in_shell(
 ///
 /// * `shell_ref` - A reference to the shell to initialize.
 /// * `args` - The parsed command-line arguments.
+#[expect(
+    clippy::await_holding_invalid_type,
+    reason = "the shell stays locked while it runs the profile and rc files, so that no other command runs in it until they end"
+)]
 async fn initialize_shell(
     shell_ref: &shrub_interactive::ShellRef<impl shrub_core::ShellExtensions>,
     args: &CommandLineArgs,
@@ -616,7 +626,23 @@ const fn is_input_backend_available(backend: InputBackendType) -> bool {
 }
 
 fn get_default_input_backend_type(args: &CommandLineArgs) -> InputBackendType {
-    default_input_backend_type(io::stdin().is_terminal() && args.will_read_commands_from_stdin())
+    let input = if io::stdin().is_terminal() && args.will_read_commands_from_stdin() {
+        CommandInput::Typed
+    } else {
+        CommandInput::Scripted
+    };
+    default_input_backend_type(input)
+}
+
+/// Where the shell's commands come from, as far as choosing an input backend
+/// goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CommandInput {
+    /// Commands are typed at a terminal.
+    Typed,
+    /// Commands come from a script, a `-c` string, or input that isn't a
+    /// terminal.
+    Scripted,
 }
 
 /// Returns the input backend to use if none is requested: the first this build
@@ -625,16 +651,15 @@ fn get_default_input_backend_type(args: &CommandLineArgs) -> InputBackendType {
 ///
 /// # Arguments
 ///
-/// * `at_terminal` - Whether commands are typed at a terminal.
-fn default_input_backend_type(at_terminal: bool) -> InputBackendType {
+/// * `input` - Where the shell's commands come from.
+fn default_input_backend_type(input: CommandInput) -> InputBackendType {
     use InputBackendType as B;
 
     // If stdin isn't a terminal, then `reedline` doesn't do the right thing
     // (reference: https://github.com/nushell/reedline/issues/509), so it comes last.
-    let preferred = if at_terminal {
-        [B::Reedline, B::Vt, B::Basic, B::Minimal]
-    } else {
-        [B::Minimal, B::Vt, B::Basic, B::Reedline]
+    let preferred = match input {
+        CommandInput::Typed => [B::Reedline, B::Vt, B::Basic, B::Minimal],
+        CommandInput::Scripted => [B::Minimal, B::Vt, B::Basic, B::Reedline],
     };
 
     // Some backend is always offered (see the `compile_error!` above).
@@ -1008,8 +1033,8 @@ mod tests {
 
     #[test]
     fn defaults_to_an_available_input_backend() {
-        for at_terminal in [true, false] {
-            let backend = default_input_backend_type(at_terminal);
+        for input in [CommandInput::Typed, CommandInput::Scripted] {
+            let backend = default_input_backend_type(input);
             assert!(is_input_backend_available(backend), "{backend:?}");
         }
     }
@@ -1017,18 +1042,27 @@ mod tests {
     #[cfg(reedline_backend)]
     #[test]
     fn defaults_to_reedline_at_a_terminal() {
-        assert_eq!(default_input_backend_type(true), InputBackendType::Reedline);
+        assert_eq!(
+            default_input_backend_type(CommandInput::Typed),
+            InputBackendType::Reedline
+        );
     }
 
     #[cfg(all(not(reedline_backend), vt_backend))]
     #[test]
     fn defaults_to_vt_at_a_terminal_without_reedline() {
-        assert_eq!(default_input_backend_type(true), InputBackendType::Vt);
+        assert_eq!(
+            default_input_backend_type(CommandInput::Typed),
+            InputBackendType::Vt
+        );
     }
 
     #[cfg(minimal_backend)]
     #[test]
     fn defaults_to_minimal_away_from_a_terminal() {
-        assert_eq!(default_input_backend_type(false), InputBackendType::Minimal);
+        assert_eq!(
+            default_input_backend_type(CommandInput::Scripted),
+            InputBackendType::Minimal
+        );
     }
 }

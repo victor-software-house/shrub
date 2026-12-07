@@ -54,11 +54,12 @@ pub enum EvalError {
 /// Trait implemented by arithmetic expressions that can be evaluated.
 pub(crate) trait ExpandAndEvaluate {
     /// Evaluate the given expression, returning the resulting numeric value.
+    /// The evaluation is not traced: the expression is part of a larger
+    /// command or word.
     ///
     /// # Arguments
     ///
     /// * `shell` - The shell to use for evaluation.
-    /// * `trace_if_needed` - Whether to trace the evaluation.
     ///
     /// # Errors
     ///
@@ -72,7 +73,19 @@ pub(crate) trait ExpandAndEvaluate {
         &self,
         shell: &mut Shell<impl extensions::ShellExtensions>,
         params: &ExecutionParameters,
-        trace_if_needed: bool,
+    ) -> Result<i64, EvalError>;
+
+    /// Evaluate the given expression as a command of its own, such as `((
+    /// expr ))`: like [`Self::eval`], but when `set -x` is on it first traces
+    /// the expanded expression.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Self::eval`].
+    async fn eval_traced(
+        &self,
+        shell: &mut Shell<impl extensions::ShellExtensions>,
+        params: &ExecutionParameters,
     ) -> Result<i64, EvalError>;
 }
 
@@ -81,26 +94,59 @@ impl ExpandAndEvaluate for ast::UnexpandedArithmeticExpr {
         &self,
         shell: &mut Shell<impl extensions::ShellExtensions>,
         params: &ExecutionParameters,
-        trace_if_needed: bool,
     ) -> Result<i64, EvalError> {
-        expand_and_eval(shell, params, self.value.as_str(), trace_if_needed).await
+        expand_and_eval(shell, params, self.value.as_str()).await
+    }
+
+    async fn eval_traced(
+        &self,
+        shell: &mut Shell<impl extensions::ShellExtensions>,
+        params: &ExecutionParameters,
+    ) -> Result<i64, EvalError> {
+        expand_and_eval_traced(shell, params, self.value.as_str()).await
     }
 }
 
 /// Evaluate the given arithmetic expression, returning the resulting numeric
-/// value.
+/// value. The evaluation is not traced.
 ///
 /// # Arguments
 ///
 /// * `shell` - The shell to use for evaluation.
 /// * `expr` - The unexpanded arithmetic expression to evaluate.
-/// * `trace_if_needed` - Whether to trace the evaluation.
 pub(crate) async fn expand_and_eval(
     shell: &mut Shell<impl extensions::ShellExtensions>,
     params: &ExecutionParameters,
     expr: &str,
-    trace_if_needed: bool,
 ) -> Result<i64, EvalError> {
+    expand_and_parse(shell, params, expr).await?.eval(shell)
+}
+
+/// Like [`expand_and_eval`], for an expression that is a command of its own:
+/// when `set -x` is on, it first traces `(( expr ))` with the expanded
+/// expression.
+pub(crate) async fn expand_and_eval_traced(
+    shell: &mut Shell<impl extensions::ShellExtensions>,
+    params: &ExecutionParameters,
+    expr: &str,
+) -> Result<i64, EvalError> {
+    let expr = expand_and_parse(shell, params, expr).await?;
+
+    if shell.options().print_commands_and_arguments {
+        shell
+            .trace_command(params, std::format!("(( {expr} ))"))
+            .await;
+    }
+
+    expr.eval(shell)
+}
+
+/// Shell-expands the arithmetic expression `expr`, then parses the result.
+async fn expand_and_parse(
+    shell: &mut Shell<impl extensions::ShellExtensions>,
+    params: &ExecutionParameters,
+    expr: &str,
+) -> Result<ast::ArithmeticExpr, EvalError> {
     // Per documentation, first shell-expand it.
     let options = expansion::ExpanderOptions {
         tilde_expand: false,
@@ -111,18 +157,7 @@ pub(crate) async fn expand_and_eval(
         .map_err(|_e| EvalError::FailedToExpandExpression(expr.to_owned()))?;
 
     // Now parse.
-    let expr =
-        arithmetic::parse(&expanded_self).map_err(|_e| EvalError::ParseError(expanded_self))?;
-
-    // Trace if applicable.
-    if trace_if_needed && shell.options().print_commands_and_arguments {
-        shell
-            .trace_command(params, std::format!("(( {expr} ))"))
-            .await;
-    }
-
-    // Now evaluate.
-    expr.eval(shell)
+    arithmetic::parse(&expanded_self).map_err(|_e| EvalError::ParseError(expanded_self))
 }
 
 /// Trait implemented by evaluatable arithmetic expressions.
@@ -269,7 +304,7 @@ fn apply_unary_op(
         ast::UnaryOperator::UnaryPlus => Ok(operand_eval),
         ast::UnaryOperator::UnaryMinus => Ok(operand_eval.wrapping_neg()),
         ast::UnaryOperator::BitwiseNot => Ok(!operand_eval),
-        ast::UnaryOperator::LogicalNot => Ok(bool_to_i64(operand_eval == 0)),
+        ast::UnaryOperator::LogicalNot => Ok(i64::from(operand_eval == 0)),
     }
 }
 
@@ -288,20 +323,20 @@ fn apply_binary_op(
         ast::BinaryOperator::LogicalAnd => {
             let left = eval_expr_impl(left, shell, depth)?;
             if left == 0 {
-                return Ok(bool_to_i64(false));
+                return Ok(0);
             }
 
             let right = eval_expr_impl(right, shell, depth)?;
-            return Ok(bool_to_i64(right != 0));
+            return Ok(i64::from(right != 0));
         }
         ast::BinaryOperator::LogicalOr => {
             let left = eval_expr_impl(left, shell, depth)?;
             if left != 0 {
-                return Ok(bool_to_i64(true));
+                return Ok(1);
             }
 
             let right = eval_expr_impl(right, shell, depth)?;
-            return Ok(bool_to_i64(right != 0));
+            return Ok(i64::from(right != 0));
         }
         ast::BinaryOperator::Power
         | ast::BinaryOperator::Multiply
@@ -355,12 +390,12 @@ fn apply_binary_op(
             reason = "the shift count wraps to the operand width"
         )]
         ast::BinaryOperator::ShiftRight => Ok(left.wrapping_shr(right as u32)),
-        ast::BinaryOperator::LessThan => Ok(bool_to_i64(left < right)),
-        ast::BinaryOperator::LessThanOrEqualTo => Ok(bool_to_i64(left <= right)),
-        ast::BinaryOperator::GreaterThan => Ok(bool_to_i64(left > right)),
-        ast::BinaryOperator::GreaterThanOrEqualTo => Ok(bool_to_i64(left >= right)),
-        ast::BinaryOperator::Equals => Ok(bool_to_i64(left == right)),
-        ast::BinaryOperator::NotEquals => Ok(bool_to_i64(left != right)),
+        ast::BinaryOperator::LessThan => Ok(i64::from(left < right)),
+        ast::BinaryOperator::LessThanOrEqualTo => Ok(i64::from(left <= right)),
+        ast::BinaryOperator::GreaterThan => Ok(i64::from(left > right)),
+        ast::BinaryOperator::GreaterThanOrEqualTo => Ok(i64::from(left >= right)),
+        ast::BinaryOperator::Equals => Ok(i64::from(left == right)),
+        ast::BinaryOperator::NotEquals => Ok(i64::from(left != right)),
         ast::BinaryOperator::BitwiseAnd => Ok(left & right),
         ast::BinaryOperator::BitwiseXor => Ok(left ^ right),
         ast::BinaryOperator::BitwiseOr => Ok(left | right),
@@ -438,10 +473,6 @@ fn assign(
     }
 
     Ok(value)
-}
-
-const fn bool_to_i64(value: bool) -> i64 {
-    if value { 1 } else { 0 }
 }
 
 // N.B. We implement our own version of wrapping_pow that takes a 64-bit

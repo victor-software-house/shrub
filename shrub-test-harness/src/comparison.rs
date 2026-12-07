@@ -325,18 +325,28 @@ impl TestComparison {
     }
 }
 
-/// Compares two strings, optionally ignoring whitespace.
-pub(crate) fn output_matches(oracle: &str, test: &str, ignore_whitespace: bool) -> bool {
-    if ignore_whitespace {
-        #[expect(clippy::unwrap_used, reason = "the pattern is a valid regex")]
-        let whitespace_re = regex::Regex::new(r"\s+").unwrap();
+/// How an output comparison treats whitespace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WhitespaceComparison {
+    /// Whitespace must match character for character.
+    Exact,
+    /// Each run of whitespace counts as one space.
+    Collapsed,
+}
 
-        let cleaned_oracle = whitespace_re.replace_all(oracle, " ").to_string();
-        let cleaned_test = whitespace_re.replace_all(test, " ").to_string();
+/// Compares two strings, treating whitespace as `whitespace` says.
+pub(crate) fn output_matches(oracle: &str, test: &str, whitespace: WhitespaceComparison) -> bool {
+    match whitespace {
+        WhitespaceComparison::Collapsed => {
+            #[expect(clippy::unwrap_used, reason = "the pattern is a valid regex")]
+            let whitespace_re = regex::Regex::new(r"\s+").unwrap();
 
-        cleaned_oracle == cleaned_test
-    } else {
-        oracle == test
+            let cleaned_oracle = whitespace_re.replace_all(oracle, " ").to_string();
+            let cleaned_test = whitespace_re.replace_all(test, " ").to_string();
+
+            cleaned_oracle == cleaned_test
+        }
+        WhitespaceComparison::Exact => oracle == test,
     }
 }
 

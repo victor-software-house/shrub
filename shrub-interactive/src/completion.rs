@@ -62,7 +62,11 @@ pub(crate) async fn complete_async(
         }
     }
 
-    let completing_end_of_line = pos == line.len();
+    let cursor = if pos == line.len() {
+        CursorPosition::EndOfLine
+    } else {
+        CursorPosition::WithinLine
+    };
 
     // Deduplicate the candidates (retaining order), then postprocess them.
     completions.candidates = completions
@@ -75,13 +79,24 @@ pub(crate) async fn complete_async(
                 candidate,
                 &completions.options,
                 working_dir.as_ref(),
-                completing_end_of_line,
+                cursor,
                 quote_char,
             )
         })
         .collect();
 
     completions
+}
+
+/// Where the cursor is in the line being completed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CursorPosition {
+    /// The cursor is at the end of the line, so a completed word may take a
+    /// trailing space.
+    EndOfLine,
+    /// More text follows the cursor, so a completed word takes no trailing
+    /// space.
+    WithinLine,
 }
 
 #[cfg_attr(
@@ -92,7 +107,7 @@ fn postprocess_completion_candidate(
     mut candidate: String,
     options: &ProcessingOptions,
     working_dir: &Path,
-    completing_end_of_line: bool,
+    cursor: CursorPosition,
     quote_char: Option<char>,
 ) -> String {
     if options.treat_as_filenames {
@@ -127,7 +142,7 @@ fn postprocess_completion_candidate(
             candidate = escape::quote(&candidate, &options).to_string();
         }
     }
-    if completing_end_of_line
+    if cursor == CursorPosition::EndOfLine
         && !options.no_trailing_space_at_end_of_line
         && (!options.treat_as_filenames || !fs::ends_with_path_separator(&candidate))
     {
@@ -152,7 +167,7 @@ mod tests {
             candidate.to_owned(),
             &options,
             Path::new("/nonexistent"),
-            true,
+            CursorPosition::EndOfLine,
             None,
         )
     }

@@ -8,6 +8,7 @@ use normalize_path::NormalizePath as _;
 
 use crate::env::{EnvironmentLookup, EnvironmentScope};
 use crate::extensions::ShellExtensions;
+use crate::pathsearch::CaseSensitivity;
 use crate::sys::{self, users};
 use crate::{ExecutionParameters, ShellFd, error, openfiles, pathsearch, variables};
 
@@ -112,15 +113,16 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     /// # Arguments
     ///
     /// * `filename_prefix` - The prefix to match against executable filenames.
+    /// * `case` - Whether the prefix match tells letter case apart.
     pub fn find_executables_in_path_with_prefix(
         &self,
         filename_prefix: &str,
-        case_insensitive: bool,
+        case: CaseSensitivity,
     ) -> impl Iterator<Item = PathBuf> {
         let path_var = self.env.get_str("PATH", self).unwrap_or_default();
         let paths = sys::fs::split_paths(path_var.as_ref());
 
-        pathsearch::search_for_executable_with_prefix(paths, filename_prefix, case_insensitive)
+        pathsearch::search_for_executable_with_prefix(paths, filename_prefix, case)
     }
 
     /// Determines whether the given filename is the name of an executable in

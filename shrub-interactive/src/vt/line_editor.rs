@@ -80,10 +80,19 @@ pub(crate) struct KillBuffer {
     pub chained: bool,
 }
 
+/// Which way from the cursor a kill command deleted text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KillDirection {
+    /// The text was before the cursor, so it goes in front of what was killed
+    /// before.
+    Backward,
+    /// The text was after the cursor, so it goes after what was killed before.
+    Forward,
+}
+
 impl KillBuffer {
-    /// Keeps `killed`, which was deleted before the cursor if `backward`, or
-    /// after it otherwise.
-    fn kill(&mut self, killed: &str, backward: bool) {
+    /// Keeps `killed`, which was deleted from the cursor in `direction`.
+    fn kill(&mut self, killed: &str, direction: KillDirection) {
         // Killing nothing keeps what was killed before.
         if killed.is_empty() {
             return;
@@ -91,10 +100,9 @@ impl KillBuffer {
         if !self.chained {
             self.text.clear();
         }
-        if backward {
-            self.text.insert_str(0, killed);
-        } else {
-            self.text.push_str(killed);
+        match direction {
+            KillDirection::Backward => self.text.insert_str(0, killed),
+            KillDirection::Forward => self.text.push_str(killed),
         }
     }
 }
@@ -288,11 +296,11 @@ impl<'a> LineEditor<'a> {
             F::ForwardWord => b.word_right(),
             F::BackwardDeleteChar => b.backspace(),
             F::DeleteChar => b.delete(),
-            F::KillLine => kills.kill(&b.kill_to_end(), false),
-            F::UnixLineDiscard => kills.kill(&b.kill_to_start(), true),
-            F::UnixWordRubout => kills.kill(&b.kill_big_word_before(), true),
-            F::BackwardKillWord => kills.kill(&b.kill_word_before(), true),
-            F::KillWord => kills.kill(&b.kill_word_after(), false),
+            F::KillLine => kills.kill(&b.kill_to_end(), KillDirection::Forward),
+            F::UnixLineDiscard => kills.kill(&b.kill_to_start(), KillDirection::Backward),
+            F::UnixWordRubout => kills.kill(&b.kill_big_word_before(), KillDirection::Backward),
+            F::BackwardKillWord => kills.kill(&b.kill_word_before(), KillDirection::Backward),
+            F::KillWord => kills.kill(&b.kill_word_after(), KillDirection::Forward),
             F::Yank => b.insert(&kills.text),
             F::TransposeChars => b.transpose(),
             F::PreviousHistory => self.history_previous(history, out)?,

@@ -616,7 +616,7 @@ fn get_funcname_value(shell: &dyn ShellState) -> ShellValue {
         // stack
         stack
             .iter()
-            .filter_map(|frame| match &frame.frame_type {
+            .filter_map(|frame| match &frame.origin {
                 FrameType::Function(func) => Some(func.function_name.as_str()),
                 FrameType::Script(script) => {
                     // Only include sourced scripts, not run scripts
@@ -643,7 +643,7 @@ fn get_bash_lineno_value(shell: &dyn ShellState) -> ShellValue {
         stack
             .iter()
             .enumerate()
-            .filter_map(|(frame_idx, frame)| match &frame.frame_type {
+            .filter_map(|(frame_idx, frame)| match &frame.origin {
                 FrameType::Function(..) | FrameType::Script(..) => {
                     let caller_idx = frame_idx + 1;
                     (caller_idx < stack.depth()).then(|| {
@@ -678,7 +678,7 @@ fn get_bash_source_value(shell: &dyn ShellState) -> ShellValue {
         // stack This mirrors the FUNCNAME array structure
         stack
             .iter()
-            .filter_map(|frame| match &frame.frame_type {
+            .filter_map(|frame| match &frame.origin {
                 FrameType::Function(func) => Some(func.function.source().source.clone()),
                 FrameType::Script(script) => {
                     // Only include sourced scripts (matching the "source" in
@@ -696,6 +696,15 @@ fn get_bash_source_value(shell: &dyn ShellState) -> ShellValue {
     }
 }
 
+/// Which call-stack frames contribute to `BASH_ARGC` and `BASH_ARGV`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BashArgsFrames {
+    /// Script-level frames only, as without extended debugging mode.
+    Scripts,
+    /// Function frames too, as in extended debugging mode (`extdebug`).
+    ScriptsAndFunctions,
+}
+
 /// Returns the positional arguments that the given call-stack frame contributes
 /// to `BASH_ARGC`/`BASH_ARGV`, or `None` if the frame contributes nothing.
 ///
@@ -704,8 +713,8 @@ fn get_bash_source_value(shell: &dyn ShellState) -> ShellValue {
 /// gated behind extended debugging mode. A sourced script invoked without
 /// explicit positional arguments contributes its own name (the path passed to
 /// `.`/`source`) as a single argument, matching bash.
-fn frame_bash_args(frame: &Frame, extdebug: bool) -> Option<Cow<'_, [String]>> {
-    match &frame.frame_type {
+fn frame_bash_args(frame: &Frame, frames: BashArgsFrames) -> Option<Cow<'_, [String]>> {
+    match &frame.origin {
         FrameType::Script(call)
             if matches!(call.call_type, ScriptCallType::Source) && frame.args.is_empty() =>
         {
@@ -714,7 +723,10 @@ fn frame_bash_args(frame: &Frame, extdebug: bool) -> Option<Cow<'_, [String]>> {
         FrameType::Script(_) | FrameType::CommandString | FrameType::InteractiveSession => {
             Some(Cow::Borrowed(frame.args.as_slice()))
         }
-        FrameType::Function(..) => extdebug.then_some(Cow::Borrowed(frame.args.as_slice())),
+        FrameType::Function(..) => match frames {
+            BashArgsFrames::Scripts => None,
+            BashArgsFrames::ScriptsAndFunctions => Some(Cow::Borrowed(frame.args.as_slice())),
+        },
         FrameType::TrapHandler(_) | FrameType::Eval => None,
     }
 }
@@ -732,11 +744,15 @@ fn get_bash_argc_value(shell: &dyn ShellState) -> ShellValue {
         return ShellValue::indexed_array_from_strs(&[]);
     }
 
-    let extdebug = shell.options().enable_debugger;
+    let frames = if shell.options().enable_debugger {
+        BashArgsFrames::ScriptsAndFunctions
+    } else {
+        BashArgsFrames::Scripts
+    };
     shell
         .call_stack()
         .iter()
-        .filter_map(|frame| frame_bash_args(frame, extdebug).map(|args| args.len().to_string()))
+        .filter_map(|frame| frame_bash_args(frame, frames).map(|args| args.len().to_string()))
         .collect::<Vec<_>>()
         .into()
 }
@@ -746,11 +762,15 @@ fn get_bash_argv_value(shell: &dyn ShellState) -> ShellValue {
         return ShellValue::indexed_array_from_strs(&[]);
     }
 
-    let extdebug = shell.options().enable_debugger;
+    let frames = if shell.options().enable_debugger {
+        BashArgsFrames::ScriptsAndFunctions
+    } else {
+        BashArgsFrames::Scripts
+    };
     let mut argv = Vec::new();
 
     for frame in shell.call_stack().iter() {
-        if let Some(args) = frame_bash_args(frame, extdebug) {
+        if let Some(args) = frame_bash_args(frame, frames) {
             // Push args in reverse order per frame (last arg at lowest index =
             // top of stack)
             argv.extend(args.iter().cloned().rev());

@@ -91,7 +91,7 @@ impl HistoryCommand {
         mut stderr: impl Write,
     ) -> Result<ExecutionResult, shrub_core::Error> {
         if self.clear_history {
-            history.clear()?;
+            history.clear();
         }
 
         if let Some(offset) = self.delete_offset {
@@ -129,9 +129,11 @@ impl HistoryCommand {
             ) {
                 history.flush(
                     file_path,
-                    true,                         /* append? */
-                    true,                         /* unsaved items only */
-                    config.time_format.is_some(), /* write timestamps? */
+                    history::FlushOptions {
+                        append: true,
+                        unsaved_items_only: true,
+                        write_timestamps: config.time_format.is_some(),
+                    },
                 )?;
             }
 
@@ -153,9 +155,11 @@ impl HistoryCommand {
             ) {
                 history.flush(
                     file_path,
-                    false,                        /* append? */
-                    false,                        /* unsaved items only? */
-                    config.time_format.is_some(), /* write timestamps? */
+                    history::FlushOptions {
+                        append: false,
+                        unsaved_items_only: false,
+                        write_timestamps: config.time_format.is_some(),
+                    },
                 )?;
             }
 
@@ -167,7 +171,7 @@ impl HistoryCommand {
         }
 
         if let Some(args) = &self.append_args_to_session {
-            history.add(history::Item::new(args.join(" ")))?;
+            history.add(history::Item::new(args.join(" ")));
             return Ok(ExecutionResult::success());
         }
 

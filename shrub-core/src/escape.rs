@@ -289,45 +289,56 @@ pub enum QuoteMode {
     BackslashEscape,
 }
 
-/// Options for [`quote`]: how to quote a string so that, read back as a shell
-/// word, it yields just that string, and which chars that are special only in
-/// some places (or to some readers) to treat as special.
-///
-/// Build one with [`QuoteOptions::builder`]; every option defaults to off (and
-/// the mode to [`QuoteMode::SingleQuote`]), which is what [`quote_if_needed`]
-/// uses.
-#[derive(Clone, Debug, Default, bon::Builder)]
+pub use self::quoting::{QuoteOptions, QuoteOptionsBuilder};
+
 #[expect(
-    clippy::struct_excessive_bools,
-    reason = "one field per quoting rule, each set on its own through the builder"
+    clippy::fn_params_excessive_bools,
+    reason = "the builder has one setter per quoting rule, and each takes the rule's value"
 )]
-pub struct QuoteOptions {
-    /// Whether to quote the input even if nothing in it needs quoting.
-    #[builder(default)]
-    pub(crate) always_quote: bool,
-    /// Preferred mode for quoting. It's upgraded to ANSI-C quoting (`$'...'`)
-    /// if the input has chars only that can express.
-    #[builder(default)]
-    pub(crate) preferred_mode: QuoteMode,
-    /// Whether to avoid ANSI-C quoting just for newlines, which otherwise
-    /// require it.
-    #[builder(default)]
-    pub(crate) avoid_ansi_c_quoting_newline: bool,
-    /// Whether to leave a `#` starting the input unquoted. Bash does in some
-    /// output that isn't read back as shell input, e.g. tracing a `[[ -n
-    /// ... ]]` test.
-    #[builder(default)]
-    pub(crate) leave_leading_hash: bool,
-    /// Whether to leave a `~` unquoted where it would be tilde-expanded. Bash
-    /// does when quoting a file name it completes, so that a `~user`
-    /// completion still expands.
-    #[builder(default)]
-    pub(crate) leave_tilde: bool,
-    /// Whether to quote commas, which aren't special on their own. Bash's
-    /// `printf %q` does, so its output is safe even inside a brace
-    /// expansion.
-    #[builder(default)]
-    pub(crate) quote_commas: bool,
+mod quoting {
+    use super::QuoteMode;
+
+    /// Options for [`quote`](super::quote): how to quote a string so that, read
+    /// back as a shell word, it yields just that string, and which chars
+    /// that are special only in some places (or to some readers) to treat
+    /// as special.
+    ///
+    /// Build one with [`QuoteOptions::builder`]; every option defaults to off
+    /// (and the mode to [`QuoteMode::SingleQuote`]), which is what
+    /// [`quote_if_needed`](super::quote_if_needed) uses.
+    #[derive(Clone, Debug, Default, bon::Builder)]
+    #[expect(
+        clippy::struct_excessive_bools,
+        reason = "one field per quoting rule, each set on its own through the builder"
+    )]
+    pub struct QuoteOptions {
+        /// Whether to quote the input even if nothing in it needs quoting.
+        #[builder(default)]
+        pub(crate) always_quote: bool,
+        /// Preferred mode for quoting. It's upgraded to ANSI-C quoting
+        /// (`$'...'`) if the input has chars only that can express.
+        #[builder(default)]
+        pub(crate) preferred_mode: QuoteMode,
+        /// Whether to avoid ANSI-C quoting just for newlines, which otherwise
+        /// require it.
+        #[builder(default)]
+        pub(crate) avoid_ansi_c_quoting_newline: bool,
+        /// Whether to leave a `#` starting the input unquoted. Bash does in
+        /// some output that isn't read back as shell input, e.g.
+        /// tracing a `[[ -n ... ]]` test.
+        #[builder(default)]
+        pub(crate) leave_leading_hash: bool,
+        /// Whether to leave a `~` unquoted where it would be tilde-expanded.
+        /// Bash does when quoting a file name it completes, so that a
+        /// `~user` completion still expands.
+        #[builder(default)]
+        pub(crate) leave_tilde: bool,
+        /// Whether to quote commas, which aren't special on their own. Bash's
+        /// `printf %q` does, so its output is safe even inside a brace
+        /// expansion.
+        #[builder(default)]
+        pub(crate) quote_commas: bool,
+    }
 }
 
 /// Quotes `s` as `options` say, so that, read back as a shell word, it yields

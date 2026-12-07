@@ -21,6 +21,10 @@ impl<SE: shrub_core::ShellExtensions> reedline::Completer for ReedlineCompleter<
 }
 
 impl<SE: shrub_core::ShellExtensions> ReedlineCompleter<SE> {
+    #[expect(
+        clippy::await_holding_invalid_type,
+        reason = "the shell stays locked while it generates completions, which can run completion functions in it, so that no command runs in it meanwhile"
+    )]
     async fn complete_async(&self, line: &str, pos: usize) -> Vec<reedline::Suggestion> {
         let mut shell_guard = self.shell.lock().await;
         let shell = shell_guard.borrow_mut().as_mut();

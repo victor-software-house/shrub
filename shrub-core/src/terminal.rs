@@ -1,5 +1,6 @@
 //! Terminal control utilities.
 
+pub use self::settings::{Settings, SettingsBuilder};
 use crate::{error, openfiles, sys};
 
 /// Encapsulates the state of a controlled terminal.
@@ -55,25 +56,31 @@ impl Drop for TerminalControl {
     }
 }
 
-/// Describes high-level terminal settings that can be requested.
-#[derive(Debug, Default, bon::Builder)]
-pub struct Settings {
-    /// Whether to put the terminal in raw mode, as `cfmakeraw` does: input
-    /// arrives a byte at a time, as typed, without being echoed, translated
-    /// (e.g., Enter to newline), or turned into signals, and output isn't
-    /// processed. The other settings then apply on top of it (e.g., to have
-    /// newlines output as CRLF pairs).
-    #[builder(default)]
-    pub raw_input: bool,
-    /// Whether to enable input echoing.
-    pub echo_input: Option<bool>,
-    /// Whether to enable line input (sometimes known as canonical mode).
-    pub line_input: Option<bool>,
-    /// Whether to disable interrupt signals and instead yield the control
-    /// characters.
-    pub interrupt_signals: Option<bool>,
-    /// Whether to output newline characters as CRLF pairs.
-    pub output_nl_as_nlcr: Option<bool>,
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "the builder has one setter per terminal mode switch, and each takes the switch's value"
+)]
+mod settings {
+    /// Describes high-level terminal settings that can be requested.
+    #[derive(Debug, Default, bon::Builder)]
+    pub struct Settings {
+        /// Whether to put the terminal in raw mode, as `cfmakeraw` does: input
+        /// arrives a byte at a time, as typed, without being echoed, translated
+        /// (e.g., Enter to newline), or turned into signals, and output isn't
+        /// processed. The other settings then apply on top of it (e.g., to have
+        /// newlines output as CRLF pairs).
+        #[builder(default)]
+        pub raw_input: bool,
+        /// Whether to enable input echoing.
+        pub echo_input: Option<bool>,
+        /// Whether to enable line input (sometimes known as canonical mode).
+        pub line_input: Option<bool>,
+        /// Whether to disable interrupt signals and instead yield the control
+        /// characters.
+        pub interrupt_signals: Option<bool>,
+        /// Whether to output newline characters as CRLF pairs.
+        pub output_nl_as_nlcr: Option<bool>,
+    }
 }
 
 /// Guard that automatically restores terminal settings on drop.

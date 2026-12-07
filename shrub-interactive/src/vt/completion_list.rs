@@ -20,6 +20,10 @@ use crate::{ShellError, completion};
 /// * `out` - The terminal.
 /// * `columns` - The terminal's width.
 /// * `style` - How the backend draws.
+#[expect(
+    clippy::await_holding_invalid_type,
+    reason = "the shell stays locked while it generates completions, which can run completion functions in it, so that no command runs in it meanwhile"
+)]
 pub(crate) async fn complete(
     shell: &crate::ShellRef<impl shrub_core::ShellExtensions>,
     editor: &mut LineEditor<'_>,

@@ -5,7 +5,6 @@ use std::io::Read;
 use std::path::PathBuf;
 
 use ::peg::error::ParseError as PegParseError;
-use bon::bon;
 
 use crate::error::ParseError;
 #[cfg(feature = "winnow-parser")]
@@ -16,6 +15,8 @@ use crate::{ast, error};
 pub(crate) mod peg;
 #[cfg(feature = "winnow-parser")]
 pub mod winnow_str;
+
+pub use construction::ParserBuilder;
 
 /// Parser implementation to use
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
@@ -106,7 +107,65 @@ impl<R: BufRead> Debug for Parser<R> {
     }
 }
 
-#[bon]
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "the builder has one setter per parser option, and each takes the option's value"
+)]
+mod construction {
+    use std::io::BufRead;
+
+    use bon::bon;
+
+    use super::{Parser, ParserImpl, ParserOptions};
+
+    #[bon]
+    impl<R: BufRead> Parser<R> {
+        /// Create a new parser instance through a builder
+        #[builder(
+            finish_fn(doc {
+                /// Instantiate a parser with the provided reader as input
+            })
+        )]
+        pub const fn builder(
+            /// The reader to use for input
+            #[builder(finish_fn)]
+            reader: R,
+
+            #[builder(default = true)]
+            /// Whether or not to enable extended globbing (a.k.a. `extglob`).
+            enable_extended_globbing: bool,
+            #[builder(default = false)]
+            /// Whether or not to enable POSIX compliance mode.
+            posix_mode: bool,
+            #[builder(default = false)]
+            /// Whether or not to enable maximal compatibility with the `sh`
+            /// shell.
+            sh_mode: bool,
+            #[builder(default = true)]
+            /// Whether or not to perform tilde expansion for tildes at the
+            /// start of words.
+            tilde_expansion_at_word_start: bool,
+            #[builder(default = false)]
+            /// Whether or not to perform tilde expansion for tildes after
+            /// colons.
+            tilde_expansion_after_colon: bool,
+            #[builder(default)]
+            /// Select the parser internal implementation
+            parser_impl: ParserImpl,
+        ) -> Self {
+            let options = ParserOptions {
+                enable_extended_globbing,
+                posix_mode,
+                sh_mode,
+                tilde_expansion_at_word_start,
+                tilde_expansion_after_colon,
+                parser_impl,
+            };
+            Self { reader, options }
+        }
+    }
+}
+
 impl<R: BufRead> Parser<R> {
     ///
     /// # Arguments
@@ -118,48 +177,6 @@ impl<R: BufRead> Parser<R> {
             reader,
             options: options.clone(),
         }
-    }
-
-    /// Create a new parser instance through a builder
-    #[builder(
-        finish_fn(doc {
-            /// Instantiate a parser with the provided reader as input
-        })
-    )]
-    pub const fn builder(
-        /// The reader to use for input
-        #[builder(finish_fn)]
-        reader: R,
-
-        #[builder(default = true)]
-        /// Whether or not to enable extended globbing (a.k.a. `extglob`).
-        enable_extended_globbing: bool,
-        #[builder(default = false)]
-        /// Whether or not to enable POSIX compliance mode.
-        posix_mode: bool,
-        #[builder(default = false)]
-        /// Whether or not to enable maximal compatibility with the `sh` shell.
-        sh_mode: bool,
-        #[builder(default = true)]
-        /// Whether or not to perform tilde expansion for tildes at the start of
-        /// words.
-        tilde_expansion_at_word_start: bool,
-        #[builder(default = false)]
-        /// Whether or not to perform tilde expansion for tildes after colons.
-        tilde_expansion_after_colon: bool,
-        #[builder(default)]
-        /// Select the parser internal implementation
-        parser_impl: ParserImpl,
-    ) -> Self {
-        let options = ParserOptions {
-            enable_extended_globbing,
-            posix_mode,
-            sh_mode,
-            tilde_expansion_at_word_start,
-            tilde_expansion_after_colon,
-            parser_impl,
-        };
-        Self { reader, options }
     }
 
     /// Parses the input into an abstract syntax tree (AST) of a shell program.

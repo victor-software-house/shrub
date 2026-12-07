@@ -14,6 +14,7 @@ use shrub_parser::word::{
 };
 
 use crate::arithmetic::ExpandAndEvaluate;
+use crate::patterns::MatchSpan;
 use crate::regex::{Regex, RegexPiece};
 use crate::shell::Shell;
 use crate::variables::{self, ShellValue, ShellValueUnsetType, ShellVariable};
@@ -23,6 +24,9 @@ use crate::{
 };
 
 mod fieldsplit;
+mod parameter;
+
+use parameter::{FieldSource, Indirection, UnsetParameter};
 
 /// Controls how the expander handles a backslash-escape sequence (`\X`)
 /// when it appears outside any explicit quoting (single, double, ANSI-C).
@@ -240,20 +244,16 @@ impl Expansion {
 
     /// Returns the length that `${#x}` reports.
     fn polymorphic_len(&self) -> usize {
-        self.len_in(self.kind.counts_chars())
+        if self.kind.counts_chars() { self.char_len() } else { self.fields.len() }
     }
 
     /// Returns the length that `${x:offset:length}` addresses.
     fn slice_len(&self) -> usize {
-        self.len_in(self.kind.slices_chars())
+        if self.kind.slices_chars() { self.char_len() } else { self.fields.len() }
     }
 
-    fn len_in(&self, chars: bool) -> usize {
-        if chars {
-            self.fields.iter().fold(0, |acc, field| acc + field.len())
-        } else {
-            self.fields.len()
-        }
+    fn char_len(&self) -> usize {
+        self.fields.iter().fold(0, |acc, field| acc + field.len())
     }
 
     fn polymorphic_subslice(&self, index: usize, end: usize) -> Self {
@@ -462,14 +462,6 @@ impl ExpansionPiece {
             Self::Unsplittable(_) => self,
             Self::Splittable(s) | Self::UnquotedLiteral(s) => Self::Unsplittable(s),
             Self::EmptyListElement { has_following: _ } => Self::Unsplittable(String::new()),
-        }
-    }
-
-    fn list_element(value: String, has_following: bool) -> Self {
-        if value.is_empty() {
-            Self::EmptyListElement { has_following }
-        } else {
-            Self::Splittable(value)
         }
     }
 }
@@ -1323,13 +1315,17 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
             ParameterExpr::Parameter {
                 parameter,
                 indirect,
-            } => self.expand_parameter(&parameter, indirect).await,
+            } => {
+                let indirect = Indirection::from(indirect);
+                self.expand_parameter(&parameter, indirect).await
+            }
             ParameterExpr::UseDefaultValues {
                 parameter,
                 indirect,
                 test_type,
                 default_value,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self
                     .expand_parameter_allowing_unset(&parameter, indirect)
                     .await?;
@@ -1349,6 +1345,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 test_type,
                 default_value,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self
                     .expand_parameter_allowing_unset(&parameter, indirect)
                     .await?;
@@ -1374,6 +1371,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 test_type,
                 error_message,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self
                     .expand_parameter_allowing_unset(&parameter, indirect)
                     .await?;
@@ -1400,6 +1398,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 test_type,
                 alternative_value,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self
                     .expand_parameter_allowing_unset(&parameter, indirect)
                     .await?;
@@ -1417,6 +1416,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 parameter,
                 indirect,
             } => {
+                let indirect = Indirection::from(indirect);
                 // In bash, ${#arr[i]} returns 0 for unset elements of a
                 // declared array even with `set -u`. But ${#unset_var} still
                 // errors. Allow unset only for array element/all-indices
@@ -1442,6 +1442,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
                 transform_expansion(expanded_parameter, async |s| {
@@ -1455,6 +1456,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
                 transform_expansion(expanded_parameter, async |s| {
@@ -1468,6 +1470,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1482,6 +1485,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1497,6 +1501,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 offset,
                 length,
             } => {
+                let indirect = Indirection::from(indirect);
                 let mut expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
 
                 // If this is ${@:...} then make sure $0 is in the array being
@@ -1530,7 +1535,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 // space: -1 addresses the last character or
                 // position, or -- for an indexed array --
                 // the highest subscript.
-                let mut expanded_offset = offset.eval(self.shell, self.params, false).await?;
+                let mut expanded_offset = offset.eval(self.shell, self.params).await?;
                 if expanded_offset < 0 {
                     expanded_offset += expanded_parameter.kind.offset_space(expanded_parameter_len);
                 }
@@ -1553,7 +1558,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 let expanded_offset = expanded_parameter.kind.offset_to_position(expanded_offset);
 
                 let end_offset = if let Some(length) = length {
-                    let expanded_length = length.eval(self.shell, self.params, false).await?;
+                    let expanded_length = length.eval(self.shell, self.params).await?;
 
                     if expanded_length < 0 {
                         // For a string, a negative length says where the slice
@@ -1591,6 +1596,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 op: ParameterTransformOp::ToAttributeFlags,
             } => {
+                let indirect = Indirection::from(indirect);
                 if let (_, _, Some(var)) = self
                     .try_resolve_parameter_to_variable(&parameter, indirect)
                     .await?
@@ -1605,6 +1611,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 op: ParameterTransformOp::ToAssignmentLogic,
             } => {
+                let indirect = Indirection::from(indirect);
                 if let (Some(name), index, Some(var)) = self
                     .try_resolve_parameter_to_variable(&parameter, indirect)
                     .await?
@@ -1650,8 +1657,15 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 op,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
-                let came_from_undefined = expanded_parameter.undefined;
+                // Quoting an unset parameter yields nothing, not `''`.
+                let quotes_nothing = expanded_parameter.undefined
+                    && matches!(
+                        op,
+                        ParameterTransformOp::PossiblyQuoteWithArraysExpanded { separate_words: _ }
+                            | ParameterTransformOp::Quoted
+                    );
 
                 //
                 // For typing reasons (issues with FnMut and our mut use of
@@ -1662,9 +1676,11 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 let mut transformed_fields = vec![];
                 for field in expanded_parameter.fields {
                     let s = String::from(field);
-                    let transformed = self
-                        .apply_transform_to(&op, &s, came_from_undefined)
-                        .await?;
+                    let transformed = if quotes_nothing {
+                        String::new()
+                    } else {
+                        self.apply_transform_to(&op, &s).await?
+                    };
                     transformed_fields.push(WordField::from(transformed));
                 }
 
@@ -1680,6 +1696,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1693,6 +1710,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1708,6 +1726,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1721,6 +1740,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 indirect,
                 pattern,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self.basic_expand_opt_pattern(pattern.as_deref()).await?;
 
@@ -1738,6 +1758,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 replacement,
                 match_kind,
             } => {
+                let indirect = Indirection::from(indirect);
                 let expanded_parameter = self.expand_parameter(&parameter, indirect).await?;
                 let expanded_pattern = self
                     .basic_expand_pattern(pattern.as_str())
@@ -1750,10 +1771,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 let replacement = replacement.unwrap_or(String::new());
                 let expanded_replacement = self.basic_expand_to_str(&replacement).await?;
 
-                let regex = expanded_pattern.to_regex(
-                    matches!(match_kind, SubstringMatchKind::Prefix),
-                    matches!(match_kind, SubstringMatchKind::Suffix),
-                )?;
+                let regex = expanded_pattern.to_regex(MatchSpan::of_substitution(&match_kind))?;
 
                 transform_expansion(expanded_parameter, async |s| {
                     Ok(Self::replace_substring(
@@ -1822,19 +1840,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         let (variable_name, index) = match parameter {
             Parameter::Named(name) => (name, None),
             Parameter::NamedWithIndex { name, index } => {
-                let is_set_assoc_array = if let Some((_, var)) = self.shell.env().get(name) {
-                    matches!(
-                        var.value(),
-                        ShellValue::AssociativeArray(_)
-                            | ShellValue::Unset(ShellValueUnsetType::AssociativeArray)
-                    )
-                } else {
-                    false
-                };
-
-                let index_to_use = self
-                    .expand_array_index(index.as_str(), is_set_assoc_array)
-                    .await?;
+                let index_to_use = self.expand_array_index(name, index.as_str()).await?;
                 (name, Some(index_to_use))
             }
             Parameter::Positional(_)
@@ -1872,10 +1878,12 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
     async fn try_resolve_parameter_to_variable(
         &mut self,
         parameter: &Parameter,
-        indirect: bool,
+        indirect: Indirection,
     ) -> Result<(Option<String>, Option<String>, Option<ShellVariable>), error::Error> {
-        if indirect {
-            let expansion = self.expand_parameter(parameter, false).await?;
+        if indirect == Indirection::Indirect {
+            let expansion = self
+                .expand_parameter(parameter, Indirection::Direct)
+                .await?;
             let parameter_str: String = self.fields_to_string(expansion);
             let inner_parameter =
                 word::parse_parameter(parameter_str.as_str(), &self.parser_options)?;
@@ -1911,9 +1919,11 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
     fn undefined_expansion(
         &self,
         parameter: &Parameter,
-        allow_unset_vars: bool,
+        unset: UnsetParameter,
     ) -> Result<Expansion, error::Error> {
-        if allow_unset_vars || !self.shell.options().treat_unset_variables_as_error {
+        if unset == UnsetParameter::Permitted
+            || !self.shell.options().treat_unset_variables_as_error
+        {
             Ok(Expansion::undefined())
         } else {
             let err: error::Error =
@@ -1925,36 +1935,36 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
     async fn expand_parameter(
         &mut self,
         parameter: &Parameter,
-        indirect: bool,
+        indirect: Indirection,
     ) -> Result<Expansion, error::Error> {
-        self.expand_parameter_internal(parameter, indirect, false)
+        self.expand_parameter_internal(parameter, indirect, UnsetParameter::Fatal)
             .await
     }
 
     async fn expand_parameter_allowing_unset(
         &mut self,
         parameter: &Parameter,
-        indirect: bool,
+        indirect: Indirection,
     ) -> Result<Expansion, error::Error> {
-        self.expand_parameter_internal(parameter, indirect, true)
+        self.expand_parameter_internal(parameter, indirect, UnsetParameter::Permitted)
             .await
     }
 
     async fn expand_parameter_internal(
         &mut self,
         parameter: &Parameter,
-        indirect: bool,
-        allow_unset_vars: bool,
+        indirect: Indirection,
+        unset: UnsetParameter,
     ) -> Result<Expansion, error::Error> {
         let expansion = self
-            .expand_parameter_without_indirect(parameter, allow_unset_vars)
+            .expand_parameter_without_indirect(parameter, unset)
             .await?;
-        if indirect {
+        if indirect == Indirection::Indirect {
             let parameter_str: String = self.fields_to_string(expansion);
             let inner_parameter =
                 word::parse_parameter(parameter_str.as_str(), &self.parser_options)?;
 
-            self.expand_parameter_without_indirect(&inner_parameter, allow_unset_vars)
+            self.expand_parameter_without_indirect(&inner_parameter, unset)
                 .await
         } else {
             Ok(expansion)
@@ -1964,7 +1974,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
     async fn expand_parameter_without_indirect(
         &mut self,
         parameter: &Parameter,
-        allow_unset_vars: bool,
+        unset: UnsetParameter,
     ) -> Result<Expansion, error::Error> {
         match parameter {
             Parameter::Positional(p) => {
@@ -1977,7 +1987,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 {
                     Ok(Expansion::from(parameter.to_owned()))
                 } else {
-                    self.undefined_expansion(parameter, allow_unset_vars)
+                    self.undefined_expansion(parameter, unset)
                 }
             }
             Parameter::Special(s) => Ok(self.expand_special_parameter(s)),
@@ -1986,34 +1996,20 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                     Err(error::ErrorKind::BadSubstitution(n.clone()).into())
                 } else if let Some((_, var)) = self.shell.env().get(n) {
                     if matches!(var.value(), ShellValue::Unset(_)) {
-                        self.undefined_expansion(parameter, allow_unset_vars)
+                        self.undefined_expansion(parameter, unset)
                     } else {
                         let value = var.value().try_get_cow_str(self.shell);
                         value.map_or_else(
-                            || self.undefined_expansion(parameter, allow_unset_vars),
+                            || self.undefined_expansion(parameter, unset),
                             |value| Ok(Expansion::from(value.to_string())),
                         )
                     }
                 } else {
-                    self.undefined_expansion(parameter, allow_unset_vars)
+                    self.undefined_expansion(parameter, unset)
                 }
             }
             Parameter::NamedWithIndex { name, index } => {
-                // First check to see if it's an associative array.
-                let is_set_assoc_array = if let Some((_, var)) = self.shell.env().get(name) {
-                    matches!(
-                        var.value(),
-                        ShellValue::AssociativeArray(_)
-                            | ShellValue::Unset(ShellValueUnsetType::AssociativeArray)
-                    )
-                } else {
-                    false
-                };
-
-                // Figure out which index to use.
-                let index_to_use = self
-                    .expand_array_index(index.as_str(), is_set_assoc_array)
-                    .await?;
+                let index_to_use = self.expand_array_index(name, index.as_str()).await?;
 
                 // Index into the array.
                 if let Some((_, var)) = self.shell.env().get(name)
@@ -2021,7 +2017,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 {
                     Ok(Expansion::from(value.to_string()))
                 } else {
-                    self.undefined_expansion(parameter, allow_unset_vars)
+                    self.undefined_expansion(parameter, unset)
                 }
             }
             Parameter::NamedWithAllIndices { name, concatenate } => {
@@ -2040,8 +2036,9 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                         | ShellValue::AssociativeArray(_)
                         | ShellValue::IndexedArray(_)) => other,
                     };
-                    let fields =
-                        list_element_fields(value.element_values(self.shell), value.is_array());
+                    let source =
+                        if value.is_array() { FieldSource::List } else { FieldSource::Scalar };
+                    let fields = list_element_fields(value.element_values(self.shell), source);
 
                     Ok(Expansion {
                         fields,
@@ -2082,15 +2079,27 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         }
     }
 
+    /// Expands `index`, a subscript of the array variable `name`: as a word
+    /// for an associative array, as an arithmetic expression otherwise.
     async fn expand_array_index(
         &mut self,
+        name: &str,
         index: &str,
-        for_set_associative_array: bool,
     ) -> Result<String, error::Error> {
-        let index_to_use = if for_set_associative_array {
+        let is_set_assoc_array = if let Some((_, var)) = self.shell.env().get(name) {
+            matches!(
+                var.value(),
+                ShellValue::AssociativeArray(_)
+                    | ShellValue::Unset(ShellValueUnsetType::AssociativeArray)
+            )
+        } else {
+            false
+        };
+
+        let index_to_use = if is_set_assoc_array {
             self.basic_expand_to_str(index).await?
         } else {
-            arithmetic::expand_and_eval(self.shell, self.params, index, false)
+            arithmetic::expand_and_eval(self.shell, self.params, index)
                 .await?
                 .to_string()
         };
@@ -2101,7 +2110,10 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
     fn expand_special_parameter(&self, parameter: &SpecialParameter) -> Expansion {
         match parameter {
             SpecialParameter::AllPositionalParameters { concatenate } => Expansion {
-                fields: list_element_fields(self.shell.current_shell_args().to_vec(), true),
+                fields: list_element_fields(
+                    self.shell.current_shell_args().to_vec(),
+                    FieldSource::List,
+                ),
                 concatenate: *concatenate,
                 kind: ExpansionKind::ElementList,
                 undefined: false,
@@ -2136,7 +2148,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         &mut self,
         expr: UnexpandedArithmeticExpr,
     ) -> Result<String, error::Error> {
-        let value = expr.eval(self.shell, self.params, false).await?;
+        let value = expr.eval(self.shell, self.params).await?;
         Ok(value.to_string())
     }
 
@@ -2178,7 +2190,7 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
             if pattern.is_empty() {
                 Ok(transform(s))
             } else {
-                let regex = pattern.to_regex(false, false)?;
+                let regex = pattern.to_regex(MatchSpan::Substring)?;
                 let result = regex
                     .replace_all(s.as_ref(), |caps: &fancy_regex::Captures<'_, str>| {
                         transform(&caps[0])
@@ -2209,7 +2221,6 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
         &mut self,
         op: &ParameterTransformOp,
         s: &str,
-        came_from_undefined: bool,
     ) -> Result<String, error::Error> {
         match op {
             ParameterTransformOp::PromptExpand => {
@@ -2220,12 +2231,6 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
                 let (result, _) =
                     escape::expand_backslash_escapes(s, escape::EscapeExpansionMode::AnsiCQuotes)?;
                 Ok(String::from_utf8_lossy(result.as_slice()).into_owned())
-            }
-            ParameterTransformOp::PossiblyQuoteWithArraysExpanded { separate_words: _ }
-            | ParameterTransformOp::Quoted
-                if came_from_undefined =>
-            {
-                Ok(String::new())
             }
             // TODO(expansion): PossiblyQuoteWithArraysExpanded isn't right for
             // arrays and doesn't honor 'separate_words'.
@@ -2242,16 +2247,17 @@ impl<'a, SE: extensions::ShellExtensions> WordExpander<'a, SE> {
     }
 }
 
-fn list_element_fields(values: Vec<String>, preserve_empty_elements: bool) -> Vec<WordField> {
+fn list_element_fields(values: Vec<String>, source: FieldSource) -> Vec<WordField> {
     let value_count = values.len();
     values
         .into_iter()
         .enumerate()
         .map(|(i, value)| {
-            let piece = if preserve_empty_elements {
-                ExpansionPiece::list_element(value, i + 1 < value_count)
-            } else {
-                ExpansionPiece::Splittable(value)
+            let piece = match source {
+                FieldSource::List if value.is_empty() => ExpansionPiece::EmptyListElement {
+                    has_following: i + 1 < value_count,
+                },
+                FieldSource::List | FieldSource::Scalar => ExpansionPiece::Splittable(value),
             };
             WordField(vec![piece])
         })

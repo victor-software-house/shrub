@@ -428,7 +428,7 @@ fn run_oracle_comparison(
     } else if output_matches(
         &oracle_result.stdout,
         &test_result.stdout,
-        test_case.ignore_whitespace,
+        test_case.whitespace_comparison(),
     ) {
         comparison.stdout = StringComparison::Same(oracle_result.stdout);
     } else {
@@ -447,7 +447,7 @@ fn run_oracle_comparison(
     } else if output_matches(
         &oracle_result.stderr,
         &test_result.stderr,
-        test_case.ignore_whitespace,
+        test_case.whitespace_comparison(),
     ) {
         comparison.stderr = StringComparison::Same(oracle_result.stderr);
     } else {
@@ -489,7 +489,7 @@ fn check_expectations(
         if output_matches(
             expected_stdout,
             &test_result.stdout,
-            test_case.ignore_whitespace,
+            test_case.whitespace_comparison(),
         ) {
             comparison.stdout = SingleExpectationComparison::Matches;
         } else {
@@ -504,7 +504,7 @@ fn check_expectations(
         if output_matches(
             expected_stderr,
             &test_result.stderr,
-            test_case.ignore_whitespace,
+            test_case.whitespace_comparison(),
         ) {
             comparison.stderr = SingleExpectationComparison::Matches;
         } else {

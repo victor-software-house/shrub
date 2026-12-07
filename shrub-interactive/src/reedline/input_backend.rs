@@ -54,19 +54,15 @@ impl ReedlineInputBackend {
     /// * `options` - Options for creating the input backend.
     /// * `shell_ref` - Shell that the backend will be used with.
     ///
-    /// # Errors
-    ///
-    /// Currently always returns `Ok`; the `Result` matches the constructors of
-    /// the other input backends.
-    ///
     /// # Panics
     ///
     /// Panics when called outside a multi-threaded Tokio runtime, because it
     /// blocks the current thread to lock the shell.
+    #[must_use]
     pub fn new(
         options: &crate::UIOptions,
         shell_ref: &refs::ShellRef<impl shrub_core::ShellExtensions>,
-    ) -> Result<Self, ShellError> {
+    ) -> Self {
         // Set up key bindings.
         let key_bindings = compose_key_bindings(COMPLETION_MENU_NAME);
 
@@ -147,9 +143,9 @@ impl ReedlineInputBackend {
         shell.set_key_bindings(Some(updatable_bindings));
         drop(shell);
 
-        Ok(Self {
+        Self {
             reedline: Some(reedline),
-        })
+        }
     }
 }
 

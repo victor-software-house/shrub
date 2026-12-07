@@ -19,6 +19,8 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use xshell::{Shell, cmd};
 
+use crate::common::Verbosity;
+
 /// Run the `gen` example in `shrub-shell` with the given arguments.
 ///
 /// The example is built with shrub-shell's default features plus `schema`; the
@@ -124,13 +126,13 @@ pub(crate) struct GenerateSchemaArgs {
 }
 
 /// Run a generation command.
-pub(crate) fn run(cmd: &GenCommand, verbose: bool) -> Result<()> {
+pub(crate) fn run(cmd: &GenCommand, verbosity: Verbosity) -> Result<()> {
     let sh = Shell::new()?;
     match cmd {
         GenCommand::Docs(docs_cmd) => match docs_cmd {
-            DocsCommand::Man(args) => gen_man(&sh, args, verbose),
-            DocsCommand::Markdown(args) => gen_markdown_docs(&sh, args, verbose),
-            DocsCommand::Dist(args) => gen_docs_dist(&sh, args, verbose),
+            DocsCommand::Man(args) => gen_man(&sh, args, verbosity),
+            DocsCommand::Markdown(args) => gen_markdown_docs(&sh, args, verbosity),
+            DocsCommand::Dist(args) => gen_docs_dist(&sh, args, verbosity),
         },
         GenCommand::Completion(completion_cmd) => {
             // These names are the ones understood by clap_complete's `Shell`.
@@ -141,24 +143,24 @@ pub(crate) fn run(cmd: &GenCommand, verbose: bool) -> Result<()> {
                 CompletionCommand::PowerShell => "powershell",
                 CompletionCommand::Zsh => "zsh",
             };
-            gen_completion_script(&sh, shell, verbose)
+            gen_completion_script(&sh, shell, verbosity)
         }
         GenCommand::Schema(schema_cmd) => match schema_cmd {
-            SchemaCommand::Config(args) => gen_config_schema(&sh, args, verbose),
+            SchemaCommand::Config(args) => gen_config_schema(&sh, args, verbosity),
         },
     }
 }
 
-fn gen_man(sh: &Shell, args: &GenerateManArgs, verbose: bool) -> Result<()> {
-    if verbose {
+fn gen_man(sh: &Shell, args: &GenerateManArgs, verbosity: Verbosity) -> Result<()> {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Generating man pages to: {}", args.output_dir.display());
     }
 
     run_gen_example(sh, &[OsStr::new("man"), args.output_dir.as_os_str()])
 }
 
-fn gen_markdown_docs(sh: &Shell, args: &GenerateMarkdownArgs, verbose: bool) -> Result<()> {
-    if verbose {
+fn gen_markdown_docs(sh: &Shell, args: &GenerateMarkdownArgs, verbosity: Verbosity) -> Result<()> {
+    if verbosity == Verbosity::Verbose {
         eprintln!(
             "Generating markdown docs to: {}",
             args.output_path.display()
@@ -172,15 +174,15 @@ fn gen_markdown_docs(sh: &Shell, args: &GenerateMarkdownArgs, verbose: bool) -> 
 ///
 /// The completion script is written directly to stdout so it can be piped
 /// to a file or sourced directly by the shell.
-fn gen_completion_script(sh: &Shell, shell: &str, verbose: bool) -> Result<()> {
-    if verbose {
+fn gen_completion_script(sh: &Shell, shell: &str, verbosity: Verbosity) -> Result<()> {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Generating {shell} completion script...");
     }
     run_gen_example(sh, &[OsStr::new("completion"), OsStr::new(shell)])
 }
 
-fn gen_config_schema(sh: &Shell, args: &GenerateSchemaArgs, verbose: bool) -> Result<()> {
-    if verbose {
+fn gen_config_schema(sh: &Shell, args: &GenerateSchemaArgs, verbosity: Verbosity) -> Result<()> {
+    if verbosity == Verbosity::Verbose {
         eprintln!(
             "Generating config schema to: {}",
             args.output_path.display()
@@ -190,7 +192,7 @@ fn gen_config_schema(sh: &Shell, args: &GenerateSchemaArgs, verbose: bool) -> Re
     run_gen_example(sh, &[OsStr::new("schema"), args.output_path.as_os_str()])
 }
 
-fn gen_docs_dist(sh: &Shell, args: &GenerateDistArgs, verbose: bool) -> Result<()> {
+fn gen_docs_dist(sh: &Shell, args: &GenerateDistArgs, verbosity: Verbosity) -> Result<()> {
     // Create a temporary directory for staging the documentation
     let temp_dir = tempfile::tempdir().context("Failed to create temporary directory")?;
     let staging_dir = temp_dir.path();
@@ -200,7 +202,7 @@ fn gen_docs_dist(sh: &Shell, args: &GenerateDistArgs, verbose: bool) -> Result<(
     fs::create_dir_all(&md_dir)?;
     fs::create_dir_all(&man_dir)?;
 
-    if verbose {
+    if verbosity == Verbosity::Verbose {
         eprintln!("Staging documentation in: {}", staging_dir.display());
     }
 
@@ -208,13 +210,13 @@ fn gen_docs_dist(sh: &Shell, args: &GenerateDistArgs, verbose: bool) -> Result<(
     let md_args = GenerateMarkdownArgs {
         output_path: md_dir.join("shrub.md"),
     };
-    gen_markdown_docs(sh, &md_args, verbose)?;
+    gen_markdown_docs(sh, &md_args, verbosity)?;
 
     // Generate man pages
     let man_args = GenerateManArgs {
         output_dir: man_dir,
     };
-    gen_man(sh, &man_args, verbose)?;
+    gen_man(sh, &man_args, verbosity)?;
 
     // Get absolute path for output
     let output_path = if args.output_path.is_absolute() {
@@ -223,7 +225,7 @@ fn gen_docs_dist(sh: &Shell, args: &GenerateDistArgs, verbose: bool) -> Result<(
         env::current_dir()?.join(&args.output_path)
     };
 
-    if verbose {
+    if verbosity == Verbosity::Verbose {
         eprintln!(
             "Creating reproducible distribution archive: {}",
             output_path.display()
@@ -260,7 +262,7 @@ fn gen_docs_dist(sh: &Shell, args: &GenerateDistArgs, verbose: bool) -> Result<(
             .read()
             .context("Failed to generate SHA-256 checksum")?;
         fs::write(&checksum_path, format!("{checksum}\n"))?;
-        if verbose {
+        if verbosity == Verbosity::Verbose {
             eprintln!("Created: {checksum_path}");
         }
     }
@@ -271,7 +273,7 @@ fn gen_docs_dist(sh: &Shell, args: &GenerateDistArgs, verbose: bool) -> Result<(
             .read()
             .context("Failed to generate SHA-512 checksum")?;
         fs::write(&checksum_path, format!("{checksum}\n"))?;
-        if verbose {
+        if verbosity == Verbosity::Verbose {
             eprintln!("Created: {checksum_path}");
         }
     }

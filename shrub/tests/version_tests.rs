@@ -17,8 +17,8 @@ use anyhow::Context;
 #[test]
 fn get_version_variables() -> anyhow::Result<()> {
     let shell_path = assert_cmd::cargo::cargo_bin!("shrub");
-    let shrub_ver_str = get_variable(shell_path, /* shell_is_shrub */ true, "SHRUB_VERSION")?;
-    let bash_ver_str = get_variable(shell_path, /* shell_is_shrub */ false, "BASH_VERSION")?;
+    let shrub_ver_str = get_shrub_variable(shell_path, "SHRUB_VERSION")?;
+    let bash_ver_str = get_variable(shell_path, "BASH_VERSION")?;
 
     assert_eq!(shrub_ver_str, env!("CARGO_PKG_VERSION"));
     assert_ne!(
@@ -29,13 +29,23 @@ fn get_version_variables() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn get_variable(shell_path: &Path, shell_is_shrub: bool, var: &str) -> anyhow::Result<String> {
+/// Returns the value of `var` in the shrub at `shell_path`, run without a
+/// configuration file.
+fn get_shrub_variable(shell_path: &Path, var: &str) -> anyhow::Result<String> {
     let mut cmd = Command::new(shell_path);
+    cmd.arg("--no-config");
+    read_variable(&mut cmd, var)
+}
 
-    if shell_is_shrub {
-        cmd.arg("--no-config");
-    }
+/// Returns the value of `var` in the shell at `shell_path`, run with only
+/// options bash takes too.
+fn get_variable(shell_path: &Path, var: &str) -> anyhow::Result<String> {
+    read_variable(&mut Command::new(shell_path), var)
+}
 
+/// Returns the value of `var` that `cmd` prints when run without startup
+/// files.
+fn read_variable(cmd: &mut Command, var: &str) -> anyhow::Result<String> {
     let output = cmd
         .arg("--norc")
         .arg("--noprofile")

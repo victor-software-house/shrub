@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::io;
 
 use clap::Parser;
+use shrub_core::commands::CommandEnvironment;
 use shrub_core::{ErrorKind, ExecutionExitCode, ExecutionResult, builtins, commands, error};
 
 use crate::command::CommandCommand;
@@ -106,7 +107,11 @@ impl builtins::Command for ExecCommand {
             &self.args[0],
             argv0.as_str(),
             &self.args[1..],
-            self.empty_environment,
+            if self.empty_environment {
+                CommandEnvironment::Empty
+            } else {
+                CommandEnvironment::Exported
+            },
         )?;
 
         let exec_error = match shrub_process::exec(spawn) {

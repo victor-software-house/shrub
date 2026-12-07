@@ -22,13 +22,8 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
 
     /// Updates the shell's internal tracking state to reflect that a new
     /// interactive session is being started.
-    ///
-    /// # Errors
-    ///
-    /// This currently always succeeds.
-    pub fn start_interactive_session(&mut self) -> Result<(), error::Error> {
+    pub fn start_interactive_session(&mut self) {
         self.call_stack.push_interactive_session();
-        Ok(())
     }
 
     /// Updates the shell's internal tracking state to reflect that the current
@@ -42,7 +37,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         if self
             .call_stack
             .current_frame()
-            .is_none_or(|frame| !frame.frame_type.is_interactive_session())
+            .is_none_or(|frame| !frame.origin.is_interactive_session())
         {
             return Err(error::ErrorKind::NotInInteractiveSession.into());
         }
@@ -69,7 +64,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         if self
             .call_stack
             .current_frame()
-            .is_none_or(|frame| !frame.frame_type.is_command_string())
+            .is_none_or(|frame| !frame.origin.is_command_string())
         {
             return Err(error::ErrorKind::NotExecutingCommandString.into());
         }
@@ -166,14 +161,14 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     /// beyond). Influenced by the current call stack.
     pub fn current_shell_args(&self) -> &[String] {
         for frame in self.call_stack.iter() {
-            match frame.frame_type {
+            match frame.origin {
                 // Function calls always shadow positional parameters.
                 FrameType::Function(..) => return &frame.args,
                 // Executed scripts always shadow positional parameters.
-                _ if frame.frame_type.is_run_script() => return &frame.args,
+                _ if frame.origin.is_run_script() => return &frame.args,
                 // Sourced scripts shadow positional parameters if they have
                 // arguments.
-                _ if frame.frame_type.is_sourced_script() && !frame.args.is_empty() => {
+                _ if frame.origin.is_sourced_script() && !frame.args.is_empty() => {
                     return &frame.args;
                 }
                 FrameType::Script(..)
@@ -191,14 +186,14 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     /// shell ($1 and beyond).
     pub fn current_shell_args_mut(&mut self) -> &mut Vec<String> {
         for frame in self.call_stack.iter_mut() {
-            match frame.frame_type {
+            match frame.origin {
                 // Function calls always shadow positional parameters.
                 FrameType::Function(..) => return &mut frame.args,
                 // Executed scripts always shadow positional parameters.
-                _ if frame.frame_type.is_run_script() => return &mut frame.args,
+                _ if frame.origin.is_run_script() => return &mut frame.args,
                 // Sourced scripts shadow positional parameters if they have
                 // arguments.
-                _ if frame.frame_type.is_sourced_script() && !frame.args.is_empty() => {
+                _ if frame.origin.is_sourced_script() && !frame.args.is_empty() => {
                     return &mut frame.args;
                 }
                 FrameType::Script(..)
@@ -278,7 +273,7 @@ impl<SE: ShellExtensions> ShellGuard<'_, SE> {
         stack.depth() == depth
             && stack
                 .current_frame()
-                .is_some_and(|frame| is_expected(&frame.frame_type))
+                .is_some_and(|frame| is_expected(&frame.origin))
     }
 
     /// Pops this guard's frame if it's on top, `depth` frames deep; returns
@@ -322,7 +317,7 @@ impl<SE: ShellExtensions> Drop for ShellGuard<'_, SE> {
                     && self.pop_scope(scopes, env::EnvironmentScope::Local);
                 if left
                     && let Some(frame) = self.shell.call_stack.pop()
-                    && let FrameType::Function(call) = frame.frame_type
+                    && let FrameType::Function(call) = frame.origin
                     && tracing::enabled!(target: trace_categories::FUNCTIONS, tracing::Level::DEBUG)
                 {
                     let depth = self.shell.call_stack.function_call_depth();

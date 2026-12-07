@@ -6,6 +6,16 @@ use std::path::{Path, PathBuf};
 use crate::sys;
 use crate::sys::fs::PathExt;
 
+/// Whether a match, of a file name or of a pattern, tells upper and lower case
+/// letters apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CaseSensitivity {
+    /// `a` and `A` are different letters.
+    Sensitive,
+    /// `a` matches `A`.
+    Insensitive,
+}
+
 /// Encapsulates the result of a path search.
 #[derive(Debug)]
 pub struct ExecutablePathSearch<PI, N> {
@@ -50,7 +60,7 @@ pub(crate) struct ExecutablePathPrefixSearch<PI> {
     paths: VecDeque<PI>,
     queued_items: VecDeque<PathBuf>,
     filename_prefix: String,
-    case_insensitive: bool,
+    case: CaseSensitivity,
 }
 
 impl<PI> Iterator for ExecutablePathPrefixSearch<PI>
@@ -71,7 +81,7 @@ where
             if let Ok(readdir) = path.read_dir() {
                 for entry in readdir.flatten() {
                     if let Ok(mut filename) = entry.file_name().into_string() {
-                        if self.case_insensitive {
+                        if self.case == CaseSensitivity::Insensitive {
                             filename = filename.to_ascii_lowercase();
                         }
 
@@ -160,23 +170,22 @@ where
 pub(crate) fn search_for_executable_with_prefix<P, PI>(
     paths: P,
     filename_prefix: &str,
-    case_insensitive: bool,
+    case: CaseSensitivity,
 ) -> ExecutablePathPrefixSearch<PI>
 where
     P: Iterator<Item = PI>,
     PI: AsRef<Path>,
 {
-    let stored_prefix = if case_insensitive {
-        filename_prefix.to_ascii_lowercase()
-    } else {
-        filename_prefix.into()
+    let stored_prefix = match case {
+        CaseSensitivity::Insensitive => filename_prefix.to_ascii_lowercase(),
+        CaseSensitivity::Sensitive => filename_prefix.into(),
     };
 
     ExecutablePathPrefixSearch {
         paths: paths.collect(),
         queued_items: VecDeque::new(),
         filename_prefix: stored_prefix,
-        case_insensitive,
+        case,
     }
 }
 

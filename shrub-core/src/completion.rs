@@ -33,7 +33,10 @@ use shrub_parser::word::WordPiece;
 use shrub_parser::{unquote_str, word};
 use strum::IntoEnumIterator;
 
+use self::files::{FileFilter, get_file_completions};
+use crate::env::ExportMode;
 use crate::expansion::ExpanderOptions;
+use crate::pathsearch::CaseSensitivity;
 use crate::sys::{self, users};
 use crate::variables::{ShellValue, ShellVariable};
 use crate::{
@@ -41,6 +44,7 @@ use crate::{
     patterns, trace_categories, traps,
 };
 
+mod files;
 mod quoting;
 mod words;
 
@@ -256,6 +260,10 @@ impl GenerationOptions {
     }
 
     /// Enables or disables `option`.
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "the parameter is the value of the completion option"
+    )]
     pub fn set(&mut self, option: CompleteOption, enabled: bool) {
         if enabled {
             self.enabled.insert(option);
@@ -358,18 +366,21 @@ impl<SE: extensions::ShellExtensions> Drop for InProgressScope<'_, SE> {
 }
 
 /// Enters a scope on `shell` holding the `COMP_*` variables `vars` for a
-/// completion function or command (exported, if `export`), until the returned
-/// guard is dropped -- even if the completion is cancelled.
+/// completion function or command, until the returned guard is dropped -- even
+/// if the completion is cancelled.
 fn enter_comp_vars_scope<SE: extensions::ShellExtensions>(
     shell: &mut Shell<SE>,
     vars: impl IntoIterator<Item = (&'static str, ShellValue)>,
-    export: bool,
+    export: ExportMode,
 ) -> Result<impl DerefMut<Target = Shell<SE>> + '_, error::Error> {
     let mut scoped = shell.enter_scope(env::EnvironmentScope::Command);
     for (name, value) in vars {
         let mut var = ShellVariable::new(value);
-        if export {
-            var.export();
+        match export {
+            ExportMode::Mark => {
+                var.export();
+            }
+            ExportMode::Leave => {}
         }
         scoped
             .env_mut()
@@ -710,7 +721,7 @@ impl Spec {
             || (options.get(CompleteOption::DirNames) && candidates.is_empty())
         {
             let mut dir_candidates =
-                get_file_completions(shell, context.word, /* must_be_dir */ true).await;
+                get_file_completions(shell, context.word, FileFilter::Directories).await;
 
             // If directories are all we have, let them be marked as such.
             if candidates.is_empty() && shell.completion_config().fallback_options.mark_directories
@@ -735,10 +746,12 @@ impl Spec {
         if candidates.is_empty() && options.get(CompleteOption::Default) {
             // N.B. We approximate "default" readline completion behavior by
             // getting file and dir completions.
-            let must_be_dir = options.get(CompleteOption::DirNames);
-
-            let mut default_candidates =
-                get_file_completions(shell, context.word, must_be_dir).await;
+            let filter = if options.get(CompleteOption::DirNames) {
+                FileFilter::Directories
+            } else {
+                FileFilter::All
+            };
+            let mut default_candidates = get_file_completions(shell, context.word, filter).await;
             candidates.append(&mut default_candidates);
 
             if shell.completion_config().fallback_options.mark_directories {
@@ -788,7 +801,8 @@ impl Spec {
                 }
                 CompleteAction::Command => c.extend(command_completions(shell, prefix)),
                 CompleteAction::Directory => {
-                    let dirs = get_file_completions(shell, context.word, true).await;
+                    let dirs =
+                        get_file_completions(shell, context.word, FileFilter::Directories).await;
                     file_names |= !dirs.is_empty();
                     c.extend(dirs);
                 }
@@ -821,7 +835,7 @@ impl Spec {
                 ),
                 CompleteAction::File => {
                     file_names = true;
-                    c.extend(get_file_completions(shell, context.word, false).await);
+                    c.extend(get_file_completions(shell, context.word, FileFilter::All).await);
                 }
                 CompleteAction::Function => extend_matching(
                     c,
@@ -922,7 +936,7 @@ async fn call_completion_command(
     // traps blocked. Like a command substitution, it would set `$?`; the
     // user didn't run it, so leave that as it was.
     let status = shell.save_command_status();
-    let mut scoped = enter_comp_vars_scope(shell, line.comp_vars(), true)?;
+    let mut scoped = enter_comp_vars_scope(shell, line.comp_vars(), ExportMode::Mark)?;
     let mut blocked = scoped.block_trap_delivery();
     let params = blocked.default_exec_params();
     let output =
@@ -954,7 +968,7 @@ async fn call_completion_function(
     // -- or when the completion is cancelled -- and block traps while it
     // runs.
     let names: Vec<_> = vars.iter().map(|(name, _)| *name).collect();
-    let mut scoped = enter_comp_vars_scope(shell, vars, false)?;
+    let mut scoped = enter_comp_vars_scope(shell, vars, ExportMode::Leave)?;
     let mut blocked = scoped.block_trap_delivery();
     let params = blocked.default_exec_params();
     let invoke_result = blocked
@@ -1291,70 +1305,6 @@ async fn complete_word(
     })
 }
 
-async fn get_file_completions(
-    shell: &Shell<impl extensions::ShellExtensions>,
-    token_to_complete: &str,
-    must_be_dir: bool,
-) -> Vec<String> {
-    // Basic-expand the token-to-be-completed; it won't have been expanded to
-    // this point.
-    let mut throwaway_shell = shell.clone();
-    let params = throwaway_shell.default_exec_params();
-    let options = ExpanderOptions {
-        execute_command_substitutions: false,
-        ..Default::default()
-    };
-    let expanded_token = expansion::basic_expand_word_with_options(
-        &mut throwaway_shell,
-        &params,
-        &unquote_str(token_to_complete),
-        &options,
-    )
-    .await
-    .unwrap_or_else(|_err| token_to_complete.to_owned());
-
-    // Normalize path separators before building the glob pattern, because
-    // backslash is the escape character in glob syntax and must not be
-    // confused with a Windows path separator.
-    let expanded_token = sys::fs::normalize_path_separators(&expanded_token).into_owned();
-
-    let glob = std::format!("{expanded_token}*");
-
-    let path_filter = |path: &Path| !must_be_dir || shell.absolute_path(path).is_dir();
-
-    let pattern = shell_pattern(shell, glob);
-
-    let mut completions: Vec<String> = pattern
-        .expand(
-            shell.working_dir(),
-            Some(&path_filter),
-            &patterns::FilenameExpansionOptions::default(),
-        )
-        .unwrap_or_default()
-        .into_paths()
-        .into_iter()
-        .map(|p| match sys::fs::normalize_path_separators(&p) {
-            Cow::Borrowed(_) => p,
-            Cow::Owned(normalized) => normalized,
-        })
-        .collect();
-
-    match expanded_token.as_str() {
-        "." => {
-            completions.push(".".into());
-            completions.push("..".into());
-        }
-        ".." => {
-            completions.push("..".into());
-        }
-        _ => {}
-    }
-
-    completions.sort();
-    completions.dedup();
-    completions
-}
-
 /// Attempts to complete a variable name from the given token.
 /// Returns the candidates and how to process them if the token looks like a
 /// variable reference being typed, or `None` if file/command completion should
@@ -1441,7 +1391,11 @@ fn command_completions(
         shell
             .find_executables_in_path_with_prefix(
                 prefix,
-                shell.options().case_insensitive_pathname_expansion,
+                if shell.options().case_insensitive_pathname_expansion {
+                    CaseSensitivity::Insensitive
+                } else {
+                    CaseSensitivity::Sensitive
+                },
             )
             .filter_map(|path| Some(path.file_name()?.to_string_lossy().into_owned())),
     );
@@ -1475,7 +1429,7 @@ async fn get_completions_using_basic_lookup(
     }
 
     // File completions
-    let mut candidates = get_file_completions(shell, token, false).await;
+    let mut candidates = get_file_completions(shell, token, FileFilter::All).await;
 
     // If this appears to be the command token (and if there's *some* prefix
     // without a path separator) then also consider whether we should search

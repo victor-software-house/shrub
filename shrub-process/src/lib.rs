@@ -218,6 +218,10 @@ impl Spawn {
     /// `posix_spawnp` falls back to `/bin/sh` itself, so there it changes
     /// nothing.
     #[must_use]
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "the parameter is the value of the request's `/bin/sh` fallback setting"
+    )]
     pub const fn sh_fallback(mut self, fallback: bool) -> Self {
         self.sh_fallback = fallback;
         self
@@ -225,6 +229,10 @@ impl Spawn {
 
     /// Whether dropping the [`Child`] kills the process.
     #[must_use]
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "the parameter is the value of the request's kill-on-drop setting"
+    )]
     pub const fn kill_on_drop(mut self, kill: bool) -> Self {
         self.kill_on_drop = kill;
         self

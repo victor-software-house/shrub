@@ -14,6 +14,7 @@ use crate::callstack::CallStack;
 use crate::completion::{Config, State};
 use crate::env::{EnvironmentLookup, ShellEnvironment};
 use crate::history::History;
+use crate::keywords::ReservedWords;
 use crate::options::RuntimeOptions;
 use crate::parser::ParserImpl;
 use crate::tasks::ShellTasks;
@@ -456,7 +457,11 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
     /// Returns the keywords that are reserved by the shell, in the order bash
     /// lists them.
     pub(crate) fn get_keywords(&self) -> impl IntoIterator<Item = &'static str> {
-        keywords::keywords(self.options.sh_mode)
+        keywords::keywords(if self.options.sh_mode {
+            ReservedWords::Sh
+        } else {
+            ReservedWords::Bash
+        })
     }
 
     /// Checks if the given string is a keyword reserved in this shell.
@@ -465,7 +470,8 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
     ///
     /// * `s` - The string to check.
     pub fn is_keyword(&self, s: &str) -> bool {
-        keywords::keywords(self.options.sh_mode).any(|keyword| keyword == s)
+        let words = if self.options.sh_mode { ReservedWords::Sh } else { ReservedWords::Bash };
+        keywords::keywords(words).any(|keyword| keyword == s)
     }
 
     pub(crate) const fn last_exit_status_change_count(&self) -> usize {
@@ -611,8 +617,8 @@ impl<SE: extensions::ShellExtensions> ShellState for Shell<SE> {
     pub fn current_shell_name(&self) -> Option<Cow<'_, str>> {
         for frame in self.call_stack.iter() {
             // Executed scripts shadow the shell name.
-            if frame.frame_type.is_run_script() {
-                return Some(frame.frame_type.name());
+            if frame.origin.is_run_script() {
+                return Some(frame.origin.name());
             }
         }
 

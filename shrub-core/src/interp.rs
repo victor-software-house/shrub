@@ -8,21 +8,24 @@ use std::path::{Path, PathBuf};
 use itertools::Itertools;
 use shrub_parser::ast::{self, CommandPrefixOrSuffixItem};
 
+use self::substitution::setup_process_substitution;
 use crate::arithmetic::{self, ExpandAndEvaluate};
 use crate::commands::{self, CommandArg};
-use crate::env::{EnvironmentLookup, EnvironmentScope, valid_variable_name};
-use crate::openfiles::{OpenFile, OpenFiles};
+use crate::env::{EnvironmentLookup, EnvironmentScope, ExportMode, valid_variable_name};
+use crate::openfiles::{OpenFile, OpenFiles, WriteMode};
 use crate::results::{
     ExecutionExitCode, ExecutionResult, ExecutionSpawnResult, ExecutionWaitResult,
 };
 use crate::shell::Shell;
 use crate::traps::TrapSignal;
 use crate::variables::{
-    ArrayLiteral, ShellValue, ShellValueLiteral, ShellValueUnsetType, ShellVariable,
+    ArrayLiteral, AssignmentMode, ShellValue, ShellValueLiteral, ShellValueUnsetType, ShellVariable,
 };
 use crate::{
     ShellFd, error, expansion, extendedtests, extensions, ioutils, jobs, openfiles, sys, timing,
 };
+
+mod substitution;
 
 /// Encapsulates the context of execution in a command pipeline.
 struct PipelineExecutionContext<'a, SE: extensions::ShellExtensions> {
@@ -1088,7 +1091,7 @@ impl Execute for ast::ArithmeticCommand {
         shell: &mut Shell<impl extensions::ShellExtensions>,
         params: &ExecutionParameters,
     ) -> Result<ExecutionResult, error::Error> {
-        let value = self.expr.eval(shell, params, true).await?;
+        let value = self.expr.eval_traced(shell, params).await?;
         let result = if value != 0 {
             ExecutionResult::success()
         } else {
@@ -1110,14 +1113,14 @@ impl Execute for ast::ArithmeticForClauseCommand {
     ) -> Result<ExecutionResult, error::Error> {
         let mut result = ExecutionResult::success();
         if let Some(initializer) = &self.initializer {
-            initializer.eval(shell, params, true).await?;
+            initializer.eval_traced(shell, params).await?;
         }
 
         loop {
             if let Some(condition) = &self.condition {
                 // An empty condition (e.g., `for (( ; ; ))`) means "always
                 // true".
-                if !condition.value.is_empty() && condition.eval(shell, params, true).await? == 0 {
+                if !condition.value.is_empty() && condition.eval_traced(shell, params).await? == 0 {
                     break;
                 }
             }
@@ -1136,7 +1139,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
             }
 
             if let Some(updater) = &self.updater {
-                updater.eval(shell, params, true).await?;
+                updater.eval_traced(shell, params).await?;
             }
         }
 
@@ -1370,7 +1373,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                     assignment,
                     &mut context.shell,
                     &params,
-                    false,
+                    ExportMode::Leave,
                     None,
                     EnvironmentScope::Global,
                 )
@@ -1429,7 +1432,7 @@ async fn execute_command(
             assignment,
             &mut shell,
             &params,
-            true,
+            ExportMode::Mark,
             Some(EnvironmentScope::Command),
             EnvironmentScope::Command,
         )
@@ -1584,10 +1587,14 @@ async fn apply_assignment(
     assignment: &ast::Assignment,
     shell: &mut Shell<impl extensions::ShellExtensions>,
     params: &ExecutionParameters,
-    mut export: bool,
+    export_mode: ExportMode,
     required_scope: Option<EnvironmentScope>,
     creation_scope: EnvironmentScope,
 ) -> Result<(), error::Error> {
+    let mut export = match export_mode {
+        ExportMode::Mark => true,
+        ExportMode::Leave => false,
+    };
     // Figure out if we are trying to assign to a variable or assign to an
     // element of an existing array.
     let mut array_index;
@@ -1667,7 +1674,7 @@ async fn apply_assignment(
 
         if will_be_indexed_array {
             array_index = Some(
-                arithmetic::expand_and_eval(shell, params, idx.as_str(), false)
+                arithmetic::expand_and_eval(shell, params, idx.as_str())
                     .await?
                     .to_string(),
             );
@@ -1701,11 +1708,12 @@ async fn apply_assignment(
     let existing_value = shell
         .env_mut()
         .get_mut_using_policy(variable_name.as_str(), lookup);
+    let mode = if assignment.append { AssignmentMode::Append } else { AssignmentMode::Replace };
     if let Some(existing_value) = existing_value {
         if let Some(array_index) = array_index {
             match new_value {
                 ShellValueLiteral::Scalar(s) => {
-                    existing_value.assign_at_index(array_index, s, assignment.append)?;
+                    existing_value.assign_at_index(array_index, s, mode)?;
                 }
                 ShellValueLiteral::Array(_) => {
                     return error::unimp("replacing an array item with an array");
@@ -1719,7 +1727,7 @@ async fn apply_assignment(
                 export = true;
             }
 
-            existing_value.assign(new_value, assignment.append)?;
+            existing_value.assign(new_value, mode)?;
         }
 
         if export {
@@ -1752,7 +1760,7 @@ async fn apply_assignment(
                 let s = match shell.env().get(variable_name.as_str()) {
                     Some((_, visible)) if assignment.append => {
                         let mut appended = visible.clone();
-                        appended.assign(ShellValueLiteral::Scalar(s), true)?;
+                        appended.assign(ShellValueLiteral::Scalar(s), AssignmentMode::Append)?;
                         appended.value().to_cow_str(shell).into_owned()
                     }
                     _ => s,
@@ -1787,7 +1795,8 @@ pub(crate) async fn setup_redirect(
             }
 
             let expanded_file_path = expanded_fields.remove(0);
-            setup_redirect_output_and_error_to(shell, params, &expanded_file_path, *append)?;
+            let mode = if *append { WriteMode::Append } else { WriteMode::Truncate };
+            setup_redirect_output_and_error_to(shell, params, &expanded_file_path, mode)?;
         }
 
         ast::IoRedirect::File(specified_fd_num, kind, target) => {
@@ -1940,7 +1949,10 @@ pub(crate) async fn setup_redirect(
                         // stderr to the file
                         // given by `expanded`.
                         setup_redirect_output_and_error_to(
-                            shell, params, &expanded, false, /* append? */
+                            shell,
+                            params,
+                            &expanded,
+                            WriteMode::Truncate,
                         )?;
                     } else {
                         return Err(error::ErrorKind::InvalidRedirection.into());
@@ -2023,20 +2035,24 @@ pub(crate) async fn setup_redirect(
 /// * `shell` - The shell instance.
 /// * `params` - The execution parameters to modify.
 /// * `file_path` - The path to the file to redirect output and error to.
-/// * `append` - Whether to append. If `false`, the file will be truncated.
+/// * `mode` - What writing does with the file's contents.
 fn setup_redirect_output_and_error_to(
     shell: &Shell<impl extensions::ShellExtensions>,
     params: &mut ExecutionParameters,
     file_path: &str,
-    append: bool,
+    mode: WriteMode,
 ) -> Result<(), error::Error> {
     let abs_file_path: PathBuf = shell.absolute_path(Path::new(file_path));
 
+    let (truncate, append) = match mode {
+        WriteMode::Truncate => (true, false),
+        WriteMode::Append => (false, true),
+    };
     let mut file_options = File::options();
     file_options
         .create(true)
         .write(true)
-        .truncate(!append)
+        .truncate(truncate)
         .append(append);
 
     let stdout_file = shell
@@ -2066,60 +2082,6 @@ const fn get_default_fd_for_redirect_kind(kind: &ast::IoFileRedirectKind) -> She
         | ast::IoFileRedirectKind::Clobber
         | ast::IoFileRedirectKind::DuplicateOutput => 1,
     }
-}
-
-fn setup_process_substitution(
-    shell: &Shell<impl extensions::ShellExtensions>,
-    params: &ExecutionParameters,
-    kind: &ast::ProcessSubstitutionKind,
-    subshell_cmd: &ast::SubshellCommand,
-) -> Result<(ShellFd, OpenFile), error::Error> {
-    // TODO(execute): Don't execute synchronously!
-    // Execute in a subshell.
-    let mut subshell = shell.clone();
-
-    // Set up execution parameters for the child execution.
-    let mut child_params = params.clone();
-    child_params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
-
-    // Set up pipe so we can connect to the command.
-    let (reader, writer) = sys::pipes::pipe()?;
-    let (reader, writer) = (reader.into(), writer.into());
-
-    let target_file = match kind {
-        ast::ProcessSubstitutionKind::Read => {
-            child_params.open_files.set_fd(OpenFiles::STDOUT_FD, writer);
-            reader
-        }
-        ast::ProcessSubstitutionKind::Write => {
-            child_params.open_files.set_fd(OpenFiles::STDIN_FD, reader);
-            writer
-        }
-    };
-
-    // Asynchronously spawn off the subshell; we intentionally don't block on
-    // its completion.
-    let subshell_cmd = subshell_cmd.to_owned();
-    let tasks = subshell.tasks().clone();
-    tasks.spawn(async move {
-        // Intentionally ignore the result of the subshell command.
-        let _ = subshell_cmd
-            .list
-            .execute(&mut subshell, &child_params)
-            .await;
-    });
-
-    // Starting at 63 (a.k.a. 64-1)--and decrementing--look for an
-    // available fd.
-    let mut candidate_fd_num = 63;
-    while params.open_files.contains_fd(candidate_fd_num) {
-        candidate_fd_num -= 1;
-        if candidate_fd_num == 0 {
-            return error::unimp("no available file descriptors");
-        }
-    }
-
-    Ok((candidate_fd_num, target_file))
 }
 
 fn setup_open_file_with_contents(contents: &str) -> Result<OpenFile, error::Error> {

@@ -340,10 +340,8 @@ async fn apply_binary_predicate(
             Ok(left > right)
         }
         ast::BinaryPredicate::ArithmeticEqualTo => {
-            let left =
-                arithmetic::expand_and_eval(shell, params, left.value.as_str(), false).await?;
-            let right =
-                arithmetic::expand_and_eval(shell, params, right.value.as_str(), false).await?;
+            let left = arithmetic::expand_and_eval(shell, params, left.value.as_str()).await?;
+            let right = arithmetic::expand_and_eval(shell, params, right.value.as_str()).await?;
 
             if shell.options().print_commands_and_arguments {
                 shell
@@ -354,10 +352,8 @@ async fn apply_binary_predicate(
             Ok(left == right)
         }
         ast::BinaryPredicate::ArithmeticNotEqualTo => {
-            let left =
-                arithmetic::expand_and_eval(shell, params, left.value.as_str(), false).await?;
-            let right =
-                arithmetic::expand_and_eval(shell, params, right.value.as_str(), false).await?;
+            let left = arithmetic::expand_and_eval(shell, params, left.value.as_str()).await?;
+            let right = arithmetic::expand_and_eval(shell, params, right.value.as_str()).await?;
 
             if shell.options().print_commands_and_arguments {
                 shell
@@ -368,10 +364,8 @@ async fn apply_binary_predicate(
             Ok(left != right)
         }
         ast::BinaryPredicate::ArithmeticLessThan => {
-            let left =
-                arithmetic::expand_and_eval(shell, params, left.value.as_str(), false).await?;
-            let right =
-                arithmetic::expand_and_eval(shell, params, right.value.as_str(), false).await?;
+            let left = arithmetic::expand_and_eval(shell, params, left.value.as_str()).await?;
+            let right = arithmetic::expand_and_eval(shell, params, right.value.as_str()).await?;
 
             if shell.options().print_commands_and_arguments {
                 shell
@@ -382,10 +376,8 @@ async fn apply_binary_predicate(
             Ok(left < right)
         }
         ast::BinaryPredicate::ArithmeticLessThanOrEqualTo => {
-            let left =
-                arithmetic::expand_and_eval(shell, params, left.value.as_str(), false).await?;
-            let right =
-                arithmetic::expand_and_eval(shell, params, right.value.as_str(), false).await?;
+            let left = arithmetic::expand_and_eval(shell, params, left.value.as_str()).await?;
+            let right = arithmetic::expand_and_eval(shell, params, right.value.as_str()).await?;
 
             if shell.options().print_commands_and_arguments {
                 shell
@@ -396,10 +388,8 @@ async fn apply_binary_predicate(
             Ok(left <= right)
         }
         ast::BinaryPredicate::ArithmeticGreaterThan => {
-            let left =
-                arithmetic::expand_and_eval(shell, params, left.value.as_str(), false).await?;
-            let right =
-                arithmetic::expand_and_eval(shell, params, right.value.as_str(), false).await?;
+            let left = arithmetic::expand_and_eval(shell, params, left.value.as_str()).await?;
+            let right = arithmetic::expand_and_eval(shell, params, right.value.as_str()).await?;
 
             if shell.options().print_commands_and_arguments {
                 shell
@@ -410,10 +400,8 @@ async fn apply_binary_predicate(
             Ok(left > right)
         }
         ast::BinaryPredicate::ArithmeticGreaterThanOrEqualTo => {
-            let left =
-                arithmetic::expand_and_eval(shell, params, left.value.as_str(), false).await?;
-            let right =
-                arithmetic::expand_and_eval(shell, params, right.value.as_str(), false).await?;
+            let left = arithmetic::expand_and_eval(shell, params, left.value.as_str()).await?;
+            let right = arithmetic::expand_and_eval(shell, params, right.value.as_str()).await?;
 
             if shell.options().print_commands_and_arguments {
                 shell

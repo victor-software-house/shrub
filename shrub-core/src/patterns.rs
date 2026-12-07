@@ -6,7 +6,11 @@ use std::mem;
 use std::path::Path;
 
 use shrub_parser::pattern;
+use shrub_parser::pattern::GlobSyntax;
+use shrub_parser::word::SubstringMatchKind;
 
+use crate::pathsearch::CaseSensitivity;
+use crate::regex::LineMode;
 use crate::{error, regex, sys, trace_categories};
 
 /// Represents a piece of a shell pattern.
@@ -27,6 +31,31 @@ impl PatternPiece {
 }
 
 type PatternWord = Vec<PatternPiece>;
+
+/// Which part of a string a pattern's match must cover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MatchSpan {
+    /// The whole string, from its start to its end.
+    WholeString,
+    /// A prefix: the match starts where the string starts.
+    Prefix,
+    /// A suffix: the match ends where the string ends.
+    Suffix,
+    /// Any substring.
+    Substring,
+}
+
+impl MatchSpan {
+    /// Returns the span that a `${x/pattern/string}` substitution of `kind`
+    /// matches.
+    pub(crate) const fn of_substitution(kind: &SubstringMatchKind) -> Self {
+        match kind {
+            SubstringMatchKind::Prefix => Self::Prefix,
+            SubstringMatchKind::Suffix => Self::Suffix,
+            SubstringMatchKind::FirstOccurrence | SubstringMatchKind::Anywhere => Self::Substring,
+        }
+    }
+}
 
 /// Options for filename expansion.
 #[derive(Clone, Debug, Default)]
@@ -123,6 +152,10 @@ impl Pattern {
     ///
     /// * `value` - Whether or not to enable extended globbing (extglob).
     #[must_use]
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "the parameter is the value of the extended globbing (extglob) setting"
+    )]
     pub const fn set_extended_globbing(mut self, value: bool) -> Self {
         self.enable_extended_globbing = value;
         self
@@ -134,6 +167,10 @@ impl Pattern {
     ///
     /// * `value` - Whether or not to enable multiline matching.
     #[must_use]
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "the parameter is the value of the multiline setting"
+    )]
     pub const fn set_multiline(mut self, value: bool) -> Self {
         self.multiline = value;
         self
@@ -145,6 +182,10 @@ impl Pattern {
     ///
     /// * `value` - Whether or not to enable case-insensitive matching.
     #[must_use]
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "the parameter is the value of the case-insensitive matching setting"
+    )]
     pub const fn set_case_insensitive(mut self, value: bool) -> Self {
         self.case_insensitive = value;
         self
@@ -182,6 +223,12 @@ impl Pattern {
     where
         PF: Fn(&Path) -> bool,
     {
+        let syntax = if self.enable_extended_globbing {
+            GlobSyntax::Extended
+        } else {
+            GlobSyntax::Basic
+        };
+
         // If the pattern has no pieces at all, short-circuit; there's nothing
         // to expand. Note: we intentionally do NOT short-circuit when
         // pieces are present but empty (e.g. from a quoted empty string
@@ -195,8 +242,7 @@ impl Pattern {
         // expansion, then we know there's a single expansion (before
         // filtering).
         } else if !self.pieces.iter().any(|piece| {
-            matches!(piece, PatternPiece::Pattern(_))
-                && requires_expansion(piece.as_str(), self.enable_extended_globbing)
+            matches!(piece, PatternPiece::Pattern(_)) && requires_expansion(piece.as_str(), syntax)
         }) {
             let concatenated: String = self.pieces.iter().map(PatternPiece::as_str).collect();
 
@@ -273,7 +319,7 @@ impl Pattern {
         for component in components {
             if !component.iter().any(|piece| {
                 matches!(piece, PatternPiece::Pattern(_))
-                    && requires_expansion(piece.as_str(), self.enable_extended_globbing)
+                    && requires_expansion(piece.as_str(), syntax)
             }) {
                 let flattened = component
                     .iter()
@@ -315,7 +361,7 @@ impl Pattern {
                     !dir_entry.file_name().to_string_lossy().starts_with('.') || allow_dot_files
                 };
 
-                let regex = subpattern.to_regex(true, true)?;
+                let regex = subpattern.to_regex(MatchSpan::WholeString)?;
                 let matches_regex = |dir_entry: &DirEntry| {
                     regex
                         .is_match(dir_entry.file_name().to_string_lossy().as_ref())
@@ -374,18 +420,17 @@ impl Pattern {
     ///
     /// # Arguments
     ///
-    /// * `strict_prefix_match` - Whether or not the pattern should strictly
-    ///   match the beginning of the string.
-    /// * `strict_suffix_match` - Whether or not the pattern should strictly
-    ///   match the end of the string.
-    pub(crate) fn to_regex_str(
-        &self,
-        strict_prefix_match: bool,
-        strict_suffix_match: bool,
-    ) -> Result<String, error::Error> {
+    /// * `span` - Which part of a string the regular expression must match.
+    pub(crate) fn to_regex_str(&self, span: MatchSpan) -> Result<String, error::Error> {
+        let (anchored_at_start, anchored_at_end) = match span {
+            MatchSpan::WholeString => (true, true),
+            MatchSpan::Prefix => (true, false),
+            MatchSpan::Suffix => (false, true),
+            MatchSpan::Substring => (false, false),
+        };
         let mut regex_str = String::new();
 
-        if strict_prefix_match {
+        if anchored_at_start {
             regex_str.push('^');
         }
 
@@ -406,11 +451,15 @@ impl Pattern {
             }
         }
 
-        let regex_piece =
-            pattern_to_regex_str(current_pattern.as_str(), self.enable_extended_globbing)?;
+        let syntax = if self.enable_extended_globbing {
+            GlobSyntax::Extended
+        } else {
+            GlobSyntax::Basic
+        };
+        let regex_piece = pattern_to_regex_str(current_pattern.as_str(), syntax)?;
         regex_str.push_str(regex_piece.as_str());
 
-        if strict_suffix_match {
+        if anchored_at_end {
             regex_str.push('$');
         }
 
@@ -421,20 +470,19 @@ impl Pattern {
     ///
     /// # Arguments
     ///
-    /// * `strict_prefix_match` - Whether or not the pattern should strictly
-    ///   match the beginning of the string.
-    /// * `strict_suffix_match` - Whether or not the pattern should strictly
-    ///   match the end of the string.
-    pub(crate) fn to_regex(
-        &self,
-        strict_prefix_match: bool,
-        strict_suffix_match: bool,
-    ) -> Result<fancy_regex::Regex, error::Error> {
-        let regex_str = self.to_regex_str(strict_prefix_match, strict_suffix_match)?;
+    /// * `span` - Which part of a string the regular expression must match.
+    pub(crate) fn to_regex(&self, span: MatchSpan) -> Result<fancy_regex::Regex, error::Error> {
+        let regex_str = self.to_regex_str(span)?;
 
         tracing::debug!(target: trace_categories::PATTERN, "pattern: '{self:?}' => regex: '{regex_str}'");
 
-        let re = regex::compile_regex(regex_str, self.case_insensitive, self.multiline)?;
+        let case = if self.case_insensitive {
+            CaseSensitivity::Insensitive
+        } else {
+            CaseSensitivity::Sensitive
+        };
+        let lines = if self.multiline { LineMode::Multiline } else { LineMode::SingleLine };
+        let re = regex::compile_regex(regex_str, case, lines)?;
         Ok(re)
     }
 
@@ -453,7 +501,7 @@ impl Pattern {
     /// ([`error::ErrorKind::InvalidRegexError`]), or if matching fails
     /// ([`error::ErrorKind::RegexError`]).
     pub fn exactly_matches(&self, value: &str) -> Result<bool, error::Error> {
-        let re = self.to_regex(true, true)?;
+        let re = self.to_regex(MatchSpan::WholeString)?;
         Ok(re.is_match(value)?)
     }
 }
@@ -461,18 +509,12 @@ impl Pattern {
 /// Checks whether a string contains glob metacharacters that would trigger
 /// pathname expansion. Delegates to the pattern parser's grammar, which is
 /// the single source of truth for what constitutes a glob metacharacter.
-fn requires_expansion(s: &str, enable_extended_globbing: bool) -> bool {
-    pattern::pattern_has_glob_metacharacters(s, enable_extended_globbing)
+fn requires_expansion(s: &str, syntax: GlobSyntax) -> bool {
+    pattern::pattern_has_glob_metacharacters(s, syntax)
 }
 
-fn pattern_to_regex_str(
-    pattern: &str,
-    enable_extended_globbing: bool,
-) -> Result<String, error::Error> {
-    Ok(pattern::pattern_to_regex_str(
-        pattern,
-        enable_extended_globbing,
-    )?)
+fn pattern_to_regex_str(pattern: &str, syntax: GlobSyntax) -> Result<String, error::Error> {
+    Ok(pattern::pattern_to_regex_str(pattern, syntax)?)
 }
 
 /// Removes the largest matching prefix from a string that matches the given
@@ -487,7 +529,7 @@ pub(crate) fn remove_largest_matching_prefix<'a>(
     pattern: Option<&Pattern>,
 ) -> Result<&'a str, error::Error> {
     if let Some(pattern) = pattern {
-        let re = pattern.to_regex(true, true)?;
+        let re = pattern.to_regex(MatchSpan::WholeString)?;
         let indices = s.char_indices().rev();
         let mut last_idx = s.len();
 
@@ -519,7 +561,7 @@ pub(crate) fn remove_smallest_matching_prefix<'a>(
     pattern: Option<&Pattern>,
 ) -> Result<&'a str, error::Error> {
     if let Some(pattern) = pattern {
-        let re = pattern.to_regex(true, true)?;
+        let re = pattern.to_regex(MatchSpan::WholeString)?;
         let mut indices = s.char_indices();
 
         #[expect(
@@ -549,7 +591,7 @@ pub(crate) fn remove_largest_matching_suffix<'a>(
     pattern: Option<&Pattern>,
 ) -> Result<&'a str, error::Error> {
     if let Some(pattern) = pattern {
-        let re = pattern.to_regex(true, true)?;
+        let re = pattern.to_regex(MatchSpan::WholeString)?;
         #[expect(
             clippy::string_slice,
             reason = "because we get the indices from char_indices()"
@@ -576,7 +618,7 @@ pub(crate) fn remove_smallest_matching_suffix<'a>(
     pattern: Option<&Pattern>,
 ) -> Result<&'a str, error::Error> {
     if let Some(pattern) = pattern {
-        let re = pattern.to_regex(true, true)?;
+        let re = pattern.to_regex(MatchSpan::WholeString)?;
         #[expect(
             clippy::string_slice,
             reason = "because we get the indices from char_indices()"
@@ -609,7 +651,7 @@ mod tests {
             .set_extended_globbing(true)
             .set_multiline(false);
 
-        pattern.to_regex_str(true, true)
+        pattern.to_regex_str(MatchSpan::WholeString)
     }
 
     #[test]
@@ -829,7 +871,7 @@ mod tests {
 
     fn make_extglob(s: &str) -> Pattern {
         let pattern = Pattern::from(s).set_extended_globbing(true);
-        let regex_str = pattern.to_regex_str(true, true).unwrap();
+        let regex_str = pattern.to_regex_str(MatchSpan::WholeString).unwrap();
         eprintln!("pattern: '{s}' => regex: '{regex_str}'");
 
         pattern
@@ -964,12 +1006,12 @@ mod tests {
     fn test_requires_expansion() {
         // Delegates to the PEG grammar; thorough coverage is in shrub-parser.
         // Here we just verify the integration works.
-        assert!(requires_expansion("*", false));
-        assert!(requires_expansion("[abc]", false));
-        assert!(!requires_expansion("]", false));
-        assert!(!requires_expansion("hello", false));
-        assert!(!requires_expansion("@(a)", false));
-        assert!(requires_expansion("@(a)", true));
+        assert!(requires_expansion("*", GlobSyntax::Basic));
+        assert!(requires_expansion("[abc]", GlobSyntax::Basic));
+        assert!(!requires_expansion("]", GlobSyntax::Basic));
+        assert!(!requires_expansion("hello", GlobSyntax::Basic));
+        assert!(!requires_expansion("@(a)", GlobSyntax::Basic));
+        assert!(requires_expansion("@(a)", GlobSyntax::Extended));
     }
 
     /// Extracts the `Expanded` payload from a `PatternExpansionResult`,

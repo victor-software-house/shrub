@@ -60,7 +60,6 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
         // reedline's format.
         get_shell_history(&shell)?
             .get_by_id(id.0)
-            .map_err(shrub_error_to_reedline)?
             .ok_or({
                 reedline::ReedlineError(reedline::ReedlineErrorVariants::OtherHistoryError(
                     "history item not found",
@@ -78,10 +77,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
         let query = reedline_history_query_into_shrub(query)?;
 
         let shell = self.lock_shell();
-        let count = get_shell_history(&shell)?
-            .search(query)
-            .map_err(shrub_error_to_reedline)?
-            .count();
+        let count = get_shell_history(&shell)?.search(query).count();
         drop(shell);
 
         Ok(i64::try_from(count).unwrap_or(i64::MAX))
@@ -97,7 +93,6 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
         let shell = self.lock_shell();
         let items = get_shell_history(&shell)?
             .search(query)
-            .map_err(shrub_error_to_reedline)?
             .map(|item| {
                 // Translate the item into reedline's format.
                 shrub_history_item_to_reedline(item)
@@ -134,9 +129,8 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
 
         // Get the history, retrieve the item, and translate the item it into
         // reedline's format.
-        get_shell_history_mut(&mut shell)?
-            .clear()
-            .map_err(shrub_error_to_reedline)
+        get_shell_history_mut(&mut shell)?.clear();
+        Ok(())
     }
 
     /// Delete the history item with the given ID.
@@ -147,9 +141,8 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     fn delete(&mut self, h: reedline::HistoryItemId) -> reedline::Result<()> {
         let mut shell = self.lock_shell();
 
-        get_shell_history_mut(&mut shell)?
-            .delete_item_by_id(h.0)
-            .map_err(shrub_error_to_reedline)
+        get_shell_history_mut(&mut shell)?.delete_item_by_id(h.0);
+        Ok(())
     }
 
     /// Sync all history items to backing storage.
@@ -199,10 +192,6 @@ fn reedline_timestamp_to_shrub(timestamp: reedline::HistoryTimestamp) -> ItemTim
     } else {
         ItemTimestamp::MIN
     })
-}
-
-fn shrub_error_to_reedline(error: shrub_core::Error) -> reedline::ReedlineError {
-    reedline::ReedlineError::from(io::Error::other(error))
 }
 
 fn reedline_history_query_into_shrub(query: reedline::SearchQuery) -> reedline::Result<Query> {
@@ -312,7 +301,7 @@ mod tests {
             .await?;
         let history = shell.history_mut().ok_or("no history")?;
         for line in ["ls", "echo a", "echo b"] {
-            history.add(Item::new(line))?;
+            history.add(Item::new(line));
         }
         let history = ReedlineHistory {
             shell: Arc::new(Mutex::new(shell)),

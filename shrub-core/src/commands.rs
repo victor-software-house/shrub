@@ -1,8 +1,7 @@
 //! Command execution
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsStr;
 use std::fmt::{Debug, Display, Formatter, Write as _};
 use std::io::{Read, Write};
 use std::ops::{Deref, DerefMut};
@@ -14,6 +13,8 @@ use itertools::Itertools;
 use shrub_parser::ast;
 use shrub_process::{Group, Spawn, Spawned, Terminal};
 
+mod environment;
+pub use self::environment::CommandEnvironment;
 use crate::extensions::{self, ShellExtensions};
 use crate::interp::{self, Execute, ProcessGroupPolicy};
 use crate::openfiles::{OpenFile, OpenFiles};
@@ -209,9 +210,7 @@ impl<SE: ShellExtensions> DerefMut for ShellForCommand<'_, SE> {
 /// * `argv0` - The value to use for `argv[0]` (may be different from the
 ///   command).
 /// * `args` - The arguments to pass to the command.
-/// * `empty_env` - If true, the command will be executed with an empty
-///   environment; if false, the command will inherit environment variables
-///   marked as exported in the provided `Shell`.
+/// * `environment` - The environment the command gets.
 ///
 /// # Errors
 ///
@@ -227,35 +226,10 @@ pub fn compose_spawn<S: AsRef<OsStr>, SE: ShellExtensions>(
     command_name: &str,
     argv0: &str,
     args: &[S],
-    empty_env: bool,
+    environment: CommandEnvironment,
 ) -> Result<Spawn, error::Error> {
     // The child gets exactly this environment.
-    let mut env = BTreeMap::new();
-    if !empty_env {
-        for (k, v) in context.shell.env().iter_exported() {
-            // NOTE: To match bash behavior, we only include exported variables
-            // that are set (i.e., have a value). This means a variable that
-            // shows up in `declare -p` but has no *set* value will be omitted.
-            if v.value().is_set() {
-                env.insert(
-                    OsString::from(k.as_str()),
-                    OsString::from(v.value().to_cow_str(context.shell).as_ref()),
-                );
-            }
-        }
-        // Set _ to the resolved command path for external commands.
-        env.insert(OsString::from("_"), OsString::from(command_name));
-
-        // Add in exported functions.
-        for (func_name, registration) in context.shell.funcs().iter() {
-            if registration.is_exported() {
-                env.insert(
-                    OsString::from(std::format!("BASH_FUNC_{func_name}%%")),
-                    OsString::from(std::format!("() {}", registration.definition().body)),
-                );
-            }
-        }
-    }
+    let env = environment.variables(context, command_name);
 
     // A file with no `#!` line runs with `/bin/sh`, as bash runs it.
     let mut spawn = Spawn::new(command_name)
@@ -752,7 +726,7 @@ pub(crate) fn execute_external_command(
         executable_path,
         argv0,
         cmd_args.as_slice(),
-        false, /* empty environment? */
+        CommandEnvironment::Exported,
     )?;
 
     // Set up process group state.

@@ -735,8 +735,10 @@ impl CompoundList {
     fn terminated(&self) -> impl Display + '_ {
         TerminatedCompoundList(self)
     }
+}
 
-    fn fmt_items(&self, f: &mut Formatter<'_>, keep_trailing_separator: bool) -> fmt::Result {
+impl Display for CompoundList {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         for (i, item) in self.0.iter().enumerate() {
             if i > 0 {
                 writeln!(f)?;
@@ -746,11 +748,8 @@ impl CompoundList {
             write!(f, "{}", item.0)?;
 
             // Write the separator... unless we're on the last list item and
-            // it's a ';' that the enclosing construct doesn't want.
-            if keep_trailing_separator
-                || i < self.0.len() - 1
-                || !matches!(item.1, SeparatorOperator::Sequence)
-            {
+            // it's a ';', which only a terminated list keeps.
+            if i < self.0.len() - 1 || !matches!(item.1, SeparatorOperator::Sequence) {
                 write!(f, "{}", item.1)?;
             }
         }
@@ -759,17 +758,18 @@ impl CompoundList {
     }
 }
 
-impl Display for CompoundList {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        self.fmt_items(f, false)
-    }
-}
-
 struct TerminatedCompoundList<'a>(&'a CompoundList);
 
 impl Display for TerminatedCompoundList<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        self.0.fmt_items(f, true)
+        write!(f, "{}", self.0)?;
+
+        if let Some(CompoundListItem(_, separator @ SeparatorOperator::Sequence)) = self.0.0.last()
+        {
+            write!(f, "{separator}")?;
+        }
+
+        Ok(())
     }
 }
 

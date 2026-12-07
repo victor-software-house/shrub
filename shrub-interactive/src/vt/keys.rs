@@ -15,6 +15,17 @@ pub(crate) const KEYSEQ_TIMEOUT: Duration = Duration::from_millis(500);
 
 const ESC: u8 = 0x1b;
 
+/// Whether more bytes of a key may be about to arrive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Continuation {
+    /// More bytes may arrive, so the start of a key is held back until they
+    /// do.
+    MayFollow,
+    /// No more bytes are expected, so the start of an escape sequence is taken
+    /// to be keys of its own (e.g., a lone Escape is the Escape key).
+    NoneExpected,
+}
+
 /// A key pressed at the terminal (or typed by a macro).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Keypress {
@@ -66,7 +77,7 @@ impl KeyReader {
             if let Some(key) = self.queued.pop_front() {
                 return Ok(Some(key));
             }
-            if let Some(key) = self.decode(true) {
+            if let Some(key) = self.decode(Continuation::MayFollow) {
                 return Ok(Some(key));
             }
 
@@ -76,7 +87,7 @@ impl KeyReader {
             // key).
             if !self.pending.is_empty()
                 && !terminal.wait_for_input(KEYSEQ_TIMEOUT)?
-                && let Some(key) = self.decode(false)
+                && let Some(key) = self.decode(Continuation::NoneExpected)
             {
                 return Ok(Some(key));
             }
@@ -89,7 +100,7 @@ impl KeyReader {
                 }
             };
             if count == 0 {
-                return Ok(self.decode(false));
+                return Ok(self.decode(Continuation::NoneExpected));
             }
             self.pending
                 .extend_from_slice(bytes.get(..count).unwrap_or_default());
@@ -116,9 +127,9 @@ impl KeyReader {
     }
 
     /// Decodes the next key from the bytes read, if they hold a whole one.
-    /// `more_coming` is as for [`decode`].
-    fn decode(&mut self, more_coming: bool) -> Option<Keypress> {
-        let (stroke, len) = decode(&self.pending, more_coming)?;
+    /// `continuation` is as for [`decode`].
+    fn decode(&mut self, continuation: Continuation) -> Option<Keypress> {
+        let (stroke, len) = decode(&self.pending, continuation)?;
         Some(Keypress {
             stroke,
             bytes: self.pending.drain(..len).collect(),
@@ -130,7 +141,7 @@ impl KeyReader {
 /// Decodes all the keys in `bytes` (e.g., a macro's), as if typed.
 pub(crate) fn decode_all(mut bytes: &[u8]) -> Vec<Keypress> {
     let mut keys = vec![];
-    while let Some((stroke, len)) = decode(bytes, false) {
+    while let Some((stroke, len)) = decode(bytes, Continuation::NoneExpected) {
         let (key, rest) = bytes.split_at(len);
         keys.push(Keypress {
             stroke,
@@ -149,13 +160,11 @@ pub(crate) fn decode_all(mut bytes: &[u8]) -> Vec<Keypress> {
 /// # Arguments
 ///
 /// * `bytes` - The bytes to decode.
-/// * `more_coming` - Whether more bytes may be about to arrive. When `false`,
-///   the start of an escape sequence is taken to be keys of its own (e.g., a
-///   lone Escape is the Escape key).
-fn decode(bytes: &[u8], more_coming: bool) -> Option<(Option<KeyStroke>, usize)> {
+/// * `continuation` - Whether more bytes may be about to arrive.
+fn decode(bytes: &[u8], continuation: Continuation) -> Option<(Option<KeyStroke>, usize)> {
     let &first = bytes.first()?;
     let stroke = match first {
-        ESC => return decode_escape(bytes, more_coming),
+        ESC => return decode_escape(bytes, continuation),
         b'\r' => Key::Enter.into(),
         b'\t' => Key::Tab.into(),
         0x7f => Key::Backspace.into(),
@@ -194,18 +203,21 @@ fn decode_char(bytes: &[u8]) -> Option<(char, usize)> {
 }
 
 /// Decodes a key that starts with Escape.
-fn decode_escape(bytes: &[u8], more_coming: bool) -> Option<(Option<KeyStroke>, usize)> {
+fn decode_escape(bytes: &[u8], continuation: Continuation) -> Option<(Option<KeyStroke>, usize)> {
     let Some(&second) = bytes.get(1) else {
-        return (!more_coming).then(|| (Some(Key::Escape.into()), 1));
+        return match continuation {
+            Continuation::MayFollow => None,
+            Continuation::NoneExpected => Some((Some(Key::Escape.into()), 1)),
+        };
     };
 
     match second {
-        b'[' => decode_csi(bytes, more_coming),
-        b'O' => decode_ss3(bytes, more_coming),
+        b'[' => decode_csi(bytes, continuation),
+        b'O' => decode_ss3(bytes, continuation),
         ESC => Some((Some(Key::Escape.into()), 1)),
         // Escape and then a key is that key with Alt (or Meta) held.
         _ => {
-            let (stroke, len) = decode(bytes.get(1..)?, more_coming)?;
+            let (stroke, len) = decode(bytes.get(1..)?, continuation)?;
             Some((
                 stroke.map(|stroke| KeyStroke {
                     alt: true,
@@ -220,11 +232,14 @@ fn decode_escape(bytes: &[u8], more_coming: bool) -> Option<(Option<KeyStroke>, 
 /// Decodes a control sequence: `ESC [`, parameter bytes (0x30–0x3f),
 /// intermediate bytes (0x20–0x2f), and a final byte (0x40–0x7e). If what
 /// follows `ESC [` can't be one, it's Alt-[.
-fn decode_csi(bytes: &[u8], more_coming: bool) -> Option<(Option<KeyStroke>, usize)> {
+fn decode_csi(bytes: &[u8], continuation: Continuation) -> Option<(Option<KeyStroke>, usize)> {
     let alt_bracket = || Some((Some(alt('[')), 2));
     let body = bytes.get(2..)?;
     let Some(final_index) = body.iter().position(|b| !(0x20..=0x3f).contains(b)) else {
-        return if more_coming { None } else { alt_bracket() };
+        return match continuation {
+            Continuation::MayFollow => None,
+            Continuation::NoneExpected => alt_bracket(),
+        };
     };
     let final_byte = body.get(final_index).copied()?;
     if !(0x40..=0x7e).contains(&final_byte) {
@@ -266,9 +281,12 @@ fn decode_csi(bytes: &[u8], more_coming: bool) -> Option<(Option<KeyStroke>, usi
 /// Decodes a single-shift sequence: `ESC O` and a final byte, as cursor and
 /// function keys send in application mode. If what follows `ESC O` can't be
 /// one, it's Alt-O.
-fn decode_ss3(bytes: &[u8], more_coming: bool) -> Option<(Option<KeyStroke>, usize)> {
+fn decode_ss3(bytes: &[u8], continuation: Continuation) -> Option<(Option<KeyStroke>, usize)> {
     let Some(&third) = bytes.get(2) else {
-        return (!more_coming).then(|| (Some(alt('O')), 2));
+        return match continuation {
+            Continuation::MayFollow => None,
+            Continuation::NoneExpected => Some((Some(alt('O')), 2)),
+        };
     };
     if !(0x40..=0x7e).contains(&third) {
         return Some((Some(alt('O')), 2));
@@ -404,17 +422,30 @@ mod tests {
         clippy::unnecessary_wraps,
         reason = "what's decoded is compared as an Option"
     )]
-    fn stroke(alt: bool, control: bool, key: Key) -> Option<KeyStroke> {
-        Some(KeyStroke {
-            alt,
-            control,
-            shift: false,
-            key,
+    fn plain(key: Key) -> Option<KeyStroke> {
+        Some(KeyStroke::from(key))
+    }
+
+    fn with_alt(key: Key) -> Option<KeyStroke> {
+        plain(key).map(|stroke| KeyStroke {
+            alt: true,
+            ..stroke
         })
     }
 
-    fn plain(key: Key) -> Option<KeyStroke> {
-        stroke(false, false, key)
+    fn with_control(key: Key) -> Option<KeyStroke> {
+        plain(key).map(|stroke| KeyStroke {
+            control: true,
+            ..stroke
+        })
+    }
+
+    fn with_alt_control(key: Key) -> Option<KeyStroke> {
+        plain(key).map(|stroke| KeyStroke {
+            alt: true,
+            control: true,
+            ..stroke
+        })
     }
 
     fn ch(c: char) -> Option<KeyStroke> {
@@ -477,8 +508,8 @@ mod tests {
                 plain(Key::End),
                 plain(Key::Delete),
                 Some(alt('b')),
-                stroke(true, false, Key::Backspace),
-                stroke(true, true, Key::Character('h')),
+                with_alt(Key::Backspace),
+                with_alt_control(Key::Character('h')),
             ]
         );
     }
@@ -488,12 +519,12 @@ mod tests {
         assert_eq!(
             keys(b"\x1b[1;5C\x1b[1;3D\x1b[1;7A\x1b[1;2B\x1b[5;5~\x1b[Z\x1b[2~\x1b[6~"),
             [
-                stroke(false, true, Key::Right),
-                stroke(true, false, Key::Left),
-                stroke(true, true, Key::Up),
+                with_control(Key::Right),
+                with_alt(Key::Left),
+                with_alt_control(Key::Up),
                 // Shift isn't something `bind` can express, so it's left out.
                 plain(Key::Down),
-                stroke(false, true, Key::PageUp),
+                with_control(Key::PageUp),
                 plain(Key::BackTab),
                 plain(Key::Insert),
                 plain(Key::PageDown),
@@ -503,7 +534,7 @@ mod tests {
             keys(b"\x1bOP\x1b[1;5Q\x1b[15~\x1b[24~\x1b[1~\x1b[7~\x1b[8~"),
             [
                 plain(Key::F(1)),
-                stroke(false, true, Key::F(2)),
+                with_control(Key::F(2)),
                 plain(Key::F(5)),
                 plain(Key::F(12)),
                 plain(Key::Home),
@@ -532,24 +563,16 @@ mod tests {
         );
         assert_eq!(
             keys(b"\x1b[1;3R\x1b[1;5S\x1b[1X\x1b[99~"),
-            [
-                stroke(true, false, Key::F(3)),
-                stroke(false, true, Key::F(4)),
-                None,
-                None
-            ]
+            [with_alt(Key::F(3)), with_control(Key::F(4)), None, None]
         );
     }
 
     #[test]
     fn decodes_escape_then_any_key_as_that_key_with_alt() {
         assert_eq!(keys(b"\x1b\x1b"), [plain(Key::Escape), plain(Key::Escape)]);
-        assert_eq!(keys(b"\x1b\x01"), [stroke(true, true, Key::Character('a'))]);
-        assert_eq!(
-            keys("\x1bé".as_bytes()),
-            [stroke(true, false, Key::Character('é'))]
-        );
-        assert_eq!(keys(b"\x1b\r"), [stroke(true, false, Key::Enter)]);
+        assert_eq!(keys(b"\x1b\x01"), [with_alt_control(Key::Character('a'))]);
+        assert_eq!(keys("\x1bé".as_bytes()), [with_alt(Key::Character('é'))]);
+        assert_eq!(keys(b"\x1b\r"), [with_alt(Key::Enter)]);
     }
 
     #[test]
@@ -576,9 +599,9 @@ mod tests {
             (b"\x1b[1;", Some(alt('['))),
             (b"\x1bO", Some(alt('O'))),
         ] {
-            assert_eq!(decode(bytes, true), None, "{bytes:?}");
+            assert_eq!(decode(bytes, Continuation::MayFollow), None, "{bytes:?}");
             assert_eq!(
-                decode(bytes, false).map(|(key, _)| key),
+                decode(bytes, Continuation::NoneExpected).map(|(key, _)| key),
                 Some(alone),
                 "{bytes:?}"
             );
@@ -624,11 +647,14 @@ mod tests {
         // A lead byte of a 3-byte character, then a plain `a`: the `a` can't
         // continue the character, so it's decoded straight away.
         assert_eq!(
-            decode(b"\xe7a", true),
+            decode(b"\xe7a", Continuation::MayFollow),
             Some((ch(char::REPLACEMENT_CHARACTER), 1))
         );
         // The start of a character that may yet be completed is held.
-        assert_eq!(decode("界".as_bytes().get(..2).unwrap(), true), None);
+        assert_eq!(
+            decode("界".as_bytes().get(..2).unwrap(), Continuation::MayFollow),
+            None
+        );
     }
 
     #[test]
@@ -638,24 +664,24 @@ mod tests {
             (Some(ctrl('a')), b"\x01"),
             (Some(ctrl('?')), b"\x7f"),
             (Some(alt('b')), b"\x1bb"),
-            (stroke(true, true, Key::Character('a')), b"\x1b\x01"),
+            (with_alt_control(Key::Character('a')), b"\x1b\x01"),
             (plain(Key::Enter), b"\r"),
             (plain(Key::Tab), b"\t"),
             (plain(Key::Backspace), b"\x7f"),
             (plain(Key::Escape), b"\x1b"),
             (plain(Key::Up), b"\x1b[A"),
-            (stroke(false, true, Key::Left), b"\x1b[1;5D"),
-            (stroke(true, false, Key::Right), b"\x1b[1;3C"),
+            (with_control(Key::Left), b"\x1b[1;5D"),
+            (with_alt(Key::Right), b"\x1b[1;3C"),
             (plain(Key::Home), b"\x1b[H"),
             (plain(Key::End), b"\x1b[F"),
             (plain(Key::Delete), b"\x1b[3~"),
-            (stroke(false, true, Key::Delete), b"\x1b[3;5~"),
+            (with_control(Key::Delete), b"\x1b[3;5~"),
             (plain(Key::Insert), b"\x1b[2~"),
             (plain(Key::PageUp), b"\x1b[5~"),
             (plain(Key::PageDown), b"\x1b[6~"),
             (plain(Key::BackTab), b"\x1b[Z"),
             (plain(Key::F(1)), b"\x1bOP"),
-            (stroke(false, true, Key::F(4)), b"\x1b[1;5S"),
+            (with_control(Key::F(4)), b"\x1b[1;5S"),
             (plain(Key::F(5)), b"\x1b[15~"),
             (plain(Key::F(12)), b"\x1b[24~"),
             (plain(Key::F(13)), b""),

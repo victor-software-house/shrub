@@ -429,7 +429,7 @@ mod tests {
             .await
             .unwrap();
         for entry in entries {
-            shell.history_mut().unwrap().add(Item::new(*entry)).unwrap();
+            shell.history_mut().unwrap().add(Item::new(*entry));
         }
         Arc::new(Mutex::new(shell))
     }

@@ -35,6 +35,10 @@ pub(crate) fn command(request: &mut Spawn) -> Result<Command, Error> {
 
 /// Spawns `command` on tokio's process driver.
 #[cfg(windows)]
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "the parameter is the value of the request's kill-on-drop setting, passed on to tokio"
+)]
 pub(crate) fn spawn(command: Command, kill_on_drop: bool) -> io::Result<Child> {
     let mut command = process::Command::from(command);
     command.kill_on_drop(kill_on_drop);
@@ -43,6 +47,10 @@ pub(crate) fn spawn(command: Command, kill_on_drop: bool) -> io::Result<Child> {
 
 /// Spawns `command`; there is no kill on drop here.
 #[cfg(not(windows))]
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "the parameter is the value of the request's kill-on-drop setting, which the Unix and Windows twins pass on to tokio"
+)]
 pub(crate) fn spawn(mut command: Command, _kill_on_drop: bool) -> io::Result<Child> {
     Ok(Child {
         inner: command.spawn()?,
@@ -71,6 +79,10 @@ pub struct Child {
 impl Child {
     /// The child's process id, which this platform does not report.
     #[must_use]
+    #[expect(
+        clippy::unused_self,
+        reason = "matches tokio's `Child::id`, the Unix and Windows twin, which reads the id from `self`"
+    )]
     pub const fn id(&self) -> Option<u32> {
         None
     }

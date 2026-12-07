@@ -4,10 +4,11 @@ use std::cell::RefCell;
 use cached::Cached;
 
 use crate::error;
+use crate::pathsearch::CaseSensitivity;
 
-/// Cache mapping a (pattern, case-insensitive, multiline) key to a compiled
+/// Cache mapping a (pattern, case sensitivity, line mode) key to a compiled
 /// regex.
-type RegexCache = cached::LruCache<(String, bool, bool), fancy_regex::Regex>;
+type RegexCache = cached::LruCache<(String, CaseSensitivity, LineMode), fancy_regex::Regex>;
 
 thread_local! {
     // Wrapped in `Option` so that if cache construction ever fails we gracefully
@@ -15,6 +16,16 @@ thread_local! {
     // positive `max_size` this always succeeds, but `build()` is fallible.)
     static REGEX_CACHE: RefCell<Option<RegexCache>> =
         RefCell::new(cached::LruCache::builder().max_size(64).build().ok());
+}
+
+/// Whether a regular expression's `.` matches a newline, so that a match can
+/// span lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum LineMode {
+    /// `.` matches any char but a newline.
+    SingleLine,
+    /// `.` matches any char, a newline too.
+    Multiline,
 }
 
 /// Represents a piece of a regular expression.
@@ -61,6 +72,10 @@ impl Regex {
     /// # Arguments
     ///
     /// * `value` - The new case sensitivity value.
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "the parameter is the value of the case-insensitive matching setting"
+    )]
     pub(crate) const fn set_case_insensitive(mut self, value: bool) -> Self {
         self.case_insensitive = value;
         self
@@ -73,6 +88,10 @@ impl Regex {
     /// # Arguments
     ///
     /// * `value` - The new multiline value.
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "the parameter is the value of the multiline setting"
+    )]
     pub(crate) const fn set_multiline(mut self, value: bool) -> Self {
         self.multiline = value;
         self
@@ -97,7 +116,13 @@ impl Regex {
             .map(|piece| piece.to_regex_str())
             .collect();
 
-        let re = compile_regex(regex_pattern, self.case_insensitive, self.multiline)?;
+        let case = if self.case_insensitive {
+            CaseSensitivity::Insensitive
+        } else {
+            CaseSensitivity::Sensitive
+        };
+        let lines = if self.multiline { LineMode::Multiline } else { LineMode::SingleLine };
+        let re = compile_regex(regex_pattern, case, lines)?;
 
         Ok(re.captures(value)?.map(|captures| {
             captures
@@ -110,11 +135,11 @@ impl Regex {
 
 pub(crate) fn compile_regex(
     regex_str: String,
-    case_insensitive: bool,
-    multiline: bool,
+    case: CaseSensitivity,
+    lines: LineMode,
 ) -> Result<fancy_regex::Regex, error::Error> {
     // Move regex_str into the key to avoid cloning on cache-hit path.
-    let key = (regex_str, case_insensitive, multiline);
+    let key = (regex_str, case, lines);
 
     let cached_regex = REGEX_CACHE.with(|cache| {
         cache
@@ -132,7 +157,7 @@ pub(crate) fn compile_regex(
     let mut regex_str = add_missing_escape_chars_to_regex(key.0.as_str());
 
     // Handle multiline enablement.
-    if multiline {
+    if lines == LineMode::Multiline {
         // The fancy_regex crate internally seems to have flags that can be used
         // to enable multiline support, but they're not exposed via its
         // RegexBuilder. We instead just prefix with the right flags.
@@ -141,7 +166,7 @@ pub(crate) fn compile_regex(
     }
 
     let mut builder = fancy_regex::RegexBuilder::new(regex_str.as_ref());
-    builder.case_insensitive(case_insensitive);
+    builder.case_insensitive(case == CaseSensitivity::Insensitive);
 
     let re = match builder.build() {
         Ok(re) => re,

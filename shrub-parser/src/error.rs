@@ -32,7 +32,7 @@ pub(crate) mod miette {
 
     impl ParseError {
         /// Convert the original error to one miette can pretty print
-        pub fn to_pretty_error(self, input: impl Into<String>) -> PrettyError {
+        pub fn into_pretty_error(self, input: impl Into<String>) -> PrettyError {
             let input = input.into();
             let location = match self {
                 Self::ParsingNear(ref pos) => {

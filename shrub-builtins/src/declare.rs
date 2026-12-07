@@ -6,8 +6,8 @@ use itertools::Itertools;
 use shrub_core::env::{self, EnvironmentLookup, EnvironmentScope};
 use shrub_core::parser::ast;
 use shrub_core::variables::{
-    self, ArrayLiteral, ShellValue, ShellValueLiteral, ShellValueUnsetType, ShellVariable,
-    ShellVariableUpdateTransform,
+    self, ArrayLiteral, AssignmentMode, ShellValue, ShellValueLiteral, ShellValueUnsetType,
+    ShellVariable, ShellVariableUpdateTransform,
 };
 use shrub_core::{ErrorKind, ExecutionResult, builtins};
 
@@ -309,6 +309,10 @@ impl DeclareCommand {
         // any).
         let (name, assigned_index, initial_value, name_is_array, append) =
             Self::declaration_to_name_and_value(declaration)?;
+        let mode = if append { AssignmentMode::Append } else { AssignmentMode::Replace };
+        // An existing variable takes `name+=value`, or an explicit index, as an
+        // append.
+        let existing_mode = if assigned_index.is_some() { AssignmentMode::Append } else { mode };
 
         // Special-case: `local -`
         if name == "-" && matches!(verb, DeclareVerb::Local) {
@@ -352,7 +356,7 @@ impl DeclareCommand {
                 self.apply_attributes_before_update(&mut var)?;
 
                 if let Some(initial_value) = initial_value {
-                    var.assign(initial_value, append || assigned_index.is_some())?;
+                    var.assign(initial_value, existing_mode)?;
                 }
 
                 if context.shell.options().export_variables_on_modification
@@ -387,9 +391,7 @@ impl DeclareCommand {
             self.apply_attributes_before_update(var)?;
 
             if let Some(initial_value) = initial_value {
-                // We append for `name+=value`, or if the declaration included
-                // an explicit index.
-                var.assign(initial_value, append || assigned_index.is_some())?;
+                var.assign(initial_value, existing_mode)?;
             }
 
             self.apply_attributes_after_update(var, verb)?;
@@ -409,7 +411,7 @@ impl DeclareCommand {
             self.apply_attributes_before_update(&mut var)?;
 
             if let Some(initial_value) = initial_value {
-                var.assign(initial_value, append)?;
+                var.assign(initial_value, mode)?;
             }
 
             if context.shell.options().export_variables_on_modification && !var.value().is_array() {
