@@ -8,7 +8,6 @@
 "shrub-parser/src/parser/peg.rs" = 846
 
 [directories]
-"shrub-builtins/src" = 56
 "shrub-core/src" = 46
 "shrub-core/src/shell" = 19
 "shrub-interactive/src" = 16

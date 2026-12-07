@@ -5,7 +5,7 @@ use clap::Parser;
 use shrub_core::commands::CommandEnvironment;
 use shrub_core::{ExecutionExitCode, ExecutionResult, Failure, builtins, commands, error};
 
-use crate::command::CommandCommand;
+use crate::commands::command::CommandCommand;
 
 /// Exec the provided command.
 #[derive(Parser)]

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use shrub_core::{ExecutionResult, builtins};
 
-use crate::dirs::DirsCommand;
+use crate::files::dirs::DirsCommand;
 
 /// Push a path onto the current directory stack.
 #[derive(Parser)]

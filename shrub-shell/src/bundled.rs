@@ -182,11 +182,11 @@ fn shim_content(
 /// shrub binary as `shrub <DISPATCH_FLAG> <name> <args>`.
 ///
 /// Reuses the same entry point the `command` builtin uses (see
-/// `shrub-builtins/src/command.rs`): constructs a [`commands::SimpleCommand`]
-/// whose `command_name` is the absolute shrub exe path. Because that contains
-/// a path separator, `SimpleCommand::execute` routes directly to the
-/// external-execution path, bypassing the builtin/function lookup that would
-/// otherwise re-enter this very shim.
+/// `shrub-builtins/src/commands/command.rs`): constructs a
+/// [`commands::SimpleCommand`] whose `command_name` is the absolute shrub exe
+/// path. Because that contains a path separator, `SimpleCommand::execute`
+/// routes directly to the external-execution path, bypassing the
+/// builtin/function lookup that would otherwise re-enter this very shim.
 ///
 /// `use_functions = false` is defensive: even though the path-separator
 /// branch already skips function dispatch, we don't want a hypothetical

@@ -3,7 +3,7 @@ use std::io::Write;
 use clap::Parser;
 use shrub_core::{ExecutionResult, builtins};
 
-use crate::lookup::{self, Resolved};
+use crate::commands::lookup::{self, Resolved};
 
 /// Inspect the type of a named shell item.
 #[derive(Parser)]
