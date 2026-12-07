@@ -56,10 +56,6 @@ async fn new_shell(spawn: SpawnOptions) -> Result<shrub_core::Shell> {
     Ok(shell)
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "a test helper that fails the test by panicking"
-)]
 fn join_file(path: &Path) -> Arc<CString> {
     Arc::new(CString::new(path.as_os_str().as_bytes()).expect("a path without a NUL byte"))
 }
@@ -134,10 +130,6 @@ type Events = Arc<Mutex<Vec<&'static str>>>;
 struct Guard(Events);
 
 impl Drop for Guard {
-    #[expect(
-        clippy::expect_used,
-        reason = "a test helper that fails the test by panicking"
-    )]
     fn drop(&mut self) {
         self.0.lock().expect("the events' lock").push("dropped");
     }
@@ -145,10 +137,6 @@ impl Drop for Guard {
 
 /// Spawn options whose hooks record into `events`: `before` and a
 /// [`Guard`] from `before_spawn`, `spawned` from `on_spawn`.
-#[expect(
-    clippy::expect_used,
-    reason = "a test helper that fails the test by panicking"
-)]
 fn recording(events: &Events) -> SpawnOptions {
     SpawnOptions {
         before_spawn: Some(Arc::new({
@@ -279,10 +267,6 @@ fn limit_u64(limit: rlim_t) -> Result<u64> {
 
 /// Runs `/bin/sh -c 'ulimit -n'` in a shell with `open_file_limit` set to
 /// `limit`, and returns what it prints.
-#[expect(
-    clippy::missing_assert_message,
-    reason = "a test helper that fails the test by panicking"
-)]
 async fn child_open_file_limit(limit: u64) -> Result<String> {
     let suite = suite!();
     let dir = suite.scenario("limit");
@@ -343,14 +327,6 @@ const PROCESS_LIMIT: u64 = 1 << 20;
 /// The soft and hard "Max processes" of `/proc/self/limits` as a child with
 /// `process_limit` set to `limit` reads them.
 #[cfg(target_os = "linux")]
-#[expect(
-    clippy::expect_used,
-    reason = "a test helper that fails the test by panicking"
-)]
-#[expect(
-    clippy::missing_assert_message,
-    reason = "a test helper that fails the test by panicking"
-)]
 async fn child_process_limits(limit: u64) -> Result<(String, String)> {
     let suite = suite!();
     let dir = suite.scenario("limit");

@@ -1,5 +1,7 @@
 //! Integration tests for the shell core.
 
+#![cfg(test)]
+
 mod cancellation;
 mod fork_state;
 mod history;
