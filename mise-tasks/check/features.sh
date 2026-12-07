@@ -24,7 +24,7 @@ alone() {
   done
 }
 
-alone shrub-parser arbitrary debug-tracing diagnostics serde winnow-parser
+alone shrub-parser arbitrary diagnostics serde winnow-parser
 alone shrub-core experimental-parser serde
 alone shrub-process
 alone shrub-interactive basic completion highlighting minimal reedline vt
