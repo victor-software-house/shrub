@@ -3,7 +3,7 @@
 use std::array;
 use std::time::Duration;
 
-use indoc::indoc;
+use indoc::{indoc, writedoc};
 
 use super::junit::JunitSummary;
 use super::report::{AdapterReport, format_duration};
@@ -40,8 +40,10 @@ pub(super) fn render_markdown(reports: &[AdapterReport], elapsed: Duration) -> S
         }
     };
     let excused = reports.iter().any(AdapterReport::has_excused_failures);
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    let mut md = String::from("## 🧪 End-to-end suites\n\n");
+    let mut md = String::from(indoc! {"
+        ## 🧪 End-to-end suites
+
+    "});
     let _ = write!(
         md,
         "**{} {}/{} adapters passed** · {} tests · {} ✅ ({})",
@@ -139,8 +141,14 @@ fn render_markdown_details(md: &mut String, report: &AdapterReport) {
     let app = &report.app;
     let names = |md: &mut String, open: bool, heading: &str, names: &[String]| {
         let open = if open { " open" } else { "" };
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        let _ = writeln!(md, "\n<details{open}><summary>{heading}</summary>\n");
+        let _ = writedoc!(
+            md,
+            "
+
+                <details{open}><summary>{heading}</summary>
+
+            "
+        );
         for name in names {
             let _ = writeln!(md, "- `{name}`");
             // Only failures carry a message; for them, what the runner said and
@@ -152,8 +160,14 @@ fn render_markdown_details(md: &mut String, report: &AdapterReport) {
             {
                 let message = excerpt(message);
                 if !message.is_empty() {
-                    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-                    let _ = writeln!(md, "  ```\n{message}\n  ```");
+                    let _ = writedoc!(
+                        md,
+                        "
+                              ```
+                            {message}
+                              ```
+                        "
+                    );
                 }
                 let _ = writeln!(md, "  Reproduce: `{}`", report.reproduce(name));
             }
@@ -204,10 +218,17 @@ fn render_markdown_details(md: &mut String, report: &AdapterReport) {
             .error
             .as_deref()
             .unwrap_or("failed with no reported test failures");
-        let _ = writeln!(
+        let _ = writedoc!(
             md,
-            // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-            "\n<details open><summary>💥 {app} · run error</summary>\n\n```\n{}\n```\n</details>",
+            "
+
+                <details open><summary>💥 {app} · run error</summary>
+
+                ```
+                {}
+                ```
+                </details>
+            ",
             error.trim()
         );
     }
