@@ -10,8 +10,8 @@ use shrub_parser::ast::{self, CommandPrefixOrSuffixItem};
 
 use crate::arithmetic::{self, ExpandAndEvaluate};
 use crate::commands::{self, CommandArg};
-use crate::env::{EnvironmentLookup, EnvironmentScope, valid_variable_name};
-use crate::openfiles::{OpenFile, OpenFiles};
+use crate::env::{EnvironmentLookup, EnvironmentScope, ExportMode, valid_variable_name};
+use crate::openfiles::{OpenFile, OpenFiles, WriteMode};
 use crate::results::{
     ExecutionExitCode, ExecutionResult, ExecutionSpawnResult, ExecutionWaitResult,
 };
@@ -1370,7 +1370,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                     assignment,
                     &mut context.shell,
                     &params,
-                    false,
+                    ExportMode::Leave,
                     None,
                     EnvironmentScope::Global,
                 )
@@ -1429,7 +1429,7 @@ async fn execute_command(
             assignment,
             &mut shell,
             &params,
-            true,
+            ExportMode::Mark,
             Some(EnvironmentScope::Command),
             EnvironmentScope::Command,
         )
@@ -1584,10 +1584,11 @@ async fn apply_assignment(
     assignment: &ast::Assignment,
     shell: &mut Shell<impl extensions::ShellExtensions>,
     params: &ExecutionParameters,
-    mut export: bool,
+    export_mode: ExportMode,
     required_scope: Option<EnvironmentScope>,
     creation_scope: EnvironmentScope,
 ) -> Result<(), error::Error> {
+    let mut export = export_mode == ExportMode::Mark;
     // Figure out if we are trying to assign to a variable or assign to an
     // element of an existing array.
     let mut array_index;
@@ -1787,7 +1788,8 @@ pub(crate) async fn setup_redirect(
             }
 
             let expanded_file_path = expanded_fields.remove(0);
-            setup_redirect_output_and_error_to(shell, params, &expanded_file_path, *append)?;
+            let mode = if *append { WriteMode::Append } else { WriteMode::Truncate };
+            setup_redirect_output_and_error_to(shell, params, &expanded_file_path, mode)?;
         }
 
         ast::IoRedirect::File(specified_fd_num, kind, target) => {
@@ -1940,7 +1942,10 @@ pub(crate) async fn setup_redirect(
                         // stderr to the file
                         // given by `expanded`.
                         setup_redirect_output_and_error_to(
-                            shell, params, &expanded, false, /* append? */
+                            shell,
+                            params,
+                            &expanded,
+                            WriteMode::Truncate,
                         )?;
                     } else {
                         return Err(error::ErrorKind::InvalidRedirection.into());
@@ -2023,12 +2028,12 @@ pub(crate) async fn setup_redirect(
 /// * `shell` - The shell instance.
 /// * `params` - The execution parameters to modify.
 /// * `file_path` - The path to the file to redirect output and error to.
-/// * `append` - Whether to append. If `false`, the file will be truncated.
+/// * `mode` - What writing does with the file's contents.
 fn setup_redirect_output_and_error_to(
     shell: &Shell<impl extensions::ShellExtensions>,
     params: &mut ExecutionParameters,
     file_path: &str,
-    append: bool,
+    mode: WriteMode,
 ) -> Result<(), error::Error> {
     let abs_file_path: PathBuf = shell.absolute_path(Path::new(file_path));
 
@@ -2036,8 +2041,8 @@ fn setup_redirect_output_and_error_to(
     file_options
         .create(true)
         .write(true)
-        .truncate(!append)
-        .append(append);
+        .truncate(mode == WriteMode::Truncate)
+        .append(mode == WriteMode::Append);
 
     let stdout_file = shell
         .open_file(&file_options, &abs_file_path, params)

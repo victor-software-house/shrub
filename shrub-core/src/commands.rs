@@ -14,6 +14,8 @@ use itertools::Itertools;
 use shrub_parser::ast;
 use shrub_process::{Group, Spawn, Spawned, Terminal};
 
+mod environment;
+pub use self::environment::CommandEnvironment;
 use crate::extensions::{self, ShellExtensions};
 use crate::interp::{self, Execute, ProcessGroupPolicy};
 use crate::openfiles::{OpenFile, OpenFiles};
@@ -209,9 +211,7 @@ impl<SE: ShellExtensions> DerefMut for ShellForCommand<'_, SE> {
 /// * `argv0` - The value to use for `argv[0]` (may be different from the
 ///   command).
 /// * `args` - The arguments to pass to the command.
-/// * `empty_env` - If true, the command will be executed with an empty
-///   environment; if false, the command will inherit environment variables
-///   marked as exported in the provided `Shell`.
+/// * `environment` - The environment the command gets.
 ///
 /// # Errors
 ///
@@ -227,11 +227,11 @@ pub fn compose_spawn<S: AsRef<OsStr>, SE: ShellExtensions>(
     command_name: &str,
     argv0: &str,
     args: &[S],
-    empty_env: bool,
+    environment: CommandEnvironment,
 ) -> Result<Spawn, error::Error> {
     // The child gets exactly this environment.
     let mut env = BTreeMap::new();
-    if !empty_env {
+    if environment == CommandEnvironment::Exported {
         for (k, v) in context.shell.env().iter_exported() {
             // NOTE: To match bash behavior, we only include exported variables
             // that are set (i.e., have a value). This means a variable that
@@ -752,7 +752,7 @@ pub(crate) fn execute_external_command(
         executable_path,
         argv0,
         cmd_args.as_slice(),
-        false, /* empty environment? */
+        CommandEnvironment::Exported,
     )?;
 
     // Set up process group state.

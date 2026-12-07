@@ -165,8 +165,10 @@ impl Display for FunctionCall {
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Frame {
-    /// The type of frame.
-    pub frame_type: FrameType,
+    /// What entered the frame: a function or script call, a trap handler,
+    /// `eval`, a command string, or an interactive session.
+    #[cfg_attr(feature = "serde", serde(rename = "frame_type"))]
+    pub origin: FrameType,
     /// The source information for the frame. The locations associated with AST
     /// nodes executed in this frame should be interpreted as being relative
     /// to this source info.
@@ -356,7 +358,7 @@ impl CallStack {
                 color_print::cwrite!(f, ":<cyan>{}</cyan>,<cyan>{}</cyan>", pos.line, pos.column)?;
             }
 
-            color_print::cwrite!(f, " (<dim>{}</dim>", frame.frame_type)?;
+            color_print::cwrite!(f, " (<dim>{}</dim>", frame.origin)?;
 
             if options.show_entry_points
                 && let Some(entry) = &frame.entry
@@ -416,15 +418,15 @@ impl CallStack {
     pub fn pop(&mut self) -> Option<Frame> {
         let frame = self.frames.pop_front()?;
 
-        if frame.frame_type.is_function() {
+        if frame.origin.is_function() {
             self.func_call_depth = self.func_call_depth.saturating_sub(1);
         }
 
-        if frame.frame_type.is_sourced_script() {
+        if frame.origin.is_sourced_script() {
             self.script_source_depth = self.script_source_depth.saturating_sub(1);
         }
 
-        if let FrameType::TrapHandler(signal) = &frame.frame_type {
+        if let FrameType::TrapHandler(signal) = &frame.origin {
             self.active_trap_signals.remove(signal);
         }
 
@@ -486,7 +488,7 @@ impl CallStack {
         args: impl IntoIterator<Item = String>,
     ) {
         self.frames.push_front(Frame {
-            frame_type: FrameType::Script(ScriptCall {
+            origin: FrameType::Script(ScriptCall {
                 call_type,
                 source_info: source_info.to_owned(),
             }),
@@ -517,7 +519,7 @@ impl CallStack {
             handler.map_or_else(crate::SourceInfo::default, |h| h.source_info.clone());
 
         self.frames.push_front(Frame {
-            frame_type: FrameType::TrapHandler(signal),
+            origin: FrameType::TrapHandler(signal),
             args: vec![],
             source_info,
             current_line_offset: 0,
@@ -531,7 +533,7 @@ impl CallStack {
     /// Pushes a new eval frame onto the stack.
     pub fn push_eval(&mut self) {
         self.frames.push_front(Frame {
-            frame_type: FrameType::Eval,
+            origin: FrameType::Eval,
             args: vec![],
             source_info: crate::SourceInfo::from("eval"), // TODO(source-info): fill this out
             current_line_offset: 0,
@@ -543,7 +545,7 @@ impl CallStack {
     /// Pushes a new command string frame onto the stack.
     pub fn push_command_string(&mut self) {
         self.frames.push_front(Frame {
-            frame_type: FrameType::CommandString,
+            origin: FrameType::CommandString,
             args: vec![],
             source_info: crate::SourceInfo::from("environment"),
             current_line_offset: 0,
@@ -555,7 +557,7 @@ impl CallStack {
     /// Pushes a new interactive session frame onto the stack.
     pub fn push_interactive_session(&mut self) {
         self.frames.push_front(Frame {
-            frame_type: FrameType::InteractiveSession,
+            origin: FrameType::InteractiveSession,
             args: vec![],
             current_line_offset: 0,
             source_info: crate::SourceInfo::from("main"),
@@ -578,7 +580,7 @@ impl CallStack {
         args: impl IntoIterator<Item = String>,
     ) {
         self.frames.push_front(Frame {
-            frame_type: FrameType::Function(FunctionCall {
+            origin: FrameType::Function(FunctionCall {
                 function_name: name.into(),
                 function: function.to_owned(),
             }),
@@ -595,18 +597,14 @@ impl CallStack {
     /// Iterates through the function calls on the stack.
     pub fn iter_function_calls(&self) -> impl Iterator<Item = &FunctionCall> {
         self.iter().filter_map(|frame| {
-            if let FrameType::Function(call) = &frame.frame_type {
-                Some(call)
-            } else {
-                None
-            }
+            if let FrameType::Function(call) = &frame.origin { Some(call) } else { None }
         })
     }
 
     /// Iterates through the script calls on the stack.
     pub fn iter_script_calls(&self) -> impl Iterator<Item = &ScriptCall> {
         self.iter().filter_map(|frame| {
-            if let FrameType::Script(call) = &frame.frame_type { Some(call) } else { None }
+            if let FrameType::Script(call) = &frame.origin { Some(call) } else { None }
         })
     }
 
@@ -742,7 +740,7 @@ mod tests {
 
         let frame = stack.pop().unwrap();
         assert_matches!(
-            frame.frame_type,
+            frame.origin,
             FrameType::Script(ScriptCall {
                 call_type: ScriptCallType::Run,
                 source_info: SourceInfo {
@@ -755,7 +753,7 @@ mod tests {
 
         let frame = stack.pop().unwrap();
         assert_matches!(
-            frame.frame_type,
+            frame.origin,
             FrameType::Script(ScriptCall {
                 call_type: ScriptCallType::Source,
                 source_info: SourceInfo {
@@ -818,8 +816,8 @@ mod tests {
 
         let frames: Vec<_> = stack.iter().collect();
         assert_eq!(frames.len(), 3);
-        assert_matches!(&frames[0].frame_type, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script3.sh");
-        assert_matches!(&frames[1].frame_type, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script2.sh");
-        assert_matches!(&frames[2].frame_type, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script1.sh");
+        assert_matches!(&frames[0].origin, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script3.sh");
+        assert_matches!(&frames[1].origin, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script2.sh");
+        assert_matches!(&frames[2].origin, FrameType::Script(ScriptCall { source_info: SourceInfo { source: file_path, start: _ }, call_type: _ }) if file_path == "script1.sh");
     }
 }

@@ -40,6 +40,16 @@ impl EnvironmentLookup {
     }
 }
 
+/// Whether setting a variable marks it exported to the commands the shell runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExportMode {
+    /// Mark the variable exported.
+    Mark,
+    /// Leave its export attribute alone; another rule, such as `set -a`, may
+    /// still export it.
+    Leave,
+}
+
 /// Represents a shell environment scope.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

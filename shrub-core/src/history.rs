@@ -52,10 +52,8 @@ impl History {
     /// Constructs a new `History` instance, with its contents initialized from
     /// the given readable stream. If errors are encountered reading lines
     /// from the stream, unreadable lines will be skipped but the call will
-    /// still return successfully, with a warning logged. An error
-    /// result will be returned only if an internal error occurs updating the
-    /// history. Like bash, an entry the stream gives no timestamp gets the
-    /// time it's read.
+    /// still return successfully, with a warning logged. Like bash, an entry
+    /// the stream gives no timestamp gets the time it's read.
     ///
     /// # Arguments
     ///
@@ -107,7 +105,7 @@ impl History {
                 dirty: false,
             };
 
-            history.add(item)?;
+            history.add(item);
         }
 
         Ok(history)
@@ -119,12 +117,9 @@ impl History {
     /// # Arguments
     ///
     /// * `id` - The unique identifier of the history item to retrieve.
-    ///
-    /// # Errors
-    ///
-    /// Currently never fails; the result type leaves room for fallible storage.
-    pub fn get_by_id(&self, id: ItemId) -> Result<Option<&Item>, error::Error> {
-        Ok(self.position_of(id).and_then(|index| self.items.get(index)))
+    #[must_use]
+    pub fn get_by_id(&self, id: ItemId) -> Option<&Item> {
+        self.position_of(id).and_then(|index| self.items.get(index))
     }
 
     /// Replaces the history item with the given ID with a new item. Returns an
@@ -201,11 +196,7 @@ impl History {
     /// # Arguments
     ///
     /// * `item` - The history item to add.
-    ///
-    /// # Errors
-    ///
-    /// Currently never fails; the result type leaves room for fallible storage.
-    pub fn add(&mut self, mut item: Item) -> Result<ItemId, error::Error> {
+    pub fn add(&mut self, mut item: Item) -> ItemId {
         let id = self.next_id;
 
         item.id = id;
@@ -213,35 +204,24 @@ impl History {
 
         self.items.push_back_mut(item);
 
-        Ok(id)
+        id
     }
 
-    /// Deletes a history item by its unique identifier. Returns an error if the
-    /// item cannot be deleted.
+    /// Deletes a history item by its unique identifier. An ID with no matching
+    /// item is ignored.
     ///
     /// # Arguments
     ///
     /// * `id` - The unique identifier of the history item to delete.
-    ///
-    /// # Errors
-    ///
-    /// Currently never fails. An ID with no matching item is ignored.
-    pub fn delete_item_by_id(&mut self, id: ItemId) -> Result<(), error::Error> {
+    pub fn delete_item_by_id(&mut self, id: ItemId) {
         if let Some(index) = self.position_of(id) {
             self.remove_nth_item(index);
         }
-
-        Ok(())
     }
 
     /// Clears all history items.
-    ///
-    /// # Errors
-    ///
-    /// Currently never fails; the result type leaves room for fallible storage.
-    pub fn clear(&mut self) -> Result<(), error::Error> {
+    pub fn clear(&mut self) {
         self.items = rpds::VectorSync::new_sync();
-        Ok(())
     }
 
     /// Flushes the history to backing storage (if relevant).
@@ -249,11 +229,8 @@ impl History {
     /// # Arguments
     ///
     /// * `history_file_path` - The path to the history file.
-    /// * `append` - Whether to append to the file or overwrite it.
-    /// * `unsaved_items_only` - Whether to only write unsaved items; if true,
-    ///   any items will be marked as "saved" once saved.
-    /// * `write_timestamps` - Whether to write timestamps for each command
-    ///   line.
+    /// * `options` - What to write, and whether to add it to the end of the
+    ///   file.
     ///
     /// # Errors
     ///
@@ -262,10 +239,14 @@ impl History {
     pub fn flush(
         &mut self,
         history_file_path: impl AsRef<Path>,
-        append: bool,
-        unsaved_items_only: bool,
-        write_timestamps: bool,
+        options: FlushOptions,
     ) -> Result<(), error::Error> {
+        let FlushOptions {
+            append,
+            unsaved_items_only,
+            write_timestamps,
+        } = options;
+
         // Open the file
         let mut file_options = File::options();
 
@@ -311,12 +292,8 @@ impl History {
     /// # Arguments
     ///
     /// * `query` - The query to use.
-    ///
-    /// # Errors
-    ///
-    /// Currently never fails; the result type leaves room for fallible storage.
-    pub fn search(&self, query: Query) -> Result<impl Iterator<Item = &Item>, error::Error> {
-        Ok(Search::new(self, query))
+    pub fn search(&self, query: Query) -> impl Iterator<Item = &Item> {
+        Search::new(self, query)
     }
 
     /// Returns whether the history contains no items.
@@ -653,12 +630,12 @@ mod tests {
 
     use super::*;
 
-    fn history(lines: &[&str]) -> Result<History, error::Error> {
+    fn history(lines: &[&str]) -> History {
         let mut history = History::default();
         for line in lines {
-            history.add(Item::new(*line))?;
+            history.add(Item::new(*line));
         }
-        Ok(history)
+        history
     }
 
     fn command_lines<'a>(items: impl Iterator<Item = &'a Item>) -> Vec<&'a str> {
@@ -668,8 +645,8 @@ mod tests {
     /// Removing an item shifts the positions of those after it (as `history -d`
     /// shows), but no item's ID changes: an ID names its item for good.
     #[test]
-    fn ids_are_stable_across_removal() -> Result<(), error::Error> {
-        let mut history = history(&["a", "b", "c", "d"])?;
+    fn ids_are_stable_across_removal() {
+        let mut history = history(&["a", "b", "c", "d"]);
 
         assert!(history.remove_nth_item(1));
         assert_eq!(
@@ -677,36 +654,34 @@ mod tests {
             Some("c")
         );
         assert_eq!(
-            history.get_by_id(2)?.map(|item| item.command_line.as_str()),
+            history.get_by_id(2).map(|item| item.command_line.as_str()),
             Some("c")
         );
 
-        history.delete_item_by_id(0)?;
+        history.delete_item_by_id(0);
         assert_eq!(command_lines(history.iter()), ["c", "d"]);
-        assert!(history.get_by_id(0)?.is_none());
-        assert!(history.get_by_id(1)?.is_none());
-        assert_eq!(history.get_by_id(3)?.map(|item| item.id), Some(3));
+        assert!(history.get_by_id(0).is_none());
+        assert!(history.get_by_id(1).is_none());
+        assert_eq!(history.get_by_id(3).map(|item| item.id), Some(3));
 
         // New items still get new IDs.
-        assert_eq!(history.add(Item::new("e"))?, 4);
+        assert_eq!(history.add(Item::new("e")), 4);
         assert_eq!(
-            history.get_by_id(4)?.map(|item| item.command_line.as_str()),
+            history.get_by_id(4).map(|item| item.command_line.as_str()),
             Some("e")
         );
 
         // Even after clearing history: an old ID never comes to name a new
         // item.
-        history.clear()?;
-        assert_eq!(history.add(Item::new("f"))?, 5);
-        assert!(history.get_by_id(0)?.is_none());
-
-        Ok(())
+        history.clear();
+        assert_eq!(history.add(Item::new("f")), 5);
+        assert!(history.get_by_id(0).is_none());
     }
 
     /// Updating an item keeps its ID, whatever ID the new item carries.
     #[test]
     fn update_by_id_keeps_the_id() -> Result<(), error::Error> {
-        let mut history = history(&["a", "b"])?;
+        let mut history = history(&["a", "b"]);
 
         history.update_by_id(
             1,
@@ -716,10 +691,10 @@ mod tests {
             },
         )?;
         let updated = history
-            .get_by_id(1)?
+            .get_by_id(1)
             .map(|item| (item.id, item.command_line.as_str()));
         assert_eq!(updated, Some((1, "x")));
-        assert!(history.get_by_id(99)?.is_none());
+        assert!(history.get_by_id(99).is_none());
 
         assert!(history.update_by_id(7, Item::new("y")).is_err());
 
@@ -727,9 +702,9 @@ mod tests {
     }
 
     #[test]
-    fn search_by_direction_bounds_and_prefix() -> Result<(), error::Error> {
-        let history = history(&["echo hi there", "ls", "echo hello world", "cd /tmp"])?;
-        let search = |query| history.search(query).map(command_lines);
+    fn search_by_direction_bounds_and_prefix() {
+        let history = history(&["echo hi there", "ls", "echo hello world", "cd /tmp"]);
+        let search = |query| command_lines(history.search(query));
         let prefix = |text: &str| Some(CommandLineFilter::Prefix(text.to_owned()));
 
         // The newest match, as a hint asks for...
@@ -739,7 +714,7 @@ mod tests {
             command_line_filter: prefix("echo h"),
             ..Query::default()
         };
-        assert_eq!(search(newest)?, ["echo hello world"]);
+        assert_eq!(search(newest), ["echo hello world"]);
 
         // ...and older than a given ID, as history navigation asks for.
         let older = Query {
@@ -748,14 +723,14 @@ mod tests {
             command_line_filter: prefix("echo h"),
             ..Query::default()
         };
-        assert_eq!(search(older)?, ["echo hi there"]);
+        assert_eq!(search(older), ["echo hi there"]);
 
         let newer = Query {
             not_at_or_before_id: Some(0),
             not_at_or_after_id: Some(3),
             ..Query::default()
         };
-        assert_eq!(search(newer)?, ["ls", "echo hello world"]);
+        assert_eq!(search(newer), ["ls", "echo hello world"]);
 
         // Newer than a given ID, with no upper bound, as moving down through
         // history asks.
@@ -763,7 +738,7 @@ mod tests {
             not_at_or_before_id: Some(1),
             ..Query::default()
         };
-        assert_eq!(search(down)?, ["echo hello world", "cd /tmp"]);
+        assert_eq!(search(down), ["echo hello world", "cd /tmp"]);
 
         // By substring (as Ctrl-R searches) or exact match, or with no room for
         // any.
@@ -772,26 +747,24 @@ mod tests {
             command_line_filter: Some(CommandLineFilter::Contains("hel".to_owned())),
             ..Query::default()
         };
-        assert_eq!(search(substring)?, ["echo hello world"]);
+        assert_eq!(search(substring), ["echo hello world"]);
         let exact = Query {
             command_line_filter: Some(CommandLineFilter::Exact("ls".to_owned())),
             ..Query::default()
         };
-        assert_eq!(search(exact)?, ["ls"]);
+        assert_eq!(search(exact), ["ls"]);
         let no_room = Query {
             max_items: Some(0),
             ..Query::default()
         };
-        assert_eq!(search(no_room)?, Vec::<&str>::new());
+        assert_eq!(search(no_room), Vec::<&str>::new());
 
         let none = Query {
             direction: Direction::Backward,
             command_line_filter: prefix("echo hix"),
             ..Query::default()
         };
-        assert_eq!(search(none)?, Vec::<&str>::new());
-
-        Ok(())
+        assert_eq!(search(none), Vec::<&str>::new());
     }
 
     /// A search finds just what checking each item would, in order, whatever
@@ -799,15 +772,15 @@ mod tests {
     /// deleted IDs and at the extremes. And an item is found by its ID just
     /// as a scan would find it.
     #[test]
-    fn search_and_get_by_id_match_a_scan() -> Result<(), error::Error> {
+    fn search_and_get_by_id_match_a_scan() {
         for len in 0..6_i64 {
             for deleted in 0..(1 << len) {
                 let mut history = History::default();
                 for id in 0..len {
-                    history.add(Item::new(if id % 2 == 0 { "even" } else { "odd" }))?;
+                    history.add(Item::new(if id % 2 == 0 { "even" } else { "odd" }));
                 }
                 for id in (0..len).filter(|id| deleted & (1 << id) != 0) {
-                    history.delete_item_by_id(id)?;
+                    history.delete_item_by_id(id);
                 }
                 let scan = || (0..history.count()).filter_map(|index| history.get(index));
 
@@ -834,7 +807,7 @@ mod tests {
                                     };
 
                                     let found: Vec<ItemId> =
-                                        history.search(query())?.map(|item| item.id).collect();
+                                        history.search(query()).map(|item| item.id).collect();
                                     let mut expected: Vec<ItemId> = scan()
                                         .filter(|item| query().includes(item))
                                         .map(|item| item.id)
@@ -860,12 +833,10 @@ mod tests {
 
                 for id in -1..=len {
                     let by_scan = scan().find(|item| item.id == id).map(|item| item.id);
-                    assert_eq!(history.get_by_id(id)?.map(|item| item.id), by_scan);
+                    assert_eq!(history.get_by_id(id).map(|item| item.id), by_scan);
                 }
             }
         }
-
-        Ok(())
     }
 
     /// Appending unsaved items writes just those, once; writing everything
@@ -879,17 +850,31 @@ mod tests {
 
         // Imported items are already saved; added ones aren't.
         let mut history = History::import(&b"old\n"[..])?;
-        history.add(Item::new("new1"))?;
-        history.add(Item::new("new2"))?;
+        history.add(Item::new("new1"));
+        history.add(Item::new("new2"));
 
-        history.flush(&path, true, true, false)?;
+        history.flush(
+            &path,
+            FlushOptions {
+                append: true,
+                unsaved_items_only: true,
+                write_timestamps: false,
+            },
+        )?;
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(read()?, "new1\nnew2\n");
-        history.flush(&path, true, true, false)?;
+        history.flush(
+            &path,
+            FlushOptions {
+                append: true,
+                unsaved_items_only: true,
+                write_timestamps: false,
+            },
+        )?;
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(read()?, "new1\nnew2\n");
 
-        history.flush(&path, false, false, false)?;
+        history.flush(&path, FlushOptions::default())?;
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(read()?, "old\nnew1\nnew2\n");
 
@@ -960,19 +945,19 @@ mod tests {
         assert!(empty.is_empty());
         assert_eq!(empty.count(), 0);
         assert!(empty.get(0).is_none());
-        assert!(empty.get_by_id(0)?.is_none());
+        assert!(empty.get_by_id(0).is_none());
         assert!(!empty.remove_nth_item(0));
-        empty.delete_item_by_id(0)?;
+        empty.delete_item_by_id(0);
         assert!(empty.update_by_id(0, Item::new("x")).is_err());
         assert_eq!(empty.iter().count(), 0);
-        assert_eq!(empty.search(Query::default())?.count(), 0);
+        assert_eq!(empty.search(Query::default()).count(), 0);
 
-        let mut history = history(&["a", "b", "c"])?;
+        let mut history = history(&["a", "b", "c"]);
         assert!(!history.is_empty());
         assert_eq!(history.count(), 3);
         assert!(history.get(3).is_none());
         assert!(!history.remove_nth_item(3));
-        history.delete_item_by_id(7)?;
+        history.delete_item_by_id(7);
         assert_eq!(command_lines(history.iter()), ["a", "b", "c"]);
 
         // Updating an item changes just it, where it is.
@@ -985,17 +970,15 @@ mod tests {
 
     /// A new item is unsaved and stamped now; adding it gives it the next ID.
     #[test]
-    fn new_items_are_unsaved_and_stamped() -> Result<(), error::Error> {
+    fn new_items_are_unsaved_and_stamped() {
         let before = Timestamp::now();
         let item = Item::new("ls");
         assert!(item.dirty);
         assert!(item.timestamp.is_some_and(|ts| ts >= before));
 
-        let mut history = history(&["a"])?;
-        assert_eq!(history.add(item)?, 1);
+        let mut history = history(&["a"]);
+        assert_eq!(history.add(item), 1);
         assert_eq!(history.get(1).map(|item| item.id), Some(1));
-
-        Ok(())
     }
 
     /// Importing reads command lines and the timestamp comments before them
@@ -1025,7 +1008,7 @@ mod tests {
             history.iter().map(|item| item.id).collect::<Vec<_>>(),
             [0, 1, 2, 3]
         );
-        assert_eq!(history.add(Item::new("e"))?, 4);
+        assert_eq!(history.add(Item::new("e")), 4);
 
         assert!(History::import(&b""[..])?.is_empty());
 
@@ -1044,12 +1027,19 @@ mod tests {
         history.add(Item {
             timestamp: ItemTimestamp::from_second(1_700_000_000).ok(),
             ..Item::new("a")
-        })?;
+        });
         history.add(Item {
             timestamp: None,
             ..Item::new("b")
-        })?;
-        history.flush(&path, true, true, true)?;
+        });
+        history.flush(
+            &path,
+            FlushOptions {
+                append: true,
+                unsaved_items_only: true,
+                write_timestamps: true,
+            },
+        )?;
         // ast-grep-ignore: no-escaped-newline -- TODO(#111)
         assert_eq!(fs::read_to_string(&path)?, "existing\n#1700000000\na\nb\n");
 
@@ -1064,10 +1054,10 @@ mod tests {
     }
 
     #[test]
-    fn last_and_retain() -> Result<(), error::Error> {
+    fn last_and_retain() {
         assert!(History::default().last().is_none());
 
-        let mut history = history(&["a", "x", "b", "x", "c", "x"])?;
+        let mut history = history(&["a", "x", "b", "x", "c", "x"]);
         assert_eq!(
             history.last().map(|item| item.command_line.as_str()),
             Some("x")
@@ -1088,7 +1078,7 @@ mod tests {
             [0, 2, 4]
         );
         assert_eq!(
-            history.get_by_id(4)?.map(|item| item.command_line.as_str()),
+            history.get_by_id(4).map(|item| item.command_line.as_str()),
             Some("c")
         );
 
@@ -1096,8 +1086,6 @@ mod tests {
         assert_eq!(command_lines(history.iter()), ["b", "c"]);
         history.retain(|_| false);
         assert!(history.is_empty());
-
-        Ok(())
     }
 
     /// `HISTCONTROL` parses as bash reads it: `ignoreboth` is two values, and
@@ -1124,14 +1112,12 @@ mod tests {
     /// Searches and iterators over history can be held across an await in a
     /// spawned task.
     #[test]
-    fn searches_are_send_and_sync() -> Result<(), error::Error> {
+    fn searches_are_send_and_sync() {
         const fn assert_send_sync<T: Send + Sync>(_: &T) {}
 
-        let history = history(&["a"])?;
+        let history = history(&["a"]);
         assert_send_sync(&history.iter());
-        assert_send_sync(&history.search(Query::default())?);
-
-        Ok(())
+        assert_send_sync(&history.search(Query::default()));
     }
 
     /// Like bash, an entry the file gives no timestamp gets the time it's read.

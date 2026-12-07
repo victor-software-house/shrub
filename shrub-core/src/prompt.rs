@@ -90,7 +90,13 @@ fn format_prompt_piece(
         PromptPiece::CurrentWorkingDirectory {
             tilde_replaced,
             basename,
-        } => format_current_working_directory(shell, tilde_replaced, basename),
+        } => format_current_working_directory(
+            shell,
+            WorkingDirectoryFormat {
+                tilde_replaced,
+                basename,
+            },
+        ),
         PromptPiece::Date(format) => format_date(&Zoned::now(), &format)?,
         PromptPiece::DollarOrPound if users::is_root() => "#".to_owned(),
         PromptPiece::DollarOrPound => "$".to_owned(),
@@ -142,11 +148,23 @@ fn format_prompt_piece(
     Ok(formatted)
 }
 
+/// How a prompt shows the working directory.
+#[derive(Debug, Clone, Copy)]
+struct WorkingDirectoryFormat {
+    /// Shorten the home directory to `~`.
+    tilde_replaced: bool,
+    /// Show only the last component.
+    basename: bool,
+}
+
 fn format_current_working_directory(
     shell: &Shell<impl extensions::ShellExtensions>,
-    tilde_replaced: bool,
-    basename: bool,
+    format: WorkingDirectoryFormat,
 ) -> String {
+    let WorkingDirectoryFormat {
+        tilde_replaced,
+        basename,
+    } = format;
     let mut working_dir_str = shell.working_dir().to_string_lossy().to_string();
 
     if tilde_replaced {

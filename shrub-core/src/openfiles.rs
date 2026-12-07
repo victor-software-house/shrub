@@ -126,6 +126,15 @@ impl<'de> serde::Deserialize<'de> for OpenFile {
     }
 }
 
+/// What opening a file to write it does with what the file already holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WriteMode {
+    /// Empty the file first.
+    Truncate,
+    /// Add to the end of the file.
+    Append,
+}
+
 /// Returns an open file that will discard all I/O.
 ///
 /// # Errors

@@ -5,7 +5,7 @@ use std::fs::File;
 use std::path::PathBuf;
 
 use crate::extensions::ShellExtensions;
-use crate::history::{History, HistoryControl, Item};
+use crate::history::{FlushOptions, History, HistoryControl, Item};
 use crate::{error, openfiles};
 
 impl<SE: ShellExtensions> crate::Shell<SE> {
@@ -76,9 +76,11 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             // TODO(history): Observe options.append_to_history_file
             history.flush(
                 history_file_path,
-                true, /* append? */
-                true, /* unsaved items only? */
-                write_timestamps,
+                FlushOptions {
+                    append: true,
+                    unsaved_items_only: true,
+                    write_timestamps,
+                },
             )?;
         }
 
@@ -93,12 +95,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
     /// - `ignoredups`: leave it out if it's the same as the last entry.
     /// - `ignoreboth`: both of those.
     /// - `erasedups`: first remove any earlier entries the same as it.
-    ///
-    /// # Errors
-    ///
-    /// This currently always succeeds; the `Result` leaves room for history
-    /// backends that can fail.
-    pub fn add_to_history(&mut self, command: &str) -> Result<(), error::Error> {
+    pub fn add_to_history(&mut self, command: &str) {
         let controls = if self.options.interactive {
             self.env_str("HISTCONTROL")
                 .map_or_default(|value| HistoryControl::parse_list(&value))
@@ -107,17 +104,17 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
         };
 
         let Some(history) = &mut self.history else {
-            return Ok(());
+            return;
         };
 
         if controls.contains(&HistoryControl::IgnoreSpace) && command.starts_with(' ') {
-            return Ok(());
+            return;
         }
 
         // Like bash, save the command as typed, surrounding whitespace and all,
         // but leave out blank ones.
         if command.trim().is_empty() {
-            return Ok(());
+            return;
         }
 
         if controls.contains(&HistoryControl::IgnoreDups)
@@ -125,7 +122,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
                 .last()
                 .is_some_and(|last| last.command_line == command)
         {
-            return Ok(());
+            return;
         }
         if controls.contains(&HistoryControl::EraseDups) {
             history.retain(|item| item.command_line != command);
@@ -136,8 +133,6 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
             command_line: command.to_owned(),
             timestamp: Some(jiff::Timestamp::now()),
             dirty: true,
-        })?;
-
-        Ok(())
+        });
     }
 }

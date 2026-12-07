@@ -201,16 +201,12 @@ impl JobManager {
     }
 
     /// Polls all managed jobs for completion.
-    ///
-    /// # Errors
-    ///
-    /// Returns the first error from [`Job::poll_done`].
-    pub fn poll(&mut self) -> Result<Vec<JobResult>, error::Error> {
+    pub fn poll(&mut self) -> Vec<JobResult> {
         let mut results = Vec::with_capacity(self.jobs.len());
 
         let mut i = 0;
         while i != self.jobs.len() {
-            if let Some(result) = self.jobs[i].poll_done()? {
+            if let Some(result) = self.jobs[i].poll_done() {
                 let job = self.jobs.remove(i);
                 results.push((job, result));
             } else if matches!(self.jobs[i].state, JobState::Done) {
@@ -222,7 +218,7 @@ impl JobManager {
             }
         }
 
-        Ok(results)
+        results
     }
 
     fn sweep_completed_jobs(&mut self) -> Vec<Job> {
@@ -374,15 +370,10 @@ impl Job {
         matches!(self.annotation, JobAnnotation::Previous)
     }
 
-    /// Polls whether the job has completed.
-    ///
-    /// # Errors
-    ///
-    /// Currently never fails; task errors are reported through the inner
-    /// result.
-    pub fn poll_done(
-        &mut self,
-    ) -> Result<Option<Result<ExecutionResult, error::Error>>, error::Error> {
+    /// Polls whether the job has completed. Returns the result of its last task
+    /// once all its tasks are done, or `None` while one still runs or if it
+    /// had none.
+    pub fn poll_done(&mut self) -> Option<Result<ExecutionResult, error::Error>> {
         let mut result: Option<Result<ExecutionResult, error::Error>> = None;
 
         tracing::debug!(target: trace_categories::JOBS, "Polling job {} for completion...", self.id);
@@ -395,7 +386,7 @@ impl Job {
                     result = Some(r);
                 }
                 None => {
-                    return Ok(None);
+                    return None;
                 }
             }
         }
@@ -404,7 +395,7 @@ impl Job {
 
         self.state = JobState::Done;
 
-        Ok(result)
+        result
     }
 
     /// Waits for the job to complete.

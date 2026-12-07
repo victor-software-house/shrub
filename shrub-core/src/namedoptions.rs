@@ -45,6 +45,10 @@ impl ShellOptionDef {
     ///
     /// * `options` - The runtime options to modify.
     /// * `value` - The new value to set for the option.
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "the parameter is the value of the shell option"
+    )]
     pub fn set(&self, options: &mut RuntimeOptions, value: bool) {
         (self.setter)(options, value);
     }

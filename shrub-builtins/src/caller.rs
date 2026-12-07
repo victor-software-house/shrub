@@ -26,7 +26,7 @@ impl builtins::Command for CallerCommand {
         // Get all frames into a vector we can easily index into.
         let frames: Vec<_> = stack
             .iter()
-            .filter(|frame| frame.frame_type.is_function() || frame.frame_type.is_script())
+            .filter(|frame| frame.origin.is_function() || frame.origin.is_script())
             .collect();
 
         // Look for the last-known location in the parent of frame N.
@@ -40,7 +40,7 @@ impl builtins::Command for CallerCommand {
         // When the expr is provided, we display "LINE FUNCTION_NAME FILENAME"
         // When the expr is omitted, we only display "LINE FILENAME"
         if self.expr.is_some() {
-            let function_name = match &calling_frame.frame_type {
+            let function_name = match &calling_frame.origin {
                 callstack::FrameType::Function(func_call) => func_call.name(),
                 callstack::FrameType::Script(..) => "source".into(),
                 callstack::FrameType::TrapHandler(..)

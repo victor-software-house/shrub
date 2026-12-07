@@ -159,7 +159,7 @@ impl FcCommand {
             .await?;
 
         // Add the executed command to history.
-        context.shell.add_to_history(&final_cmd)?;
+        context.shell.add_to_history(&final_cmd);
 
         Ok(result)
     }

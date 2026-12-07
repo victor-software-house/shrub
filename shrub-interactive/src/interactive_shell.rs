@@ -159,7 +159,7 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
     /// # Errors
     ///
     /// Returns a [`ShellError`] when reading input, running a prompt or hook,
-    /// starting or ending the interactive session, writing the exit
+    /// ending the interactive session, writing the exit
     /// announcement, or running the shell's exit steps fails. The session still
     /// ends when the loop fails, and the loop's error is the one reported.
     #[expect(
@@ -170,7 +170,7 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
         let mut announce_exit = {
             let mut shell = self.shell.lock().await;
             let interactive = shell.options().interactive;
-            shell.start_interactive_session()?;
+            shell.start_interactive_session();
             interactive
         };
 
@@ -451,7 +451,7 @@ impl<'a, IB: InputBackend, SE: shrub_core::ShellExtensions> InteractiveShell<'a,
         }
 
         // Update history (if applicable).
-        shell.add_to_history(command_line.trim_end_matches('\n'))?;
+        shell.add_to_history(command_line.trim_end_matches('\n'));
 
         // preexec hooks get the line as entered; they are the last thing before
         // it runs, so their break is this function's.

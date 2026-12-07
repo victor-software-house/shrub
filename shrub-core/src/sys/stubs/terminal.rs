@@ -20,6 +20,10 @@ impl Config {
     /// # Errors
     ///
     /// This stub implementation always succeeds.
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "the Unix twin in `sys/unix/terminal.rs` returns an error when `tcgetattr` fails"
+    )]
     pub fn from_term(_file: &openfiles::OpenFile) -> Result<Self, error::Error> {
         Ok(Self)
     }
@@ -34,6 +38,14 @@ impl Config {
     /// # Errors
     ///
     /// This stub implementation always succeeds.
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "the Unix twin in `sys/unix/terminal.rs` returns an error when `tcsetattr` fails"
+    )]
+    #[expect(
+        clippy::unused_self,
+        reason = "the Unix twin in `sys/unix/terminal.rs` applies the configuration it holds"
+    )]
     pub fn apply_to_term(&self, _file: &openfiles::OpenFile) -> Result<(), error::Error> {
         Ok(())
     }
@@ -45,6 +57,10 @@ impl Config {
     ///
     /// * `_settings` - The high-level terminal settings to apply to this
     ///   configuration.
+    #[expect(
+        clippy::unused_self,
+        reason = "the Unix twin in `sys/unix/terminal.rs` updates the configuration it holds"
+    )]
     pub fn update(&mut self, _settings: &terminal::Settings) {}
 }
 
@@ -79,6 +95,10 @@ pub const fn get_foreground_pid() -> Option<sys::process::ProcessId> {
 /// # Errors
 ///
 /// This stub implementation always succeeds.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the Unix twin in `sys/unix/terminal.rs` returns an error when `tcsetpgrp` fails"
+)]
 pub fn move_to_foreground(_pid: sys::process::ProcessId) -> Result<(), error::Error> {
     Ok(())
 }
@@ -90,6 +110,10 @@ pub fn move_to_foreground(_pid: sys::process::ProcessId) -> Result<(), error::Er
 /// # Errors
 ///
 /// This stub implementation always succeeds.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the Unix twin in `sys/unix/terminal.rs` returns an error when `getpgid` fails"
+)]
 pub fn move_self_to_foreground() -> Result<(), io::Error> {
     Ok(())
 }
