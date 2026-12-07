@@ -1,6 +1,6 @@
 //! Process management utilities
 
-use std::process::ExitStatus;
+use std::process::{self, ExitStatus};
 
 use crate::sys::commands::ExitStatusExt as _;
 
@@ -15,4 +15,16 @@ pub(crate) use tokio::process::Child;
 /// The WebAssembly version in `sys/stubs/process.rs` also returns `None`.
 pub(crate) fn exit_signal(status: ExitStatus) -> Option<i32> {
     status.signal()
+}
+
+/// Returns the id of the current process, which is always `Some` on Unix
+/// and Windows. The WebAssembly version in `sys/stubs/process.rs` returns
+/// `None`.
+#[must_use]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the twin in `sys/stubs/process.rs`, used on WebAssembly, returns `None`"
+)]
+pub(crate) fn current_process_id() -> Option<u32> {
+    Some(process::id())
 }
