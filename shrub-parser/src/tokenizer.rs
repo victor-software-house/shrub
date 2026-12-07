@@ -12,7 +12,7 @@ mod here_tag;
 mod quoting;
 use char_reader::CharReader;
 use here_tag::LineEnd;
-use quoting::Quoting;
+use quoting::DoubleQuote;
 
 #[derive(Clone, Debug)]
 pub(crate) enum TokenEndReason {
@@ -1193,7 +1193,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
         &mut self,
         state: &mut TokenParseState,
         c: char,
-        quoting: Quoting,
+        quoting: DoubleQuote,
     ) -> Result<(), TokenizerError> {
         if c == '$' {
             // Consume the '$' so we can peek beyond.
@@ -1258,7 +1258,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                 }
 
                 // `$'...'` is ANSI-C quoting, but only outside double quotes.
-                Some('\'') if quoting == Quoting::OutsideDoubleQuotes => {
+                Some('\'') if quoting == DoubleQuote::Outside => {
                     state.append_char('$');
                     state.quote_mode = QuoteMode::AnsiC(self.cross_state.cursor.clone());
                     self.consume_char()?;
@@ -1620,7 +1620,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                 && (c == '$' || c == '`')
             {
                 // TODO(tokenizer): handle quoted $ or ` in a double quote
-                let quoting = Quoting::of(&state.quote_mode);
+                let quoting = DoubleQuote::of(&state.quote_mode);
                 self.consume_dollar_or_backquote(&mut state, c, quoting)?;
             }
             //
@@ -1677,11 +1677,7 @@ impl<'a, R: ?Sized + BufRead> Tokenizer<'a, R> {
                         // never taken as starting `$'..
                         // .'`, which would set `state`'s quote mode rather than
                         // this loop's own `quote`.
-                        let quoting = if quote.is_some() {
-                            Quoting::InDoubleQuotes
-                        } else {
-                            Quoting::OutsideDoubleQuotes
-                        };
+                        let quoting = quote.map_or(DoubleQuote::Outside, |_| DoubleQuote::Inside);
                         self.consume_dollar_or_backquote(&mut state, extglob_char, quoting)?;
                         continue;
                     }
