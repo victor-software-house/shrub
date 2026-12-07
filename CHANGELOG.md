@@ -1,5 +1,10 @@
 # Changelog
 
+## shrub [0.8.0-rc.4](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.3...v0.8.0-rc.4) - 2026-12-07
+
+- `shrub-builtins` built with a subset of its builtin features pulls in less and always compiles. `uucore`, `rlimit` and `procfs` are optional and come with `builtin.printf`, `builtin.ulimit` and `builtin.umask`; `builtin.popd` and `builtin.pushd` enable `builtin.dirs`, whose directory stack they use; and `uucore` is built without its unused `signals` feature ([`cafd7c8`](https://github.com/victor-software-house/shrub/commit/cafd7c8eea3e30b5122de2732214312cd7898761)).
+- Public types implement `Debug`. `kill -n` with a signal number above `i32::MAX` reports an invalid signal number; it used to wrap the number and could send the signal it wrapped to ([`af3afeb`](https://github.com/victor-software-house/shrub/commit/af3afebd205ab6e7440b2874fcbe4f0efaafd263)).
+
 ## shrub [0.8.0-rc.3](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.2...v0.8.0-rc.3) - 2026-12-07
 
 - Functions whose result is the point of the call are marked `#[must_use]`, so a caller that drops one gets a compiler warning. The code follows more of the shared lint table; behaviour does not change ([`8640a4a`](https://github.com/victor-software-house/shrub/commit/8640a4aea397ee793ab8d0fba67a852c572db755)).
