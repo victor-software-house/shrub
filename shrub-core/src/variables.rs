@@ -12,7 +12,10 @@ use crate::{error, escape, extensions};
 /// A shell variable.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[expect(clippy::struct_excessive_bools, reason = "the flags are independent")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per attribute that declare sets on a variable"
+)]
 pub struct ShellVariable {
     /// The value currently associated with the variable.
     value: ShellValue,

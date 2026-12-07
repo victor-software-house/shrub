@@ -58,20 +58,19 @@ impl builtins::Command for KillCommand {
         if let Some(signal_number) = &self.signal_number {
             if *signal_number == 0 {
                 signal_zero = true;
+            } else if let Some(parsed_trap_signal) = i32::try_from(*signal_number)
+                .ok()
+                .and_then(|number| TrapSignal::try_from(number).ok())
+            {
+                trap_signal = parsed_trap_signal;
             } else {
-                #[expect(clippy::cast_possible_truncation)]
-                #[expect(clippy::cast_possible_wrap)]
-                if let Ok(parsed_trap_signal) = TrapSignal::try_from(*signal_number as i32) {
-                    trap_signal = parsed_trap_signal;
-                } else {
-                    writeln!(
-                        context.stderr(),
-                        "{}: invalid signal number: {}",
-                        context.command_name,
-                        signal_number
-                    )?;
-                    return Ok(ExecutionExitCode::InvalidUsage.into());
-                }
+                writeln!(
+                    context.stderr(),
+                    "{}: invalid signal number: {}",
+                    context.command_name,
+                    signal_number
+                )?;
+                return Ok(ExecutionExitCode::InvalidUsage.into());
             }
         }
 
