@@ -7,7 +7,7 @@ use crate::sys::fs;
 use crate::{Shell, error, extensions, interp};
 
 /// Behavior for loading profile files.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub enum ProfileLoadBehavior {
     /// Load the default profile files.
     #[default]
@@ -25,7 +25,7 @@ impl ProfileLoadBehavior {
 }
 
 /// Behavior for loading rc files.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub enum RcLoadBehavior {
     /// Load the default rc files.
     #[default]

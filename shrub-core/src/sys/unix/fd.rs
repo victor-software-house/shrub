@@ -99,6 +99,10 @@ pub fn try_get_file_for_open_fd(fd: RawFd) -> Option<openfiles::OpenFile> {
 /// It takes a number, not a borrowed descriptor, because its callers cannot
 /// promise that `fd` stays open: they found it in a listing, or were given
 /// it. A closed `fd` fails with `EBADF`.
+#[expect(
+    unsafe_code,
+    reason = "nix's fcntl takes a borrowed descriptor, which a bare number cannot promise"
+)]
 fn open_file_by_fd(fd: RawFd) -> Result<openfiles::OpenFile, error::Error> {
     use std::os::fd::FromRawFd as _;
 

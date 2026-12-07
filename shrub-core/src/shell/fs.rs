@@ -82,12 +82,12 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
 
     /// Returns the shell's current home directory, if available.
     pub(crate) fn home_dir(&self) -> Option<PathBuf> {
-        if let Some(home) = self.env.get_str("HOME", self) {
-            Some(PathBuf::from(home.to_string()))
-        } else {
-            // HOME isn't set, so let's sort it out ourselves.
-            users::get_current_user_home_dir()
-        }
+        // When HOME isn't set, sort it out ourselves.
+        self.env
+            .get_str("HOME", self)
+            .map_or_else(users::get_current_user_home_dir, |home| {
+                Some(PathBuf::from(home.to_string()))
+            })
     }
 
     /// Finds executables with the given name in the shell's current PATH,

@@ -1,6 +1,7 @@
 //! Tasks the shell runs concurrently with itself.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
@@ -21,6 +22,12 @@ type TaskFuture<T> = Pin<Box<dyn Future<Output = Result<T, error::Error>> + Send
 /// Dropping the handle doesn't stop the task.
 pub struct TaskHandle<T> {
     future: TaskFuture<T>,
+}
+
+impl<T> fmt::Debug for TaskHandle<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TaskHandle").finish_non_exhaustive()
+    }
 }
 
 impl<T> TaskHandle<T> {
@@ -56,18 +63,18 @@ impl<T> Future for TaskHandle<T> {
 ///
 /// A subshell shares its parent's handle, so aborting it reaches nested
 /// tasks too; [`crate::Shell::fork_state`] gives the copy a handle of its own.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct ShellTasks {
     inner: Arc<TasksInner>,
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct TasksInner {
     state: Mutex<TasksState>,
     idle: Notify,
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct TasksState {
     /// Set by [`ShellTasks::abort_and_wait`]: a task started afterwards ends
     /// before it runs.

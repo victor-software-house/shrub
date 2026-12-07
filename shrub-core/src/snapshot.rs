@@ -75,6 +75,10 @@ pub struct ShellSnapshot {
 
 /// A variable and its attributes.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one public field per attribute flag of bash's declare"
+)]
 pub struct SavedVariable {
     /// The value.
     pub value: SavedValue,

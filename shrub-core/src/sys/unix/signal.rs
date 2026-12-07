@@ -8,12 +8,8 @@
 //!    reaping it needs `waitid`, which nix builds only for Android, FreeBSD,
 //!    Haiku and Linux, so `waitid_macos` calls libc's.
 //! 2. Speed is not the reason.
-//! 3. The unsafe operations are `sigaction` in `mask_sigttou`; the zeroed
-//!    `siginfo_t` and the `waitid` call in `waitid_macos`; and the `si_pid` and
-//!    `si_status` reads in `siginfo_to_wait_status`.
-
-#[cfg(target_os = "macos")]
-use std::mem;
+//! 3. The unsafe operations are `sigaction` in `mask_sigttou` and the `waitid`
+//!    call in `waitid_macos`.
 
 use nix::errno::Errno;
 use nix::sys::signal;
@@ -128,6 +124,10 @@ pub(crate) fn check_process_group_signalable(
     Ok(())
 }
 
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "Errno's variants differ by target"
+)]
 const fn signal_error(errno: Errno) -> error::ErrorKind {
     match errno {
         Errno::ESRCH => error::ErrorKind::NoSuchProcess,
@@ -160,6 +160,7 @@ pub(crate) fn mask_sigttou() -> Result<(), error::Error> {
     // only what is safe in a signal handler, and warns that the previous
     // handler it returns may not be valid. `SigIgn` installs no handler, and
     // the previous action is dropped without its handler being read.
+    #[expect(unsafe_code, reason = "nix offers sigaction only as an unsafe fn")]
     unsafe { signal::sigaction(Signal::SIGTTOU, &ignore) }?;
 
     Ok(())
@@ -184,8 +185,7 @@ pub(crate) fn poll_for_stopped_children(
             Ok(WaitStatus::Stopped(_stopped_pid, _signal)) => {
                 found_stopped = true;
             }
-            Ok(_) => break,
-            Err(Errno::ECHILD) => break,
+            Ok(_) | Err(Errno::ECHILD) => break,
             Err(e) => return Err(e.into()),
         }
     }
@@ -258,8 +258,7 @@ fn waitid_all(
 
 #[cfg(target_os = "macos")]
 fn waitid_one(pid: sys::process::ProcessId, flags: WaitPidFlag) -> Result<WaitStatus, Errno> {
-    #[expect(clippy::cast_sign_loss, reason = "process IDs are positive")]
-    waitid_macos(libc::P_PID, pid as libc::id_t, flags)
+    waitid_macos(libc::P_PID, pid.cast_unsigned(), flags)
 }
 
 #[cfg(target_os = "macos")]
@@ -268,16 +267,15 @@ fn waitid_macos(
     id: libc::id_t,
     flags: WaitPidFlag,
 ) -> Result<WaitStatus, Errno> {
-    // SAFETY: `zeroed` requires that all-zero bytes are a valid value of
-    // the type. macOS's `siginfo_t` holds only integers, a raw pointer and
-    // padding, for which zero is valid. It is zeroed
-    // rather than left uninitialized, as nix's `waitid` does, because not
-    // every platform writes it when no child has changed state.
-    let mut siginfo: libc::siginfo_t = unsafe { mem::zeroed() };
+    // `siginfo` starts zeroed rather than uninitialized, as nix's `waitid`
+    // leaves it, because not every platform writes it when no child has
+    // changed state.
+    let mut siginfo = libc::siginfo_t::default();
 
     // SAFETY: `waitid` writes one `siginfo_t` through its pointer argument.
     // `&raw mut siginfo` points to a `siginfo_t` on this stack frame that
     // lives across the call.
+    #[expect(unsafe_code, reason = "nix has no waitid on macOS")]
     Errno::result(unsafe { libc::waitid(idtype, id, &raw mut siginfo, flags.bits()) })?;
 
     siginfo_to_wait_status(siginfo)
@@ -285,20 +283,14 @@ fn waitid_macos(
 
 #[cfg(target_os = "macos")]
 fn siginfo_to_wait_status(siginfo: libc::siginfo_t) -> Result<WaitStatus, Errno> {
-    // SAFETY: on macOS, libc's `si_pid` reads a plain field of `siginfo_t`
-    // and has no precondition; it is unsafe for parity with Linux, where the
-    // field sits in a union. `siginfo` is initialized: zeroed, then filled by
-    // `waitid`.
-    let si_pid = unsafe { siginfo.si_pid() };
+    let si_pid = siginfo.si_pid;
     if si_pid == 0 {
         return Ok(WaitStatus::StillAlive);
     }
 
     let pid = Pid::from_raw(si_pid);
 
-    // SAFETY: as for `si_pid` above, macOS's `si_status` reads a plain field
-    // of the initialized `siginfo`.
-    let si_status = unsafe { siginfo.si_status() };
+    let si_status = siginfo.si_status;
 
     let status = match siginfo.si_code {
         libc::CLD_EXITED => WaitStatus::Exited(pid, si_status),

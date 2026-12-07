@@ -12,6 +12,7 @@ use crate::{error, escape, extensions};
 /// A shell variable.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[expect(clippy::struct_excessive_bools, reason = "the flags are independent")]
 pub struct ShellVariable {
     /// The value currently associated with the variable.
     value: ShellValue,
@@ -216,7 +217,12 @@ impl ShellVariable {
             ShellValue::AssociativeArray(_) => {
                 Err(error::ErrorKind::ConvertingAssociativeArrayToIndexedArray.into())
             }
-            _ => {
+            ShellValue::Unset(_)
+            | ShellValue::String(_)
+            | ShellValue::Dynamic {
+                getter: _,
+                setter: _,
+            } => {
                 let mut new_values = BTreeMap::new();
                 new_values.insert(
                     0,
@@ -240,7 +246,12 @@ impl ShellVariable {
             ShellValue::IndexedArray(_) => {
                 Err(error::ErrorKind::ConvertingIndexedArrayToAssociativeArray.into())
             }
-            _ => {
+            ShellValue::Unset(_)
+            | ShellValue::String(_)
+            | ShellValue::Dynamic {
+                getter: _,
+                setter: _,
+            } => {
                 let mut new_values: BTreeMap<String, String> = BTreeMap::new();
                 new_values.insert(
                     String::from("0"),
@@ -268,7 +279,10 @@ impl ShellVariable {
     ///   uses a negative index that falls before the start of the array.
     /// * [`error::ErrorKind::Unimplemented`] if an associative array literal
     ///   has misaligned keys and values.
-    #[expect(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "each value and literal pair has an arm"
+    )]
     pub fn assign(&mut self, value: ShellValueLiteral, append: bool) -> Result<(), error::Error> {
         if self.is_readonly() {
             return Err(error::ErrorKind::ReadonlyVariable.into());
@@ -449,7 +463,12 @@ impl ShellVariable {
             ShellValue::String(_) => {
                 self.convert_to_indexed_array()?;
             }
-            _ => (),
+            ShellValue::AssociativeArray(_)
+            | ShellValue::IndexedArray(_)
+            | ShellValue::Dynamic {
+                getter: _,
+                setter: _,
+            } => (),
         }
 
         let treat_as_int = self.is_treated_as_integer();
@@ -499,7 +518,12 @@ impl ShellVariable {
                 }
                 Ok(())
             }
-            _ => {
+            ShellValue::Unset(_)
+            | ShellValue::String(_)
+            | ShellValue::Dynamic {
+                getter: _,
+                setter: _,
+            } => {
                 tracing::error!("assigning to index {array_index} of {:?}", self.value);
                 error::unimp("assigning to index of non-array variable")
             }
@@ -601,7 +625,10 @@ impl ShellVariable {
         // dynamic value.
         match &self.value {
             ShellValue::Dynamic { getter, setter: _ } => getter(shell),
-            _ => self.value.clone(),
+            ShellValue::Unset(_)
+            | ShellValue::String(_)
+            | ShellValue::AssociativeArray(_)
+            | ShellValue::IndexedArray(_) => self.value.clone(),
         }
     }
 
@@ -831,8 +858,8 @@ impl ShellValue {
         S: IntoIterator<Item = String>,
     {
         let mut owned_values = BTreeMap::new();
-        for (i, value) in values.into_iter().enumerate() {
-            owned_values.insert(i as u64, value);
+        for (i, value) in (0..).zip(values) {
+            owned_values.insert(i, value);
         }
 
         Self::IndexedArray(owned_values)
@@ -847,8 +874,8 @@ impl ShellValue {
     #[must_use]
     pub fn indexed_array_from_strs(values: &[&str]) -> Self {
         let mut owned_values = BTreeMap::new();
-        for (i, value) in values.iter().enumerate() {
-            owned_values.insert(i as u64, (*value).to_string());
+        for (i, value) in (0..).zip(values) {
+            owned_values.insert(i, (*value).to_string());
         }
 
         Self::IndexedArray(owned_values)
@@ -1086,20 +1113,23 @@ impl ShellValue {
                     .try_get_cow_str(shell)
                     .map(|s| s.to_string().into())
             }
-            _ => self.try_get_cow_str_without_dynamic_support(),
+            Self::Unset(_)
+            | Self::String(_)
+            | Self::AssociativeArray(_)
+            | Self::IndexedArray(_) => self.try_get_cow_str_without_dynamic_support(),
         }
     }
 
     fn try_get_cow_str_without_dynamic_support(&self) -> Option<Cow<'_, str>> {
         match self {
-            Self::Unset(_) => None,
-            Self::String(s) => Some(Cow::Borrowed(s.as_str())),
-            Self::AssociativeArray(values) => values.get("0").map(|s| Cow::Borrowed(s.as_str())),
-            Self::IndexedArray(values) => values.get(&0).map(|s| Cow::Borrowed(s.as_str())),
-            Self::Dynamic {
+            Self::Unset(_)
+            | Self::Dynamic {
                 getter: _,
                 setter: _,
             } => None,
+            Self::String(s) => Some(Cow::Borrowed(s.as_str())),
+            Self::AssociativeArray(values) => values.get("0").map(|s| Cow::Borrowed(s.as_str())),
+            Self::IndexedArray(values) => values.get(&0).map(|s| Cow::Borrowed(s.as_str())),
         }
     }
 
@@ -1148,21 +1178,17 @@ fn get_key_for_indexed_array(
     values: &BTreeMap<u64, String>,
     index_str: &str,
 ) -> Result<u64, error::Error> {
-    let mut index_value = index_str.parse::<i64>().unwrap_or(0);
-
-    // Handle negative indices, but check for out-of-range values.
-    #[expect(clippy::cast_possible_wrap)]
-    if index_value < 0 {
-        index_value += values.len() as i64;
-        if index_value < 0 {
-            return Err(error::ErrorKind::ArrayIndexOutOfRange(index_str.to_owned()).into());
-        }
+    let index_value = index_str.parse::<i64>().unwrap_or(0);
+    if let Ok(index) = u64::try_from(index_value) {
+        return Ok(index);
     }
 
-    // Now that we've confirmed that the index is non-negative, we can safely
-    // convert it to a u64 without any fuss.
-    #[expect(clippy::cast_sign_loss)]
-    Ok(index_value as u64)
+    // A negative index counts back from the end; one past the start is out of
+    // range.
+    u64::try_from(values.len())
+        .ok()
+        .and_then(|len| len.checked_sub(index_value.unsigned_abs()))
+        .ok_or_else(|| error::ErrorKind::ArrayIndexOutOfRange(index_str.to_owned()).into())
 }
 
 impl From<&str> for ShellValue {

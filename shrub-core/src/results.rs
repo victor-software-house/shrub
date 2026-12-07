@@ -1,6 +1,5 @@
 //! Encapsulation of execution results.
 
-use std::os::raw;
 #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
 use std::os::unix::process::ExitStatusExt;
 use std::process::Output;
@@ -8,7 +7,7 @@ use std::process::Output;
 use crate::{error, processes, tasks};
 
 /// Represents the result of executing a command or similar item.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct ExecutionResult {
     /// The control flow transition to apply after execution.
     pub next_control_flow: ExecutionControlFlow,
@@ -35,10 +34,9 @@ impl ExecutionResult {
     pub fn stopped() -> Self {
         // TODO(jobs): Decide how to sort this out in a platform-independent
         // way.
-        const SIGTSTP: raw::c_int = 20;
+        const SIGTSTP: u8 = 20;
 
-        #[expect(clippy::cast_possible_truncation)]
-        Self::new(128 + SIGTSTP as u8)
+        Self::new(128 + SIGTSTP)
     }
 
     /// Returns a new `ExecutionResult` with an exit code of 0.
@@ -130,13 +128,21 @@ impl From<ExecutionWaitResult> for ExecutionResult {
 impl From<Output> for ExecutionResult {
     fn from(output: Output) -> Self {
         if let Some(code) = output.status.code() {
-            #[expect(clippy::cast_sign_loss)]
+            #[expect(
+                clippy::as_conversions,
+                clippy::cast_sign_loss,
+                reason = "an exit status is the low byte of the code"
+            )]
             return Self::new((code & 0xff) as u8);
         }
 
         #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
         if let Some(signal) = output.status.signal() {
-            #[expect(clippy::cast_sign_loss)]
+            #[expect(
+                clippy::as_conversions,
+                clippy::cast_sign_loss,
+                reason = "the status of a killed process is 128 plus the low byte of the signal"
+            )]
             return Self::new((signal & 0xff) as u8 + 128);
         }
 
@@ -146,7 +152,7 @@ impl From<Output> for ExecutionResult {
 }
 
 /// Represents an exit code from execution.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub enum ExecutionExitCode {
     /// Indicates successful execution.
     #[default]
@@ -216,7 +222,7 @@ impl From<&ExecutionExitCode> for u8 {
 }
 
 /// Represents a control flow transition to apply.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub enum ExecutionControlFlow {
     /// Continue normal execution.
     #[default]
@@ -254,7 +260,7 @@ impl ExecutionControlFlow {
             Self::ContinueLoop { levels } => Self::ContinueLoop {
                 levels: *levels - 1,
             },
-            control_flow => *control_flow,
+            Self::Normal | Self::ReturnFromFunctionOrScript | Self::ExitShell => *self,
         }
     }
 }
@@ -262,6 +268,7 @@ impl ExecutionControlFlow {
 /// Represents the result of spawning an execution; captures both execution
 /// that immediately returns as well as execution that starts a process
 /// asynchronously.
+#[derive(Debug)]
 pub enum ExecutionSpawnResult {
     /// Indicates that the execution completed.
     Completed(ExecutionResult),
@@ -323,6 +330,7 @@ impl ExecutionSpawnResult {
 }
 
 /// Represents the result of waiting for an execution to complete.
+#[derive(Debug)]
 pub enum ExecutionWaitResult {
     /// Indicates that the execution completed.
     Completed(ExecutionResult),

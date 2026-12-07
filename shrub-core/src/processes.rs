@@ -1,8 +1,8 @@
 //! Process management
 
-use std::io;
 use std::pin::Pin;
 use std::process::Output;
+use std::{fmt, io};
 
 use futures::FutureExt;
 
@@ -22,6 +22,15 @@ pub struct ChildProcess {
     pid: Option<sys::process::ProcessId>,
     /// If available, the process group ID of the child.
     pgid: Option<sys::process::ProcessId>,
+}
+
+impl fmt::Debug for ChildProcess {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ChildProcess")
+            .field("pid", &self.pid)
+            .field("pgid", &self.pgid)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ChildProcess {
@@ -99,10 +108,8 @@ impl ChildProcess {
 
     /// Returns whether the process has stopped, consuming its stop status.
     fn poll_for_stop(&self) -> Result<bool, error::Error> {
-        match self.pid {
-            Some(pid) => sys::signal::poll_for_stopped_children(pid),
-            None => Ok(false),
-        }
+        self.pid
+            .map_or(Ok(false), sys::signal::poll_for_stopped_children)
     }
 
     pub(crate) fn poll(&mut self) -> Option<Result<Output, error::Error>> {
@@ -114,6 +121,7 @@ impl ChildProcess {
 }
 
 /// Represents the result of waiting for an executing process.
+#[derive(Debug)]
 pub enum ProcessWaitResult {
     /// The process completed.
     Completed(Output),

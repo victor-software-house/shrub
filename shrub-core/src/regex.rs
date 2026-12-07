@@ -1,5 +1,3 @@
-#![allow(clippy::needless_pass_by_value)]
-
 use std::borrow::Cow;
 use std::cell::RefCell;
 

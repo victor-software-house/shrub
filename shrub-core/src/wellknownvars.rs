@@ -80,7 +80,10 @@ pub(crate) fn inherit_env_vars(
     Ok(())
 }
 
-#[expect(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "a flat list of the well-known variables"
+)]
 pub(crate) fn init_well_known_vars(
     shell: &mut Shell<impl extensions::ShellExtensions>,
 ) -> Result<(), error::Error> {
@@ -683,8 +686,10 @@ fn get_bash_source_value(shell: &dyn ShellState) -> ShellValue {
                     matches!(script.call_type, ScriptCallType::Source)
                         .then(|| script.source_info.source.clone())
                 }
-                FrameType::TrapHandler(_) | FrameType::Eval => None,
-                FrameType::CommandString | FrameType::InteractiveSession => None,
+                FrameType::TrapHandler(_)
+                | FrameType::Eval
+                | FrameType::CommandString
+                | FrameType::InteractiveSession => None,
             })
             .collect::<Vec<_>>()
             .into()

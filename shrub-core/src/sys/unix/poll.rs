@@ -93,7 +93,7 @@ fn poll_fd_for_input(fd: BorrowedFd<'_>, deadline: Option<Instant>) -> io::Resul
                 );
             }
             Err(Errno::EINTR) => (), // Retry on signal with recalculated timeout.
-            Err(e) => return Err(io::Error::from_raw_os_error(e as i32)),
+            Err(e) => return Err(io::Error::from(e)),
         }
     }
 }
@@ -106,12 +106,10 @@ fn poll_fd_for_input(fd: BorrowedFd<'_>, deadline: Option<Instant>) -> io::Resul
 ///
 /// * `fd` - File descriptor to check
 fn is_regular_file(fd: BorrowedFd<'_>) -> bool {
-    match stat::fstat(fd) {
-        Ok(stat) => {
-            use nix::sys::stat::{SFlag, mode_t};
-            mode_t::try_from(stat.st_mode)
-                .is_ok_and(|mode| SFlag::from_bits_truncate(mode).contains(SFlag::S_IFREG))
-        }
-        Err(_) => false,
-    }
+    use nix::sys::stat::{SFlag, mode_t};
+
+    stat::fstat(fd).is_ok_and(|stat| {
+        mode_t::try_from(stat.st_mode)
+            .is_ok_and(|mode| SFlag::from_bits_truncate(mode).contains(SFlag::S_IFREG))
+    })
 }

@@ -75,11 +75,13 @@ pub(crate) static TERMINFO_KEY_MAP: LazyLock<HashMap<Vec<u8>, interfaces::Key>> 
 ///
 /// * `key_code`: The byte sequence representing the key code.
 pub fn try_get_key_from_key_code(key_code: &[u8]) -> Option<interfaces::Key> {
-    if let Some(key) = TERMINFO_KEY_MAP.get(key_code) {
-        Some(key.clone())
-    } else if key_code.len() == 1 && !key_code[0].is_ascii_control() {
-        Some(interfaces::Key::Character(key_code[0] as char))
-    } else {
-        None
-    }
+    TERMINFO_KEY_MAP
+        .get(key_code)
+        .cloned()
+        .or_else(|| match key_code {
+            [byte] if !byte.is_ascii_control() => {
+                Some(interfaces::Key::Character(char::from(*byte)))
+            }
+            _ => None,
+        })
 }

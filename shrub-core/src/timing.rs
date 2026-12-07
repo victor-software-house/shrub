@@ -14,7 +14,10 @@ struct StopwatchTime {
 }
 
 impl StopwatchTime {
-    #[expect(clippy::unchecked_time_subtraction)]
+    #[expect(
+        clippy::unchecked_time_subtraction,
+        reason = "CPU times only grow, and `self` is the later sample"
+    )]
     fn minus(&self, other: &Self) -> Result<StopwatchTiming, error::Error> {
         let user = (self.self_user - other.self_user) + (self.children_user - other.children_user);
         let system =
