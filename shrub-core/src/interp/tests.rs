@@ -24,17 +24,16 @@ async fn futures_for_a_simple_command_stay_small() -> anyhow::Result<()> {
         anyhow::bail!("expected a simple command");
     };
 
-    let mut sizes = vec![];
     let context = PipelineExecutionContext {
         shell: commands::ShellForCommand::ParentShell(&mut shell),
         process_group_id: None,
     };
     let future = simple.execute_in_pipeline(context, params.clone());
-    sizes.push((
-        "SimpleCommand::execute_in_pipeline",
-        size_of_val(&*future),
-        3072,
-    ));
+    let size = size_of_val(&*future);
+    assert!(
+        size <= 3072,
+        "SimpleCommand::execute_in_pipeline's future takes {size} bytes; the limit is 3072"
+    );
     drop(future);
 
     let context = PipelineExecutionContext {
@@ -42,27 +41,36 @@ async fn futures_for_a_simple_command_stay_small() -> anyhow::Result<()> {
         process_group_id: None,
     };
     let future = command.execute_in_pipeline(context, params.clone());
-    sizes.push(("Command::execute_in_pipeline", size_of_val(&*future), 768));
+    let size = size_of_val(&*future);
+    assert!(
+        size <= 768,
+        "Command::execute_in_pipeline's future takes {size} bytes; the limit is 768"
+    );
     drop(future);
 
     let future = pipeline.execute(&mut shell, &params);
-    sizes.push(("Pipeline::execute", size_of_val(&*future), 768));
+    let size = size_of_val(&*future);
+    assert!(
+        size <= 768,
+        "Pipeline::execute's future takes {size} bytes; the limit is 768"
+    );
     drop(future);
 
     let future = and_or.execute(&mut shell, &params);
-    sizes.push(("AndOrList::execute", size_of_val(&*future), 256));
+    let size = size_of_val(&*future);
+    assert!(
+        size <= 256,
+        "AndOrList::execute's future takes {size} bytes; the limit is 256"
+    );
     drop(future);
 
     let future = list.execute(&mut shell, &params);
-    sizes.push(("CompoundList::execute", size_of_val(&*future), 128));
+    let size = size_of_val(&*future);
+    assert!(
+        size <= 128,
+        "CompoundList::execute's future takes {size} bytes; the limit is 128"
+    );
     drop(future);
-
-    for (name, size, limit) in sizes {
-        assert!(
-            size <= limit,
-            "{name}'s future takes {size} bytes; the limit is {limit}"
-        );
-    }
 
     Ok(())
 }
