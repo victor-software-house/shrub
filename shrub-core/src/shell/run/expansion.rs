@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use crate::interp::ExecutionParameters;
+use crate::exec::interp::ExecutionParameters;
 use crate::{error, expansion, extensions};
 
 impl<SE: extensions::ShellExtensions> crate::Shell<SE> {

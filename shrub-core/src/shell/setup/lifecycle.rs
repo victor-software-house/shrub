@@ -5,8 +5,9 @@ use std::env as std_env;
 use crate::history::History;
 use crate::options::RuntimeOptions;
 use crate::shell::{CreateOptions, Shell};
+use crate::state::wellknownvars;
 use crate::tasks::ShellTasks;
-use crate::{error, extensions, jobs, openfiles, wellknownvars};
+use crate::{error, extensions, jobs, openfiles};
 
 impl<SE: extensions::ShellExtensions> Clone for Shell<SE> {
     fn clone(&self) -> Self {

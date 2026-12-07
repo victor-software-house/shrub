@@ -13,7 +13,7 @@ severity: error
 message: Platform-specific code belongs in shrub_core::sys.
 note: Move it behind an API in shrub_core::sys.
 files: ["shrub-core/src/**/*.rs"]
-ignores: ["shrub-core/src/sys.rs", "shrub-core/src/sys/**"]
+ignores: ["shrub-core/src/io/sys.rs", "shrub-core/src/io/sys/**"]
 utils:
   platform-predicate:
     kind: token_tree

@@ -2,9 +2,10 @@
 
 use std::io::Write;
 
-use crate::interp::ExecutionParameters;
+use crate::exec::interp::ExecutionParameters;
+use crate::io::ioutils;
 use crate::shell::ShellFd;
-use crate::{error, extensions, ioutils};
+use crate::{error, extensions};
 
 impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     /// Returns a value that can be used to write to the shell's currently

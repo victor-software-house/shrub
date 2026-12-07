@@ -2,7 +2,8 @@
 
 use std::borrow::Cow;
 
-use crate::{Shell, error, extensions, prompt};
+use crate::interactive::prompt;
+use crate::{Shell, error, extensions};
 
 impl<SE: extensions::ShellExtensions> Shell<SE> {
     /// Returns the default prompt string for the shell.

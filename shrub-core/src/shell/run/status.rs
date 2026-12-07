@@ -5,10 +5,10 @@ use std::borrow::Cow;
 use shrub_parser::ast::Node;
 
 use crate::env::EnvironmentLookup;
-use crate::keywords::ReservedWords;
+use crate::interactive::keywords::{self, ReservedWords};
 use crate::shell::Shell;
 use crate::variables::ShellVariable;
-use crate::{ExecutionControlFlow, ExecutionResult, extensions, keywords};
+use crate::{ExecutionControlFlow, ExecutionResult, extensions};
 
 impl<SE: extensions::ShellExtensions> Shell<SE> {
     /// Increments the interactive line offset in the shell by the indicated

@@ -9,8 +9,8 @@ use std::path::Path;
 use shrub_parser::ast::{ArithmeticExpr, Program};
 
 use crate::arithmetic::Evaluatable as _;
+use crate::exec::interp::Execute as _;
 use crate::extensions::ShellExtensions;
-use crate::interp::Execute as _;
 use crate::{
     ExecutionControlFlow, ExecutionParameters, ExecutionResult, ProcessGroupPolicy, SourceOrigin,
     callstack, error, openfiles, trace_categories,
