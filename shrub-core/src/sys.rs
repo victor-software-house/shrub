@@ -23,9 +23,9 @@ pub(crate) mod hostname;
 #[cfg(any(unix, windows))]
 pub(crate) mod os_pipes;
 #[cfg(any(unix, windows))]
-pub mod tokio_process;
+mod runtime;
 #[cfg(any(unix, windows))]
-pub(crate) mod tokio_tasks;
+pub use runtime::tokio_process;
 
 pub mod fs;
 

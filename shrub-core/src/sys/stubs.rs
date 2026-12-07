@@ -1,15 +1,9 @@
-#[cfg(windows)]
-pub mod async_pipe;
-pub mod commands;
-pub mod fd;
-pub(crate) mod fs;
-pub mod input;
+mod control;
+mod host;
+mod io;
+
 #[cfg(target_family = "wasm")]
-pub(crate) mod network;
-pub mod poll;
-#[cfg(target_family = "wasm")]
-pub mod process;
-pub mod resource;
+pub use control::process;
 #[cfg_attr(
     windows,
     expect(
@@ -17,7 +11,12 @@ pub mod resource;
         reason = "the windows signal module re-exports these stubs to the crate only"
     )
 )]
-pub mod signal;
-pub mod terminal;
+pub use control::signal;
+pub use control::{commands, resource};
+pub use host::terminal;
 #[cfg(target_family = "wasm")]
-pub(crate) mod users;
+pub(crate) use host::{network, users};
+#[cfg(windows)]
+pub use io::async_pipe;
+pub(crate) use io::fs;
+pub use io::{fd, input, poll};
