@@ -3550,7 +3550,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shrub"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -3567,7 +3567,7 @@ dependencies = [
 
 [[package]]
 name = "shrub-builtins"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "anyhow",
  "cfg-if",
@@ -3594,7 +3594,7 @@ dependencies = [
 
 [[package]]
 name = "shrub-core"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "anyhow",
  "async-recursion",
@@ -3637,7 +3637,7 @@ dependencies = [
 
 [[package]]
 name = "shrub-coreutils-builtins"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "uu_arch",
  "uu_b2sum",
@@ -3726,7 +3726,7 @@ dependencies = [
 
 [[package]]
 name = "shrub-experimental-builtins"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "anyhow",
  "clap",
@@ -3752,7 +3752,7 @@ dependencies = [
 
 [[package]]
 name = "shrub-interactive"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "bon",
  "indexmap",
@@ -3772,7 +3772,7 @@ dependencies = [
 
 [[package]]
 name = "shrub-parser"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "anyhow",
  "arbitrary",
@@ -3798,7 +3798,7 @@ dependencies = [
 
 [[package]]
 name = "shrub-process"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "anyhow",
  "command-fds",
@@ -3812,7 +3812,7 @@ dependencies = [
 
 [[package]]
 name = "shrub-shell"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "anyhow",
  "assert_fs",
@@ -3850,7 +3850,7 @@ dependencies = [
 
 [[package]]
 name = "shrub-test-harness"
-version = "0.8.0-rc.8"
+version = "0.8.0-rc.9"
 dependencies = [
  "anyhow",
  "assert_cmd",
