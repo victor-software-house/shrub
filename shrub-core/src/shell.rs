@@ -30,36 +30,21 @@ pub(crate) type SharedKeyBindings = Arc<Mutex<dyn interfaces::KeyBindings>>;
 /// Type alias for shell file descriptors.
 pub type ShellFd = i32;
 
-// NOTE: The submodule files below (e.g., `shell/traps.rs`,
-// `shell/callstack.rs`) contain `impl Shell<SE>` blocks that provide methods
-// coordinating with types defined in the corresponding top-level modules (e.g.,
-// `traps.rs`, `callstack.rs`). This is an intentional layered architecture:
-// top-level modules define domain types and data structures, while
-// shell/ submodules implement Shell methods that operate on those types.
+// NOTE: The submodule files below (e.g., `shell/run/traps.rs`,
+// `shell/session/callstack.rs`) contain `impl Shell<SE>` blocks that provide
+// methods coordinating with types defined in the corresponding top-level
+// modules (e.g., `traps.rs`, `callstack.rs`). This is an intentional layered
+// architecture: top-level modules define domain types and data structures,
+// while shell/ submodules implement Shell methods that operate on those types.
 
-mod builder;
-mod builtin_registry;
-mod callstack;
-mod completion;
-mod env;
-mod execution;
-mod expansion;
-mod fs;
-mod funcs;
-mod history;
-mod initscripts;
-mod io;
-mod job_control;
-mod parsing;
-mod prompts;
-mod readline;
-mod snapshot;
-mod state;
-mod traps;
+mod frontend;
+mod run;
+mod session;
+mod setup;
 
-pub use builder::{CreateOptions, ShellBuilder, ShellBuilderState};
-pub use initscripts::{ProfileLoadBehavior, RcLoadBehavior};
-pub use state::ShellState;
+pub use session::state::ShellState;
+pub use setup::builder::{CreateOptions, ShellBuilder, ShellBuilderState};
+pub use setup::initscripts::{ProfileLoadBehavior, RcLoadBehavior};
 
 /// Represents an instance of a shell.
 ///

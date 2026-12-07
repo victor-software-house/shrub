@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use self::creation::shell_builder;
 pub use self::creation::shell_builder::State as ShellBuilderState;
 pub use self::creation::{CreateOptions, ShellBuilder};
-use super::Shell;
+use crate::shell::Shell;
 use crate::tasks::ShellTasks;
 use crate::{
     callstack, completion, env, extensions, functions, jobs, openfiles, options, pathcache, traps,

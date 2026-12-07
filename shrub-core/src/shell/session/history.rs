@@ -9,7 +9,7 @@ use crate::history::{Event, FlushOptions, History, HistoryControl};
 use crate::{error, openfiles};
 
 impl<SE: ShellExtensions> crate::Shell<SE> {
-    pub(super) fn load_history(&self) -> Result<Option<History>, error::Error> {
+    pub(in crate::shell) fn load_history(&self) -> Result<Option<History>, error::Error> {
         const MAX_FILE_SIZE_FOR_HISTORY_IMPORT: u64 = 1024 * 1024 * 1024; // 1 GiB
 
         let Some(history_path) = self.history_file_path() else {

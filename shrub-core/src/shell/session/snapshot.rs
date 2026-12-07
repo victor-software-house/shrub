@@ -6,6 +6,7 @@ use std::path::Path;
 use crate::env::EnvironmentLookup;
 use crate::namedoptions::{self, OptionNamespace};
 use crate::openfiles::OpenFiles;
+use crate::shell::run::parsing;
 use crate::snapshot::{
     NotKept, RestoreFailureReason, RestoreReport, RestoreStep, SavedFunction, SavedValue,
     SavedVariable, ShellSnapshot, SnapshotOptions, UncopiedResource,
@@ -332,7 +333,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     /// Returns whether `body` parses as a function body that prints back as
     /// `body`, so that a shell restoring it defines the same function.
     fn parses_back(&self, body: &str) -> bool {
-        let mut parser = super::parsing::create_parser(body.as_bytes(), &self.parser_options());
+        let mut parser = parsing::create_parser(body.as_bytes(), &self.parser_options());
         parser
             .parse_function_parens_and_body()
             .is_ok_and(|parsed| std::format!("() {parsed}") == body)

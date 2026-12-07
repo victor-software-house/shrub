@@ -3,6 +3,7 @@
 use shrub_parser::ast::FunctionDefinition;
 
 use crate::results::ExecutionWaitResult;
+use crate::shell::run::parsing;
 use crate::{ExecutionParameters, ExecutionResult, commands, error, extensions, functions};
 
 impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
@@ -74,8 +75,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
     ) -> Result<(), error::Error> {
         let name = name.into();
 
-        let mut parser =
-            super::parsing::create_parser(body_text.as_bytes(), &self.parser_options());
+        let mut parser = parsing::create_parser(body_text.as_bytes(), &self.parser_options());
         let func_body = parser
             .parse_function_parens_and_body()
             .map_err(|e| error::Error::from(error::Failure::FunctionParseError(name.clone(), e)))?;

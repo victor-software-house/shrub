@@ -72,7 +72,7 @@ fn parse_string_impl(
     parser.parse_program()
 }
 
-pub(super) fn create_parser<R: Read>(
+pub(in crate::shell) fn create_parser<R: Read>(
     r: R,
     parser_options: &shrub_parser::ParserOptions,
 ) -> shrub_parser::Parser<BufReader<R>> {
