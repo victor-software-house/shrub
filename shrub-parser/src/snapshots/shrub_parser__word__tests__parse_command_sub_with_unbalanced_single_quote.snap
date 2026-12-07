@@ -1,6 +1,6 @@
 ---
 source: shrub-parser/src/word.rs
-expression: "test_parse(\"\\\"$(cat <<'EOF'\\nit's here\\nEOF\\n)\\\"\")?"
+expression: "test_parse(indoc!\n{r#\"\n            \"$(cat <<'EOF'\n            it's here\n            EOF\n            )\"\"#})?"
 ---
 ParseTestResults(
   input: "\"$(cat <<\'EOF\'\nit\'s here\nEOF\n)\"",

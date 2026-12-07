@@ -1,6 +1,6 @@
 ---
 source: shrub-parser/src/tokenizer.rs
-expression: "test_tokenizer(\"a;\\\\b|\\\\\\n  c\")?"
+expression: test_tokenizer(input)?
 ---
 TokenizerResult(
   input: "a;\\b|\\\n  c",
