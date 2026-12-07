@@ -1,6 +1,7 @@
 use std::io::BufReader;
 
 use indoc::indoc;
+use insta::assert_snapshot;
 
 use super::*;
 use crate::{ParserOptions, SourcePosition};
@@ -105,4 +106,22 @@ fn simple_cmd_loc() {
             index: 27
         }
     );
+}
+
+#[test]
+fn process_substitution_argument_display() {
+    let program = parse("cat <(echo hi)");
+
+    let Command::Simple(cmd) = &program.complete_commands[0].0[0].0.first.seq[0] else {
+        panic!("expected simple command");
+    };
+
+    assert_snapshot!(cmd.to_string(), @"cat <( echo hi )");
+}
+
+#[test]
+fn binary_test_display() {
+    let expr = crate::test_command::parse(&["1", "-eq", "2"]).unwrap();
+
+    assert_snapshot!(expr.to_string(), @"1 -eq 2");
 }

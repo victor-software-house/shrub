@@ -284,11 +284,12 @@ pub(super) fn get_key_for_indexed_array(
         return Ok(index);
     }
 
-    // A negative index counts back from the end; one past the start is out of
-    // range.
-    u64::try_from(values.len())
-        .ok()
-        .and_then(|len| len.checked_sub(index_value.unsigned_abs()))
+    // A negative index counts back from one past the highest index; one past
+    // the start is out of range.
+    values
+        .last_key_value()
+        .map_or(0, |(k, _)| k + 1)
+        .checked_sub(index_value.unsigned_abs())
         .ok_or_else(|| error::Failure::ArrayIndexOutOfRange(index_str.to_owned()).into())
 }
 

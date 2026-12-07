@@ -487,6 +487,19 @@ cases:
       another+=eFg
       declare -p another
 
+  - name: "Capitalize attribute with a multi-byte first character"
+    # bash changes the case of multi-byte characters only under a UTF-8 locale.
+    env:
+      LC_ALL: "C.UTF-8"
+    stdin: |
+      declare -c var
+      var="élan"
+      echo "$var"
+      var="ñu"
+      echo "$var"
+      var="eLAN"
+      echo "$var"
+
   - name: "Declare invalid identifiers"
     ignore_stderr: true
     stdin: |

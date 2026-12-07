@@ -375,7 +375,7 @@ impl ShellVariable {
                 // Only the first character is capitalized, not each word's.
                 *s = s.to_lowercase();
                 if let Some(c) = s.chars().next() {
-                    s.replace_range(0..1, &c.to_uppercase().to_string());
+                    s.replace_range(0..c.len_utf8(), &c.to_uppercase().to_string());
                 }
             }
         }
