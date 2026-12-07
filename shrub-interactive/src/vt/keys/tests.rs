@@ -63,7 +63,7 @@ fn decodes_every_control_character_as_a_ctrl_key() {
     // Bytes that readline treats as Ctrl keys, rather than as other keys:
     // \C-h (0x08), \C-j (0x0a), and the controls past \C-z.
     assert_eq!(
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+        // ast-grep-ignore: no-escaped-newline -- a sequence of key bytes
         keys(b"\x08\n\x00\x1c\x1d\x1e\x1f"),
         [
             Some(ctrl('h')),

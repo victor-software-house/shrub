@@ -143,6 +143,7 @@ shrub-process = { workspace = true, optional = true }
 cfg-if = { workspace = true }
 clap = { workspace = true, features = ["derive", "wrap_help"] }
 fancy-regex = { workspace = true }
+indoc = { workspace = true }
 itertools = { workspace = true }
 strum = { workspace = true }
 thiserror = { workspace = true }

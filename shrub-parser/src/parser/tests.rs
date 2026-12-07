@@ -43,6 +43,5 @@ macro_rules! assert_snapshot_redacted {
 pub(super) fn test_with_snapshot(input: &str) -> Result<Program> {
     Parser::new(Cursor::new(input), &ParserOptions::default())
         .parse_program()
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        .map_err(|e| anyhow::anyhow!("Peg parser failed: {e}\nInput: {input}"))
+        .map_err(|e| anyhow::anyhow!("failed to parse {input:?}: {e}"))
 }

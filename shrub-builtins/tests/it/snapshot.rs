@@ -14,6 +14,7 @@ use std::path::Path;
 
 use anyhow::{Result, anyhow};
 use ctl_fixture::{fixture, suite};
+use indoc::{formatdoc, indoc};
 use pretty_assertions::assert_eq;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, TestRunner};
@@ -56,8 +57,14 @@ async fn output(shell: &mut Shell, script: &str) -> Result<String> {
         "OUT",
         ShellVariable::new(path.to_string_lossy().into_owned()),
     )?;
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    run(shell, &format!("{{\n{script}\n}} >\"$OUT\" 2>&1")).await?;
+    run(
+        shell,
+        &formatdoc! {r#"
+            {{
+            {script}
+            }} >"$OUT" 2>&1"#},
+    )
+    .await?;
     Ok(fs::read_to_string(path)?)
 }
 
@@ -107,8 +114,13 @@ async fn a_restored_shell_prints_the_same_state() -> Result<()> {
     let after = output(&mut fresh, &probe).await?;
     assert_eq!(after, before);
     assert!(before.starts_with("status 1\n"), "{before}");
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    assert!(before.ends_with("<a>\n<b c>\n"), "{before}");
+    assert!(
+        before.ends_with(indoc! {"
+            <a>
+            <b c>
+        "}),
+        "{before}"
+    );
     Ok(())
 }
 
@@ -126,7 +138,7 @@ async fn nothing_in_a_snapshot_runs_as_a_command() -> Result<()> {
         .insert(format!("x$({touch})"), touch.clone());
     shell
         .aliases_mut()
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+        // ast-grep-ignore: no-escaped-newline -- a newline in an alias name
         .insert("a;b\nc".to_owned(), touch.clone());
     run(
         &mut shell,
@@ -418,8 +430,7 @@ struct Drawn {
 /// Text weighted towards what quoting gets wrong, then anything at all.
 fn text() -> impl Strategy<Value = String> {
     prop_oneof![
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        "[$`\\\\\"' \n\t\x01\x1b\x7f=\\[\\]é漢]{0,10}",
+        r#"[$`\\"' \n\t\x01\x1b\x7f=\[\]é漢]{0,10}"#,
         any::<String>(),
     ]
 }

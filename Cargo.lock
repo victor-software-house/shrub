@@ -3557,6 +3557,7 @@ dependencies = [
  "clap",
  "ctl-fixture",
  "expectrl",
+ "indoc",
  "shrub-shell",
  "shrub-test-harness",
  "test-with",
@@ -3573,6 +3574,7 @@ dependencies = [
  "clap",
  "ctl-fixture",
  "fancy-regex",
+ "indoc",
  "itertools 0.15.0",
  "nix 0.31.3",
  "pretty_assertions",
@@ -3754,6 +3756,7 @@ version = "0.8.0-rc.8"
 dependencies = [
  "bon",
  "indexmap",
+ "indoc",
  "nu-ansi-term",
  "pretty_assertions",
  "radix_trie",

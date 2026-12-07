@@ -4,6 +4,7 @@ use std::io;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use indoc::writedoc;
 use shrub_core::parser::ast;
 use shrub_core::sys::fs::PathExt;
 use shrub_core::sys::{self};
@@ -147,8 +148,13 @@ pub(crate) fn describe(
     match resolved {
         Resolved::Alias(target) => writeln!(writer, "{name} is aliased to `{target}'"),
         Resolved::Keyword => writeln!(writer, "{name} is a shell keyword"),
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        Resolved::Function(def) => writeln!(writer, "{name} is a function\n{def}"),
+        Resolved::Function(def) => writedoc!(
+            writer,
+            "
+                {name} is a function
+                {def}
+            "
+        ),
         Resolved::Builtin => writeln!(writer, "{name} is a shell builtin"),
         Resolved::File { path, hashed } => {
             let path = path.to_string_lossy();

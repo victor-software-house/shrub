@@ -1150,7 +1150,7 @@ fn tail(output: &str) -> String {
     let shown = lines.len().saturating_sub(12);
     let mut text = String::new();
     for line in &lines[shown..] {
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+        // ast-grep-ignore: no-escaped-newline -- a separator before each line
         text.push_str("\n            ");
         text.push_str(line);
     }

@@ -45,6 +45,7 @@ clap = { workspace = true, features = ["derive", "wrap_help"] }
 color-print = { workspace = true }
 fancy-regex = { workspace = true }
 futures = "0.3.32"
+indoc = { workspace = true }
 inherent = "1.0.13"
 itertools = { workspace = true }
 # The system time zone, with tz database lookups for TZ names: from
@@ -106,7 +107,6 @@ uuid = { workspace = true, features = ["js"] }
 
 [dev-dependencies]
 ctl-fixture = { workspace = true }
-indoc = { workspace = true }
 anyhow = { workspace = true }
 pretty_assertions = { workspace = true, features = ["unstable"] }
 tokio = { workspace = true, features = ["time"] }

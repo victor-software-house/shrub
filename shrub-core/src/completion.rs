@@ -1274,7 +1274,7 @@ pub(crate) async fn complete(
 }
 
 fn word_break_chars(shell: &Shell<impl extensions::ShellExtensions>) -> Vec<char> {
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+    // ast-grep-ignore: no-escaped-newline -- a set of characters
     const FALLBACK: &str = " \t\n\"\'@><=;|&(:";
 
     shell

@@ -768,8 +768,11 @@ peg::parser! {
         rule traced<T>(e: rule<T>) -> T =
             &(input:$([_]*) {
                 #[cfg(shrub_peg_trace)]
-                // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-                println!("[PEG_INPUT_START]\n{input}\n[PEG_TRACE_START]");
+                {
+                    println!("[PEG_INPUT_START]");
+                    println!("{input}");
+                    println!("[PEG_TRACE_START]");
+                }
             })
             e:e()? {?
                 #[cfg(shrub_peg_trace)]
@@ -1341,6 +1344,7 @@ peg::parser! {
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;
+    use indoc::indoc;
     use insta::assert_ron_snapshot;
     use pretty_assertions::assert_matches;
 
@@ -1474,36 +1478,51 @@ mod tests {
 
     #[test]
     fn parse_command_sub_with_unbalanced_single_quote() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\nit's here\nEOF\n)\"")?);
+        assert_ron_snapshot!(test_parse(indoc! {r#"
+            "$(cat <<'EOF'
+            it's here
+            EOF
+            )""#})?);
         Ok(())
     }
 
     #[test]
     fn parse_command_sub_with_unbalanced_backtick() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\na ` b\nEOF\n)\"")?);
+        assert_ron_snapshot!(test_parse(indoc! {r#"
+            "$(cat <<'EOF'
+            a ` b
+            EOF
+            )""#})?);
         Ok(())
     }
 
     #[test]
     fn parse_command_sub_with_balanced_double_quotes() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\n\"hello\"\nEOF\n)\"")?);
+        assert_ron_snapshot!(test_parse(indoc! {r#"
+            "$(cat <<'EOF'
+            "hello"
+            EOF
+            )""#})?);
         Ok(())
     }
 
     #[test]
     fn parse_command_sub_with_balanced_single_quotes() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\n'hello'\nEOF\n)\"")?);
+        assert_ron_snapshot!(test_parse(indoc! {r#"
+            "$(cat <<'EOF'
+            'hello'
+            EOF
+            )""#})?);
         Ok(())
     }
 
     #[test]
     fn parse_command_sub_with_balanced_backticks() -> Result<()> {
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_ron_snapshot!(test_parse("\"$(cat <<'EOF'\n`hello`\nEOF\n)\"")?);
+        assert_ron_snapshot!(test_parse(indoc! {r#"
+            "$(cat <<'EOF'
+            `hello`
+            EOF
+            )""#})?);
         Ok(())
     }
 

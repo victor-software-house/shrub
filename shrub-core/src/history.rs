@@ -633,6 +633,7 @@ mod tests {
     use std::fs;
 
     use ctl_fixture::suite;
+    use indoc::indoc;
 
     use super::*;
 
@@ -872,8 +873,13 @@ mod tests {
                 write_timestamps: false,
             },
         )?;
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(read()?, "new1\nnew2\n");
+        assert_eq!(
+            read()?,
+            indoc! {"
+                new1
+                new2
+            "}
+        );
         history.flush(
             &path,
             FlushOptions {
@@ -882,12 +888,23 @@ mod tests {
                 write_timestamps: false,
             },
         )?;
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(read()?, "new1\nnew2\n");
+        assert_eq!(
+            read()?,
+            indoc! {"
+                new1
+                new2
+            "}
+        );
 
         history.flush(&path, FlushOptions::default())?;
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(read()?, "old\nnew1\nnew2\n");
+        assert_eq!(
+            read()?,
+            indoc! {"
+                old
+                new1
+                new2
+            "}
+        );
 
         Ok(())
     }
@@ -998,8 +1015,18 @@ mod tests {
     #[test]
     fn import_reads_history_files() -> Result<(), error::Error> {
         let before = Timestamp::now();
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        let file = b"#1700000000\na\n#1700000005\n#not a time\nb\n#1700000001\n#1700000002\nc\n\xff\xfe\nd\n";
+        let file = indoc! {b"
+            #1700000000
+            a
+            #1700000005
+            #not a time
+            b
+            #1700000001
+            #1700000002
+            c
+            \xff\xfe
+            d
+        "};
         let mut history = History::import(&file[..])?;
 
         assert_eq!(command_lines(history.iter()), ["a", "b", "c", "d"]);
@@ -1051,8 +1078,15 @@ mod tests {
                 write_timestamps: true,
             },
         )?;
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        assert_eq!(fs::read_to_string(&path)?, "existing\n#1700000000\na\nb\n");
+        assert_eq!(
+            fs::read_to_string(&path)?,
+            indoc! {"
+                existing
+                #1700000000
+                a
+                b
+            "}
+        );
 
         let reread = History::import(File::open(&path)?)?;
         assert_eq!(command_lines(reread.iter()), ["existing", "a", "b"]);
@@ -1137,8 +1171,13 @@ mod tests {
     #[test]
     fn import_stamps_entries_without_timestamps() -> Result<(), error::Error> {
         let before = Timestamp::now();
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        let history = History::import(&b"#1700000000\nls\necho hi\n"[..])?;
+        let history = History::import(
+            &indoc! {b"
+                #1700000000
+                ls
+                echo hi
+            "}[..],
+        )?;
 
         let timestamps: Vec<_> = history.iter().map(|event| event.timestamp).collect();
         assert_eq!(

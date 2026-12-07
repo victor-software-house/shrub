@@ -7,6 +7,7 @@
 use std::error;
 use std::io::BufReader;
 
+use indoc::printdoc;
 use shrub_parser::ast::Program;
 use shrub_parser::{Parser, ParserOptions};
 
@@ -25,8 +26,10 @@ fn main() -> Result<(), Box<dyn error::Error>> {
     println!("{json}");
 
     // Demonstrate round-trip: deserialize the JSON back to AST
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-    println!("\nRound-trip deserialization:");
+    printdoc! {"
+
+        Round-trip deserialization:
+    "};
     let deserialized: Program = serde_json::from_str(&json)?;
     println!(
         "Successfully deserialized AST with {} command(s)",

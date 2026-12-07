@@ -12,7 +12,7 @@ fn completion_word_like_readline() {
             .flatten();
         (word.text, quote)
     };
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+    // ast-grep-ignore: no-escaped-newline -- a set of characters
     let word = |input: &str, cursor: usize| word_with(" \t\n\"'><=;|&(:", input, cursor);
     let unquoted = |text: &str| (text.to_owned(), None);
     let quoted = |text: &str, q| (text.to_owned(), Some(q));
@@ -32,7 +32,7 @@ fn completion_word_like_readline() {
     assert_eq!(word("ls é:ü", 8), unquoted("ü"));
 
     // A break char that's a special prefix starts the word.
-    // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+    // ast-grep-ignore: no-escaped-newline -- a set of characters
     let word = |input: &str, cursor: usize| word_with(" \t\n\"'><=;|&(:@", input, cursor);
     assert_eq!(word("ls a@b", 6), unquoted("@b"));
     assert_eq!(word("ls a:@b", 7), unquoted("@b"));
