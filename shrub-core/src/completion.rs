@@ -33,7 +33,7 @@ use shrub_parser::word::WordPiece;
 use shrub_parser::{unquote_str, word};
 use strum::IntoEnumIterator;
 
-use self::files::FileFilter;
+use self::files::{FileFilter, get_file_completions};
 use crate::env::ExportMode;
 use crate::expansion::ExpanderOptions;
 use crate::pathsearch::CaseSensitivity;
@@ -376,8 +376,11 @@ fn enter_comp_vars_scope<SE: extensions::ShellExtensions>(
     let mut scoped = shell.enter_scope(env::EnvironmentScope::Command);
     for (name, value) in vars {
         let mut var = ShellVariable::new(value);
-        if export == ExportMode::Mark {
-            var.export();
+        match export {
+            ExportMode::Mark => {
+                var.export();
+            }
+            ExportMode::Leave => {}
         }
         scoped
             .env_mut()
@@ -1300,70 +1303,6 @@ async fn complete_word(
         tracing::debug!(target: trace_categories::COMPLETION, "completion spec failed: {err}");
         Generated::Candidates((Vec::new(), ProcessingOptions::default()))
     })
-}
-
-async fn get_file_completions(
-    shell: &Shell<impl extensions::ShellExtensions>,
-    token_to_complete: &str,
-    filter: FileFilter,
-) -> Vec<String> {
-    // Basic-expand the token-to-be-completed; it won't have been expanded to
-    // this point.
-    let mut throwaway_shell = shell.clone();
-    let params = throwaway_shell.default_exec_params();
-    let options = ExpanderOptions {
-        execute_command_substitutions: false,
-        ..Default::default()
-    };
-    let expanded_token = expansion::basic_expand_word_with_options(
-        &mut throwaway_shell,
-        &params,
-        &unquote_str(token_to_complete),
-        &options,
-    )
-    .await
-    .unwrap_or_else(|_err| token_to_complete.to_owned());
-
-    // Normalize path separators before building the glob pattern, because
-    // backslash is the escape character in glob syntax and must not be
-    // confused with a Windows path separator.
-    let expanded_token = sys::fs::normalize_path_separators(&expanded_token).into_owned();
-
-    let glob = std::format!("{expanded_token}*");
-
-    let path_filter = |path: &Path| filter == FileFilter::All || shell.absolute_path(path).is_dir();
-
-    let pattern = shell_pattern(shell, glob);
-
-    let mut completions: Vec<String> = pattern
-        .expand(
-            shell.working_dir(),
-            Some(&path_filter),
-            &patterns::FilenameExpansionOptions::default(),
-        )
-        .unwrap_or_default()
-        .into_paths()
-        .into_iter()
-        .map(|p| match sys::fs::normalize_path_separators(&p) {
-            Cow::Borrowed(_) => p,
-            Cow::Owned(normalized) => normalized,
-        })
-        .collect();
-
-    match expanded_token.as_str() {
-        "." => {
-            completions.push(".".into());
-            completions.push("..".into());
-        }
-        ".." => {
-            completions.push("..".into());
-        }
-        _ => {}
-    }
-
-    completions.sort();
-    completions.dedup();
-    completions
 }
 
 /// Attempts to complete a variable name from the given token.

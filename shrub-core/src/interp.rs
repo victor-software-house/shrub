@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use itertools::Itertools;
 use shrub_parser::ast::{self, CommandPrefixOrSuffixItem};
 
+use self::substitution::setup_process_substitution;
 use crate::arithmetic::{self, ExpandAndEvaluate};
 use crate::commands::{self, CommandArg};
 use crate::env::{EnvironmentLookup, EnvironmentScope, ExportMode, valid_variable_name};
@@ -23,6 +24,8 @@ use crate::variables::{
 use crate::{
     ShellFd, error, expansion, extendedtests, extensions, ioutils, jobs, openfiles, sys, timing,
 };
+
+mod substitution;
 
 /// Encapsulates the context of execution in a command pipeline.
 struct PipelineExecutionContext<'a, SE: extensions::ShellExtensions> {
@@ -1588,7 +1591,10 @@ async fn apply_assignment(
     required_scope: Option<EnvironmentScope>,
     creation_scope: EnvironmentScope,
 ) -> Result<(), error::Error> {
-    let mut export = export_mode == ExportMode::Mark;
+    let mut export = match export_mode {
+        ExportMode::Mark => true,
+        ExportMode::Leave => false,
+    };
     // Figure out if we are trying to assign to a variable or assign to an
     // element of an existing array.
     let mut array_index;
@@ -2037,12 +2043,16 @@ fn setup_redirect_output_and_error_to(
 ) -> Result<(), error::Error> {
     let abs_file_path: PathBuf = shell.absolute_path(Path::new(file_path));
 
+    let (truncate, append) = match mode {
+        WriteMode::Truncate => (true, false),
+        WriteMode::Append => (false, true),
+    };
     let mut file_options = File::options();
     file_options
         .create(true)
         .write(true)
-        .truncate(mode == WriteMode::Truncate)
-        .append(mode == WriteMode::Append);
+        .truncate(truncate)
+        .append(append);
 
     let stdout_file = shell
         .open_file(&file_options, &abs_file_path, params)
@@ -2071,60 +2081,6 @@ const fn get_default_fd_for_redirect_kind(kind: &ast::IoFileRedirectKind) -> She
         | ast::IoFileRedirectKind::Clobber
         | ast::IoFileRedirectKind::DuplicateOutput => 1,
     }
-}
-
-fn setup_process_substitution(
-    shell: &Shell<impl extensions::ShellExtensions>,
-    params: &ExecutionParameters,
-    kind: &ast::ProcessSubstitutionKind,
-    subshell_cmd: &ast::SubshellCommand,
-) -> Result<(ShellFd, OpenFile), error::Error> {
-    // TODO(execute): Don't execute synchronously!
-    // Execute in a subshell.
-    let mut subshell = shell.clone();
-
-    // Set up execution parameters for the child execution.
-    let mut child_params = params.clone();
-    child_params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
-
-    // Set up pipe so we can connect to the command.
-    let (reader, writer) = sys::pipes::pipe()?;
-    let (reader, writer) = (reader.into(), writer.into());
-
-    let target_file = match kind {
-        ast::ProcessSubstitutionKind::Read => {
-            child_params.open_files.set_fd(OpenFiles::STDOUT_FD, writer);
-            reader
-        }
-        ast::ProcessSubstitutionKind::Write => {
-            child_params.open_files.set_fd(OpenFiles::STDIN_FD, reader);
-            writer
-        }
-    };
-
-    // Asynchronously spawn off the subshell; we intentionally don't block on
-    // its completion.
-    let subshell_cmd = subshell_cmd.to_owned();
-    let tasks = subshell.tasks().clone();
-    tasks.spawn(async move {
-        // Intentionally ignore the result of the subshell command.
-        let _ = subshell_cmd
-            .list
-            .execute(&mut subshell, &child_params)
-            .await;
-    });
-
-    // Starting at 63 (a.k.a. 64-1)--and decrementing--look for an
-    // available fd.
-    let mut candidate_fd_num = 63;
-    while params.open_files.contains_fd(candidate_fd_num) {
-        candidate_fd_num -= 1;
-        if candidate_fd_num == 0 {
-            return error::unimp("no available file descriptors");
-        }
-    }
-
-    Ok((candidate_fd_num, target_file))
 }
 
 fn setup_open_file_with_contents(contents: &str) -> Result<OpenFile, error::Error> {
