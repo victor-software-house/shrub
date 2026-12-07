@@ -126,7 +126,7 @@ async fn nothing_in_a_snapshot_runs_as_a_command() -> Result<()> {
         .insert(format!("x$({touch})"), touch.clone());
     shell
         .aliases_mut()
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
+        // ast-grep-ignore: no-escaped-newline -- a newline in an alias name
         .insert("a;b\nc".to_owned(), touch.clone());
     run(
         &mut shell,
@@ -418,8 +418,7 @@ struct Drawn {
 /// Text weighted towards what quoting gets wrong, then anything at all.
 fn text() -> impl Strategy<Value = String> {
     prop_oneof![
-        // ast-grep-ignore: no-escaped-newline -- TODO(#111)
-        "[$`\\\\\"' \n\t\x01\x1b\x7f=\\[\\]é漢]{0,10}",
+        r#"[$`\\"' \n\t\x01\x1b\x7f=\[\]é漢]{0,10}"#,
         any::<String>(),
     ]
 }
