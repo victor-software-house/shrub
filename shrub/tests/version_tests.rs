@@ -1,7 +1,8 @@
 //! Integration tests for shrub shell
 //!
-//! Most CLI tests have been moved to YAML format in tests/cases/shrub/cli.yaml.
-//! This file contains tests that require dynamic value comparison.
+//! Most CLI tests have been moved to YAML format in
+//! tests/fixtures/cases/shrub/cli.yaml. This file contains tests that require
+//! dynamic value comparison.
 
 // For now, only compile this for Unix-like platforms (Linux, macOS).
 #![cfg(unix)]

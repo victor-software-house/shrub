@@ -10,6 +10,7 @@ use std::{env, process};
 
 use anyhow::Result;
 use clap::Parser;
+use ctl_fixture::fixtures;
 use shrub_test_harness::{RunnerConfig, TestMode, TestOptions, TestRunner};
 use tokio::runtime::Builder;
 
@@ -29,7 +30,7 @@ async fn run_shrub_tests(mut options: TestOptions) -> Result<bool> {
 
     // Resolve test cases directory (in cases/shrub/).
     let test_cases_dir = options.test_cases_path.as_deref().map_or_else(
-        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/cases/shrub"),
+        || fixtures!("cases/shrub").path().to_path_buf(),
         ToOwned::to_owned,
     );
 

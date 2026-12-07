@@ -92,6 +92,7 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = "0.3.23"
 human-panic = "2.0.6"
+indoc = { workspace = true }
 
 [target."cfg(not(any(unix, windows)))".dependencies]
 tokio = { workspace = true, features = ["rt", "sync"] }
@@ -105,8 +106,6 @@ getrandom = { workspace = true, features = ["wasm_js"] }
 uuid = { workspace = true, features = ["js"] }
 
 [dev-dependencies]
-ctl-fixture = { workspace = true }
-indoc = { workspace = true }
 anyhow = { workspace = true }
 # Used by the `gen` example.
 clap-markdown = "0.1.5"

@@ -250,16 +250,15 @@ impl UpdatableBindings {
             // resolves the macro and what it will do. Subsequent changes to
             // other key binding might invalidate this. We also are *extremely*
             // limited in what we support here.
-            KeySequence::Strokes(key_strokes) => {
-                if key_strokes.is_empty() {
-                    // Empty macro target - unbind any existing binding for this
-                    // sequence.
-                    self.try_unbind(seq);
-                } else {
-                    return Err(io::Error::other(
-                        "binding key sequence to readline macro with strokes",
-                    ));
-                }
+            KeySequence::Strokes(key_strokes) if key_strokes.is_empty() => {
+                // Empty macro target - unbind any existing binding for this
+                // sequence.
+                self.try_unbind(seq);
+            }
+            KeySequence::Strokes(_) => {
+                return Err(io::Error::other(
+                    "binding key sequence to readline macro with strokes",
+                ));
             }
             KeySequence::Bytes(items) => {
                 // Flatten all byte sequences into one contiguous buffer for

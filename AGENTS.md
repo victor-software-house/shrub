@@ -41,7 +41,7 @@ lefthook runs `format` before a commit, and lints the pushed commits and scans f
 ## Tests
 
 - Unit tests live in `src/` under `#[cfg(test)]`; integration tests in `tests/`.
-- Compatibility cases are YAML files under `shrub/tests/cases/`, run against Bash.
+- Compatibility cases are YAML files under `shrub/tests/fixtures/cases/`, run against Bash.
   A compatibility fix adds a case there.
 - Examples in `examples/` must run with `cargo run --package <crate> --example <name>`.
 - `schemas/config.schema.json` is generated from `shrub-shell`'s `Config`; a unit test under the `schema` feature fails when it is stale, and `cargo xtask gen schema config --out schemas/config.schema.json` regenerates it.

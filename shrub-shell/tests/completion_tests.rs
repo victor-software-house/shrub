@@ -13,8 +13,10 @@ use std::time::Duration;
 
 use anyhow::Result;
 use assert_fs::prelude::*;
+use indoc::indoc;
 use shrub_builtins::ShellBuilderExt;
 use shrub_core::completion::Completions;
+use shrub_core::{Error, ErrorKind};
 use tokio::time;
 
 /// Returns each candidate in `completions`.
@@ -492,14 +494,15 @@ async fn interactive_completion_sets_comp_key_and_comp_type() -> Result<()> {
     let source_info = shrub_core::SourceInfo::default();
     shell
         .run_string(
-            r"
-_test_comp() {
-    CAPTURED_COMP_KEY=$COMP_KEY
-    CAPTURED_COMP_TYPE=$COMP_TYPE
-    COMPREPLY=(done)
-}
-complete -F _test_comp mycmd
-"
+            indoc! {r"
+
+                _test_comp() {
+                    CAPTURED_COMP_KEY=$COMP_KEY
+                    CAPTURED_COMP_TYPE=$COMP_TYPE
+                    COMPREPLY=(done)
+                }
+                complete -F _test_comp mycmd
+            "}
             .to_string(),
             &source_info,
             &exec_params,
@@ -536,16 +539,15 @@ complete -F _test_comp mycmd
 async fn complete_after_word_break_char() -> Result<()> {
     let mut test_shell = TestShell::new().await?;
     test_shell
-        .run(
-            r#"
-_test_comp() {
-    CAPTURED="[$2][$3][${COMP_WORDS[COMP_CWORD]}]"
-    COMPREPLY=(root)
-}
-complete -F _test_comp mycmd
-complete -W "root" mycmd2
-"#,
-        )
+        .run(indoc! {r#"
+
+            _test_comp() {
+                CAPTURED="[$2][$3][${COMP_WORDS[COMP_CWORD]}]"
+                COMPREPLY=(root)
+            }
+            complete -F _test_comp mycmd
+            complete -W "root" mycmd2
+        "#})
         .await?;
 
     let line = "mycmd --owner=";
@@ -588,15 +590,14 @@ complete -W "root" mycmd2
 async fn check_completion_function_args(cases: &[(&str, &str)]) -> Result<()> {
     let mut test_shell = TestShell::new().await?;
     test_shell
-        .run(
-            r#"
-_test_comp() {
-    local IFS=,
-    CAPTURED="\$2=<$2> \$3=<$3> CWORD=$COMP_CWORD WORDS=<${COMP_WORDS[*]}>"
-}
-complete -F _test_comp mycmd
-"#,
-        )
+        .run(indoc! {r#"
+
+            _test_comp() {
+                local IFS=,
+                CAPTURED="\$2=<$2> \$3=<$3> CWORD=$COMP_CWORD WORDS=<${COMP_WORDS[*]}>"
+            }
+            complete -F _test_comp mycmd
+        "#})
         .await?;
 
     for (input, expected) in cases {
@@ -803,8 +804,16 @@ async fn completion_position_must_be_char_boundary() -> Result<()> {
     let mut test_shell = TestShell::new().await?;
     test_shell.complete_end_of_line_full("ls é").await.unwrap();
     // Inside the multi-byte `é`, or past the end of the line.
-    test_shell.complete("ls é", 4).await.unwrap_err();
-    test_shell.complete("ls", 3).await.unwrap_err();
+    for (line, pos) in [("ls é", 4), ("ls", 3)] {
+        let error = test_shell.complete(line, pos).await.unwrap_err();
+        assert!(
+            matches!(
+                error.downcast_ref::<Error>().map(Error::kind),
+                Some(ErrorKind::InvalidCompletionPosition(at)) if *at == pos
+            ),
+            "{line:?} at {pos}: {error:?}"
+        );
+    }
 
     Ok(())
 }
@@ -933,17 +942,16 @@ async fn completion_that_keeps_restarting_gives_up() -> Result<()> {
 async fn special_spec_function_args_match_bash() -> Result<()> {
     let mut test_shell = TestShell::new().await?;
     test_shell
-        .run(
-            r#"
-_test_comp() {
-    local IFS=,
-    CAPTURED="\$1=<$1> \$2=<$2> \$3=<$3> CWORD=$COMP_CWORD NWORDS=${#COMP_WORDS[@]} WORDS=<${COMP_WORDS[*]}>"
-}
-complete -E -F _test_comp
-complete -I -F _test_comp
-complete -D -F _test_comp
-"#,
-        )
+        .run(indoc! {r#"
+
+            _test_comp() {
+                local IFS=,
+                CAPTURED="\$1=<$1> \$2=<$2> \$3=<$3> CWORD=$COMP_CWORD NWORDS=${#COMP_WORDS[@]} WORDS=<${COMP_WORDS[*]}>"
+            }
+            complete -E -F _test_comp
+            complete -I -F _test_comp
+            complete -D -F _test_comp
+        "#})
         .await?;
 
     for (input, expected) in [
@@ -993,10 +1001,9 @@ async fn file_and_directory_actions_complete_file_names() -> Result<()> {
     test_shell.temp_dir.child("a b").touch()?;
     test_shell.temp_dir.child("dir x").create_dir_all()?;
     test_shell
-        .run(
-            r"complete -f filecmd; complete -d dircmd
-              complete -W 'q\ r' -f wfilecmd; complete -W 'q\ r' -d wdircmd",
-        )
+        .run(indoc! {r"
+            complete -f filecmd; complete -d dircmd
+            complete -W 'q\ r' -f wfilecmd; complete -W 'q\ r' -d wdircmd"})
         .await?;
 
     for (line, expected, file_names) in [

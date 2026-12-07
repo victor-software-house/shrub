@@ -295,6 +295,8 @@ pub fn load_config(disabled: bool, explicit_path: Option<&Path>) -> ConfigLoadRe
 #[cfg(test)]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
+    use indoc::indoc;
+
     use super::*;
     use crate::entry;
 
@@ -308,14 +310,15 @@ mod tests {
 
     #[test]
     fn full_config() {
-        let toml = r"
+        let toml = indoc! {r"
+
             [ui]
             syntax-highlighting = true
 
             [experimental]
             zsh-hooks = true
             terminal-shell-integration = false
-        ";
+        "};
 
         let config: Config = toml::from_str(toml).unwrap();
         assert_eq!(config.ui.syntax_highlighting, Some(true));
@@ -325,10 +328,11 @@ mod tests {
 
     #[test]
     fn partial_config() {
-        let toml = r"
+        let toml = indoc! {r"
+
             [ui]
             syntax-highlighting = false
-        ";
+        "};
 
         let config: Config = toml::from_str(toml).unwrap();
         assert_eq!(config.ui.syntax_highlighting, Some(false));
@@ -337,7 +341,8 @@ mod tests {
 
     #[test]
     fn unknown_fields_ignored() {
-        let toml = r#"
+        let toml = indoc! {r#"
+
             [ui]
             syntax-highlighting = true
             unknown-field = "should be ignored"
@@ -349,7 +354,7 @@ mod tests {
 
             [unknown-section]
             foo = "bar"
-        "#;
+        "#};
 
         let config: Config = toml::from_str(toml).unwrap();
         assert_eq!(config.ui.syntax_highlighting, Some(true));
@@ -398,14 +403,15 @@ mod tests {
 
     #[test]
     fn to_ui_options_config_overrides_defaults() {
-        let toml = r"
+        let toml = indoc! {r"
+
             [ui]
             syntax-highlighting = true
 
             [experimental]
             zsh-hooks = true
             terminal-shell-integration = true
-        ";
+        "};
         let config: Config = toml::from_str(toml).unwrap();
         let args = CommandLineArgs::default_values();
 
@@ -419,13 +425,14 @@ mod tests {
 
     #[test]
     fn to_ui_options_cli_overrides_config() {
-        let toml = r"
+        let toml = indoc! {r"
+
             [ui]
             syntax-highlighting = false
 
             [experimental]
             zsh-hooks = false
-        ";
+        "};
         let config: Config = toml::from_str(toml).unwrap();
 
         // Simulate CLI explicitly setting values different from defaults

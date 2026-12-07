@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use std::{io, thread};
 
 use anyhow::Context;
+use ctl_fixture::fixture;
 use expectrl::process::unix::{PtyStream, UnixProcess};
 use expectrl::repl::ReplSession;
 use expectrl::stream::log::LogStream;
@@ -360,16 +361,18 @@ fn dash_s_with_positional_args_is_interactive() -> anyhow::Result<()> {
     // N.B. The markers are computed, so the echoed command line can't satisfy
     // the assertion.
     let output = session.exec_output(r#"echo "FLAGS[${-//[!i]/}] ARG[$1]""#)?;
-    assert!(
-        output.contains("FLAGS[i] ARG[myarg]"),
-        "expected an interactive shell with $1 set; got: {output}"
+    assert_eq!(
+        output.trim(),
+        "FLAGS[i] ARG[myarg]",
+        "expected an interactive shell with $1 set"
     );
 
     session.exec_output("PROMPT_COMMAND='echo PC-RAN'")?;
     let output = session.exec_output("echo done")?;
-    assert!(
-        output.contains("PC-RAN"),
-        "PROMPT_COMMAND didn't run: {output}"
+    assert_eq!(
+        output.trim().lines().collect::<Vec<_>>(),
+        ["done", "PC-RAN"],
+        "PROMPT_COMMAND didn't run"
     );
 
     session.exit()?;
@@ -381,12 +384,7 @@ fn dash_s_with_positional_args_is_interactive() -> anyhow::Result<()> {
 fn zsh_style_hook_state_is_visible_to_rc_files() -> anyhow::Result<()> {
     // The generic YAML harness always passes --norc, so this ordering check
     // must use a PTY session that can load a dedicated rc file.
-    let rc_file = temp_script(
-        r#"echo "RC-GUARD[${bash_preexec_imported:-unset}] RC-ARRAYS[${precmd_functions[*]:-unset}|${preexec_functions[*]:-unset}]"
-rc_precmd() { echo RC-PRECMD; }
-precmd_functions+=(rc_precmd)
-"#,
-    )?;
+    let rc_file = fixture!("rc/zsh_style_hook_state.bash");
 
     let mut session = start_shell_session_with(|cmd| {
         cmd.arg("--enable-zsh-hooks")
@@ -491,8 +489,12 @@ fn osc_command_markers_stay_paired_when_preexec_exits() -> anyhow::Result<()> {
         .context("shell did not exit")?;
     let tail = String::from_utf8_lossy(captures.as_bytes()).into_owned();
 
-    assert!(
-        !tail.contains(COMMAND_STARTED) && !tail.contains(COMMAND_FINISHED),
+    assert_eq!(
+        (
+            tail.matches(COMMAND_STARTED).count(),
+            tail.matches(COMMAND_FINISHED).count()
+        ),
+        (0, 0),
         "a command that never ran emitted markers: {tail:?}"
     );
 
@@ -523,10 +525,17 @@ fn suspend_program_while_background_jobs_wait() -> anyhow::Result<()> {
         .context("Prompt after suspending the program")?;
 
     let jobs_output = session.exec_output("jobs")?;
-    assert!(
-        jobs_output
-            .lines()
-            .any(|line| line.contains("Stopped") && line.contains("1061")),
+    let stopped: Vec<&str> = jobs_output
+        .lines()
+        .filter_map(|line| {
+            let (job, command) = line.split_once('\t')?;
+            let (_, state) = job.rsplit_once([']', '+', '-'])?;
+            (state == "Stopped").then_some(command)
+        })
+        .collect();
+    assert_eq!(
+        stopped,
+        ["sh -c 'echo ready-$((1 + 1)); exec sleep 1061'"],
         "unexpected jobs: {jobs_output}"
     );
 
@@ -553,11 +562,7 @@ fn stop_signal_to_shell_leaves_background_jobs_alone() -> anyhow::Result<()> {
     // sent.)
     let output =
         session.exec_output("sleep 0.5; kill -TSTP $$; sleep 1; echo marker-$((1 + 2))")?;
-    assert!(output.contains("marker-3"), "unexpected output: {output}");
-    assert!(
-        !output.contains("Stopped") && !output.contains("bg-2"),
-        "unexpected output: {output}"
-    );
+    assert_eq!(output.trim(), "marker-3", "unexpected output");
 
     session.exit()?;
 
@@ -674,15 +679,6 @@ fn terminal_modes(session: &mut ShellSession) -> anyhow::Result<Vec<String>> {
         .filter(|mode| matches!(mode.trim_start_matches('-'), "icanon" | "echo" | "isig"))
         .map(str::to_owned)
         .collect())
-}
-
-/// Writes `contents` to a temporary file that is deleted on drop.
-fn temp_script(contents: &str) -> anyhow::Result<tempfile::NamedTempFile> {
-    use std::io::Write as _;
-
-    let mut file = tempfile::NamedTempFile::new()?;
-    file.write_all(contents.as_bytes())?;
-    Ok(file)
 }
 
 fn start_shell_session() -> anyhow::Result<ShellSession> {
