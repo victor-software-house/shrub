@@ -1,5 +1,11 @@
 # Changelog
 
+## shrub [0.8.0-rc.11](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.10...v0.8.0-rc.11) - 2026-12-07
+
+- `declare -r` with no names lists every readonly variable, and `declare -t` lists only traced variables, as bash does.
+  Before, the trace filter read the readonly option, so `declare -r` listed only variables that were both readonly and traced ([`65c5a20`](https://github.com/victor-software-house/shrub/commit/65c5a20241648c02f53170c44a8f7f1a14425e70)).
+- The pipes of a new coprocess take the lowest descriptor numbers the shell has closed, instead of always taking unused numbers until the limit of 1024 ([`6b64473`](https://github.com/victor-software-house/shrub/commit/6b6447328534ee3689221e879ea3ce71ec9f6e0e)).
+
 ## shrub [0.8.0-rc.10](https://github.com/victor-software-house/shrub/compare/v0.8.0-rc.9...v0.8.0-rc.10) - 2026-12-07
 
 - A negative index into an indexed array with gaps now counts back from one past the highest index, as bash does, so `a[5]=x; echo "${a[-1]}"` prints `x`. Reading, assigning and `unset` all follow this rule ([`9e6e47e`](https://github.com/victor-software-house/shrub/commit/9e6e47ece43642c9100ec66223840cfc3ce0e3c1)).
