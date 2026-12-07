@@ -40,11 +40,15 @@ jobs:
       contents: read
       id-token: write
       pull-requests: read
-    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@25b3b3835d5dd29be9c32049ffac77fc6b9d4949 # main, 2026-12-03
+    uses: victor-software-house/actions/.github/workflows/rust-ci.yml@27b77611aec03e547c2bc1582faa5df2c07ebcd9 # main, 2026-12-05
     with:
       mise-version: 2026.12.4
       advisories: true
       semver: true
+      coverage: true
+      coverage-min-lines: "80"
+      coverage-min-regions: "75"
+      coverage-min-diff: "85"
       timeout-minutes: 30
       verify-tasks: >-
         [{"name": "Lint", "task": "verify:lint"}, {"name": "Tests 1/2", "shard": "1/2", "task":

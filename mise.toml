@@ -69,6 +69,8 @@ MBX_REMOTE_URL = """\
   {% elif bucket %}{{ bucket }}/1419994047\
   {% endif %}"""
 MBX_REMOTE_NAMESPACE = "{{ env.MBX_REMOTE_NAMESPACE | default(value='v1') }}"
+MBX_SUMMARY = "off"
+MBX_SAVINGS = "off"
 
 # The one offline gate locally; CI fans out verify:static and the build shards
 # across parallel runners via verify_tasks in .copier-answers.yml.

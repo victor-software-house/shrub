@@ -1,6 +1,6 @@
 # How to release
 
-Releases go through [verctl](https://github.com/victor-software-house/verctl), configured in `.ctl/ver.yaml`.
+Releases go through [verctl](https://github.com/victor-software-house/verctl), configured in `.config/ver.yaml`.
 
 1. A pull request that changes a published crate adds a fragment, `.changeset/<slug>.md`:
 
@@ -23,5 +23,5 @@ Releases go through [verctl](https://github.com/victor-software-house/verctl), c
    The workflow releases the version commit itself, so later merges to `main` do not block it.
    crates.io accepts 5 new crates at once, then 1 every 10 minutes; a run that hits that limit stops before the tag and names the time to retry.
 
-Preview a release locally with `MISE_ENV=release mise x -- verctl prepare --dry-run`.
-Versions stay on the `0.0.x` line; moving to `0.1.0` is a separate decision.
+Preview a release locally with `MISE_ENV=release mise x -- ver bump --dry-run`.
+While `prerelease: rc` is set in `.config/ver.yaml`, every Version PR writes a release candidate, such as `0.8.0-rc.1`.

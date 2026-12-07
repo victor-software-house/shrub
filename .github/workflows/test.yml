@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-24.04-arm]
+        os: [xcode-27, ubuntu-26.04-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out repository
@@ -49,7 +49,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install locked toolchain
-        uses: victor-software-house/actions/mise@25b3b3835d5dd29be9c32049ffac77fc6b9d4949 # main, 2026-12-03
+        uses: victor-software-house/actions/mise@27b77611aec03e547c2bc1582faa5df2c07ebcd9 # main, 2026-12-05
         # One tool at a time: on runner image 20261021.0445.8 (macOS), with
         # stable and the formatting nightly installing at once, rustup fails
         # to rename stable's rust-std `.partial` download ("No such file or
@@ -65,7 +65,7 @@ jobs:
       - name: Cache builds with mbx
         continue-on-error: true
         timeout-minutes: 3
-        uses: victor-software-house/actions/mbx-cache@25b3b3835d5dd29be9c32049ffac77fc6b9d4949 # main, 2026-12-03
+        uses: victor-software-house/actions/mbx-cache@27b77611aec03e547c2bc1582faa5df2c07ebcd9 # main, 2026-12-05
         with:
           endpoint: ${{ secrets.RELEASE_MIRROR_URL }}
           key: ${{ secrets.RELEASE_MIRROR_CI_KEY }}

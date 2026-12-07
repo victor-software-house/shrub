@@ -27,7 +27,7 @@ rust-version = "1.100.0"
 
 [workspace.dependencies]
 # Internal crates. Exact versions: every crate releases together at the workspace
-# version, and .ctl/ver.yaml rewrites these requirements on each bump.
+# version, and .config/ver.yaml rewrites these requirements on each bump.
 shrub-builtins = { version = "=0.8.0-rc.4", path = "shrub-builtins" }
 shrub-core = { version = "=0.8.0-rc.4", path = "shrub-core" }
 shrub-coreutils-builtins = { version = "=0.8.0-rc.4", path = "shrub-coreutils-builtins" }
@@ -197,6 +197,20 @@ absolute_paths = "deny"
 # control; cargo-deny fails on them (`bans.multiple-versions`).
 multiple_crate_versions = "allow"
 
+# Compile insta and its diff engine with optimizations in debug tests so
+# snapshot diffs stay fast. Cargo ignores dependency profiles for consumers.
+[profile.dev.package.insta]
+opt-level = 3
+
+[profile.dev.package.similar]
+opt-level = 3
+
+# The smallest binary that keeps its speed. Against opt-level 3 with thin
+# link-time optimization (LTO), a ctl CLI came out 35% smaller and 4% slower.
+#
+# opt-level "z" takes another 25% off but runs a ledger parse 51% slower. A
+# repository whose run time does not matter sets it here. Cargo ignores the
+# profiles of a dependency, so a library's consumers see none of this.
 [profile.release]
 strip = true
 lto = "fat"
