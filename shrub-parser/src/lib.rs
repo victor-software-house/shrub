@@ -75,8 +75,6 @@
 //! | `winnow-parser` | Adds the `winnow`-based parser, selected with `ParserImpl::Winnow`. |
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
-// TODO(unwrap): remove or scope this allow attribute
-#![allow(clippy::unwrap_used)]
 
 pub mod arithmetic;
 pub mod ast;

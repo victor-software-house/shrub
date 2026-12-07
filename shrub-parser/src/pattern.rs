@@ -3,6 +3,7 @@
 use crate::error;
 
 /// Represents the kind of an extended glob.
+#[derive(Debug)]
 pub enum ExtendedGlobKind {
     /// The `+` extended glob; matches one or more occurrences of the inner
     /// pattern.
@@ -251,7 +252,7 @@ pub const fn regex_char_needs_escaping(c: char) -> bool {
 }
 
 #[cfg(test)]
-#[expect(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;

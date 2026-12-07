@@ -83,7 +83,7 @@ fn redact_locations(value: &mut Value) {
                 redact_locations(item);
             }
         }
-        _ => {}
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
     }
 }
 
@@ -166,7 +166,10 @@ pub(super) fn parse_with_config(input: &str, config: &ParserConfig) -> Result<Pr
 /// they all produce structurally equivalent ASTs. Returns an error if
 /// parsing fails or if the results differ.
 #[cfg(feature = "winnow-parser")]
-#[expect(dead_code)]
+#[expect(
+    dead_code,
+    reason = "a helper to compare the parsers by hand, called by no test"
+)]
 pub(super) fn test_all_parsers_match(input: &str) -> Result<()> {
     let configs = parser_configs();
 

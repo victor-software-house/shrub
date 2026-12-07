@@ -1,6 +1,9 @@
 #![no_main]
-#![allow(missing_docs)]
-#![allow(clippy::unwrap_used)]
+#![expect(missing_docs, reason = "a fuzz target is not a library API")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a fuzz target reports a failure by panicking"
+)]
 
 use std::process::Command;
 use std::sync::LazyLock;
@@ -23,8 +26,7 @@ static SHELL_TEMPLATE: LazyLock<shrub_core::Shell> = LazyLock::new(|| {
         .unwrap()
 });
 
-#[expect(clippy::unused_async)]
-async fn parse_async(shell: shrub_core::Shell, input: String) -> Result<()> {
+fn parse(shell: &shrub_core::Shell, input: String) -> Result<()> {
     const DEFAULT_TIMEOUT_IN_SECONDS: u64 = 15;
 
     //
@@ -81,6 +83,5 @@ fuzz_target!(|input: String| {
         return;
     }
 
-    let shell = SHELL_TEMPLATE.clone();
-    TOKIO_RT.block_on(parse_async(shell, input)).unwrap();
+    parse(&SHELL_TEMPLATE, input).unwrap();
 });

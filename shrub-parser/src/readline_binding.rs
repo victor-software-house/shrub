@@ -205,7 +205,14 @@ peg::parser! {
             "\\v" { KeySequenceItem::Byte(b'\x0b') } /
             "\\" n:octal_number() { KeySequenceItem::Byte(n) } /
             "\\" n:hex_number() { KeySequenceItem::Byte(n) } /
-            [c if c != '"'] { KeySequenceItem::Byte(c as u8) }
+            [c if c != '"'] {
+                #[expect(
+                    clippy::as_conversions,
+                    reason = "a key sequence byte keeps the char's low eight bits"
+                )]
+                let byte = c as u8;
+                KeySequenceItem::Byte(byte)
+            }
 
         rule octal_number() -> u8 =
             s:$(['0'..='7']*<1,3>) {? u8::from_str_radix(s, 8).or(Err("invalid octal number")) }
@@ -216,7 +223,7 @@ peg::parser! {
 }
 
 #[cfg(test)]
-#[expect(clippy::panic_in_result_fn)]
+#[expect(clippy::panic_in_result_fn, reason = "assertions in fallible tests")]
 // ast-grep-ignore: inline-test-module -- TODO(#111)
 mod tests {
     use anyhow::Result;

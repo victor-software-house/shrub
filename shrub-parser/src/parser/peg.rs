@@ -55,11 +55,10 @@ peg::parser! {
         rule pipeline_timed() -> ast::PipelineTimed =
             non_posix_extensions_enabled() s:specific_word("time") posix_output:specific_word("-p")? {
                 let start = s.location();
-                if let Some(end) = posix_output {
-                    ast::PipelineTimed::TimedWithPosixOutput(SourceSpan::within(start, end.location()))
-                } else {
-                    ast::PipelineTimed::Timed(start.to_owned())
-                }
+                posix_output.map_or_else(
+                    || ast::PipelineTimed::Timed(start.to_owned()),
+                    |end| ast::PipelineTimed::TimedWithPosixOutput(SourceSpan::within(start, end.location())),
+                )
             }
 
         rule bang() -> bool = specific_word("!") { true }
@@ -801,10 +800,9 @@ impl<'a> peg::ParseElem<'a> for Tokens<'a> {
 
     #[inline]
     fn parse_elem(&'a self, pos: usize) -> peg::RuleResult<Self::Element> {
-        match self.tokens.get(pos) {
-            Some(c) => peg::RuleResult::Matched(pos + 1, c),
-            None => peg::RuleResult::Failed,
-        }
+        self.tokens.get(pos).map_or(peg::RuleResult::Failed, |c| {
+            peg::RuleResult::Matched(pos + 1, c)
+        })
     }
 }
 

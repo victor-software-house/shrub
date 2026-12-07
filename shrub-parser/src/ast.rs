@@ -145,7 +145,7 @@ impl Display for AndOrList {
 
 /// Represents a boolean operator used to connect command pipelines in an
 /// [`AndOrList`]
-#[derive(PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum PipelineOperator {
     /// The command pipelines are connected by a boolean AND operator.
     And,
@@ -162,8 +162,10 @@ impl PartialEq<AndOr> for PipelineOperator {
     }
 }
 
-// We cannot losslessly convert into `AndOr`, hence we can only do `Into`.
-#[expect(clippy::from_over_into)]
+#[expect(
+    clippy::from_over_into,
+    reason = "a `PipelineOperator` lacks the pipeline an `AndOr` holds"
+)]
 impl Into<PipelineOperator> for AndOr {
     fn into(self) -> PipelineOperator {
         match self {
@@ -174,6 +176,7 @@ impl Into<PipelineOperator> for AndOr {
 }
 
 /// An iterator over the pipelines in an [`AndOrList`].
+#[derive(Debug)]
 pub struct AndOrListIter<'a> {
     first: Option<&'a Pipeline>,
     additional_iter: Iter<'a, AndOr>,
@@ -246,8 +249,7 @@ impl Node for AndOr {}
 impl SourceLocation for AndOr {
     fn location(&self) -> Option<SourceSpan> {
         match self {
-            Self::And(p) => p.location(),
-            Self::Or(p) => p.location(),
+            Self::And(p) | Self::Or(p) => p.location(),
         }
     }
 }
@@ -280,8 +282,7 @@ impl Node for PipelineTimed {}
 impl SourceLocation for PipelineTimed {
     fn location(&self) -> Option<SourceSpan> {
         match self {
-            Self::Timed(t) => Some(t.to_owned()),
-            Self::TimedWithPosixOutput(t) => Some(t.to_owned()),
+            Self::Timed(t) | Self::TimedWithPosixOutput(t) => Some(t.to_owned()),
         }
     }
 }
@@ -1675,12 +1676,11 @@ pub enum IoFileRedirectTarget {
 impl Display for IoFileRedirectTarget {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Filename(word) => write!(f, "{word}"),
+            Self::Filename(word) | Self::Duplicate(word) => write!(f, "{word}"),
             Self::Fd(fd) => write!(f, "{fd}"),
             Self::ProcessSubstitution(kind, subshell_command) => {
                 write!(f, "{kind}{subshell_command}")
             }
-            Self::Duplicate(word) => write!(f, "{word}"),
         }
     }
 }
@@ -2013,12 +2013,11 @@ impl Display for BinaryPredicate {
             Self::FilesReferToSameDeviceAndInodeNumbers => write!(f, "-ef"),
             Self::LeftFileIsNewerOrExistsWhenRightDoesNot => write!(f, "-nt"),
             Self::LeftFileIsOlderOrDoesNotExistWhenRightDoes => write!(f, "-ot"),
-            Self::StringExactlyMatchesPattern => write!(f, "=="),
-            Self::StringDoesNotExactlyMatchPattern => write!(f, "!="),
-            Self::StringMatchesRegex => write!(f, "=~"),
-            Self::StringContainsSubstring => write!(f, "=~"),
-            Self::StringExactlyMatchesString => write!(f, "=="),
-            Self::StringDoesNotExactlyMatchString => write!(f, "!="),
+            Self::StringExactlyMatchesPattern | Self::StringExactlyMatchesString => write!(f, "=="),
+            Self::StringDoesNotExactlyMatchPattern | Self::StringDoesNotExactlyMatchString => {
+                write!(f, "!=")
+            }
+            Self::StringMatchesRegex | Self::StringContainsSubstring => write!(f, "=~"),
             Self::LeftSortsBeforeRight => write!(f, "<"),
             Self::LeftSortsAfterRight => write!(f, ">"),
             Self::ArithmeticEqualTo => write!(f, "-eq"),
@@ -2062,11 +2061,7 @@ impl Display for Word {
 impl From<&tokenizer::Token> for Word {
     fn from(t: &tokenizer::Token) -> Self {
         match t {
-            tokenizer::Token::Word(value, loc) => Self {
-                value: value.clone(),
-                loc: Some(loc.clone()),
-            },
-            tokenizer::Token::Operator(value, loc) => Self {
+            tokenizer::Token::Word(value, loc) | tokenizer::Token::Operator(value, loc) => Self {
                 value: value.clone(),
                 loc: Some(loc.clone()),
             },
@@ -2373,10 +2368,8 @@ pub enum UnaryAssignmentOperator {
 impl Display for UnaryAssignmentOperator {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            Self::PrefixIncrement => write!(f, "++"),
-            Self::PrefixDecrement => write!(f, "--"),
-            Self::PostfixIncrement => write!(f, "++"),
-            Self::PostfixDecrement => write!(f, "--"),
+            Self::PrefixIncrement | Self::PostfixIncrement => write!(f, "++"),
+            Self::PrefixDecrement | Self::PostfixDecrement => write!(f, "--"),
         }
     }
 }
