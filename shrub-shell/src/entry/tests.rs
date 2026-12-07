@@ -1,5 +1,6 @@
 use anyhow::Result;
 use pretty_assertions::{assert_eq, assert_matches};
+use rstest::rstest;
 
 use super::backend::{CommandInput, default_input_backend, is_input_backend_available};
 use super::*;
@@ -199,24 +200,21 @@ fn parse_c_with_option_and_doubled_double_dash() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn parse_c_combined_with_other_flags() -> Result<()> {
-    // `-c` groups with other short flags in any order, as in `shrub -cl
-    // "echo hi"`.
-    for argv in [
-        &["shrub", "-cl", "echo hi", "name"][..],
-        &["shrub", "-lc", "echo hi", "name"][..],
-        &["shrub", "-c", "-l", "echo hi", "name"][..],
-    ] {
-        let parsed_args = CommandLineArgs::try_parse_from(args(argv))?;
-        assert!(parsed_args.login, "for {argv:?}");
-        assert_eq!(
-            parsed_args.command,
-            Some("echo hi".to_string()),
-            "for {argv:?}"
-        );
-        assert_eq!(parsed_args.script_args, ["name"], "for {argv:?}");
-    }
+// `-c` groups with other short flags in any order, as in `shrub -cl
+// "echo hi"`.
+#[rstest]
+#[case::command_flag_first(&["shrub", "-cl", "echo hi", "name"])]
+#[case::command_flag_last(&["shrub", "-lc", "echo hi", "name"])]
+#[case::separate_flags(&["shrub", "-c", "-l", "echo hi", "name"])]
+fn parse_c_combined_with_other_flags(#[case] argv: &[&str]) -> Result<()> {
+    let parsed_args = CommandLineArgs::try_parse_from(args(argv))?;
+    assert!(parsed_args.login, "for {argv:?}");
+    assert_eq!(
+        parsed_args.command,
+        Some("echo hi".to_string()),
+        "for {argv:?}"
+    );
+    assert_eq!(parsed_args.script_args, ["name"], "for {argv:?}");
     Ok(())
 }
 
@@ -313,12 +311,12 @@ fn parse_c_flag_group_edge_cases() -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn defaults_to_an_available_input_backend() {
-    for input in [CommandInput::Typed, CommandInput::Scripted] {
-        let backend = default_input_backend(input);
-        assert!(is_input_backend_available(backend), "{backend:?}");
-    }
+#[rstest]
+fn defaults_to_an_available_input_backend(
+    #[values(CommandInput::Typed, CommandInput::Scripted)] input: CommandInput,
+) {
+    let backend = default_input_backend(input);
+    assert!(is_input_backend_available(backend), "{backend:?}");
 }
 
 #[cfg(reedline_backend)]

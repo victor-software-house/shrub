@@ -2,6 +2,7 @@
 
 use anyhow::Result;
 use indoc::indoc;
+use rstest::rstest;
 use shrub_builtins::ShellBuilderExt;
 use shrub_core::{Error, Failure};
 
@@ -116,9 +117,9 @@ async fn complete_after_word_break_char() -> Result<()> {
 }
 
 /// Checks what a completion function sees for the word being completed (`$2`),
-/// the one before it (`$3`), and `COMP_WORDS`/`COMP_CWORD`, for each input with
+/// the one before it (`$3`), and `COMP_WORDS`/`COMP_CWORD`, for `input` with
 /// the cursor at its `|`.
-async fn check_completion_function_args(cases: &[(&str, &str)]) -> Result<()> {
+async fn check_completion_function_args(input: &str, expected: &str) -> Result<()> {
     let mut test_shell = TestShell::new().await?;
     test_shell
         .run(indoc! {r#"
@@ -131,15 +132,13 @@ async fn check_completion_function_args(cases: &[(&str, &str)]) -> Result<()> {
         "#})
         .await?;
 
-    for (input, expected) in cases {
-        test_shell.set_var("CAPTURED", "")?;
-        test_shell.complete_at_marker(input).await?;
-        assert_eq!(
-            test_shell.get_var("CAPTURED").as_deref(),
-            Some(*expected),
-            "{input}"
-        );
-    }
+    test_shell.set_var("CAPTURED", "")?;
+    test_shell.complete_at_marker(input).await?;
+    assert_eq!(
+        test_shell.get_var("CAPTURED").as_deref(),
+        Some(expected),
+        "{input}"
+    );
 
     Ok(())
 }
@@ -147,225 +146,180 @@ async fn check_completion_function_args(cases: &[(&str, &str)]) -> Result<()> {
 // Expected values in the tests below were captured from bash 5.3 by pressing
 // Tab at the cursor.
 
-#[tokio::test(flavor = "multi_thread")]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one case per cursor position checked against bash"
+#[rstest]
+#[case::word_end("mycmd aa|", "$2=<aa> $3=<mycmd> CWORD=1 WORDS=<mycmd,aa>")]
+#[case::after_word_and_space("mycmd aa |", "$2=<> $3=<aa> CWORD=2 WORDS=<mycmd,aa,>")]
+#[case::inside_word("mycmd a|b", "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,ab>")]
+#[case::before_word("mycmd |aa", "$2=<> $3=<mycmd> CWORD=1 WORDS=<mycmd,aa>")]
+#[case::word_end_before_spaces("mycmd aa|  bb", "$2=<aa> $3=<mycmd> CWORD=1 WORDS=<mycmd,aa,bb>")]
+#[case::between_spaces("mycmd aa | bb", "$2=<> $3=<aa> CWORD=2 WORDS=<mycmd,aa,,bb>")]
+#[case::before_second_word("mycmd aa |bb", "$2=<> $3=<aa> CWORD=2 WORDS=<mycmd,aa,bb>")]
+#[case::after_equals(
+    "mycmd --owner=|",
+    "$2=<> $3=<--owner> CWORD=2 WORDS=<mycmd,--owner,=>"
 )]
-async fn completion_function_args_match_bash() -> Result<()> {
-    check_completion_function_args(&[
-        ("mycmd aa|", "$2=<aa> $3=<mycmd> CWORD=1 WORDS=<mycmd,aa>"),
-        ("mycmd aa |", "$2=<> $3=<aa> CWORD=2 WORDS=<mycmd,aa,>"),
-        ("mycmd a|b", "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,ab>"),
-        ("mycmd |aa", "$2=<> $3=<mycmd> CWORD=1 WORDS=<mycmd,aa>"),
-        (
-            "mycmd aa|  bb",
-            "$2=<aa> $3=<mycmd> CWORD=1 WORDS=<mycmd,aa,bb>",
-        ),
-        (
-            "mycmd aa | bb",
-            "$2=<> $3=<aa> CWORD=2 WORDS=<mycmd,aa,,bb>",
-        ),
-        ("mycmd aa |bb", "$2=<> $3=<aa> CWORD=2 WORDS=<mycmd,aa,bb>"),
-        (
-            "mycmd --owner=|",
-            "$2=<> $3=<--owner> CWORD=2 WORDS=<mycmd,--owner,=>",
-        ),
-        (
-            "mycmd --owner=|val",
-            "$2=<> $3=<=> CWORD=3 WORDS=<mycmd,--owner,=,val>",
-        ),
-        (
-            "mycmd --owner|=val",
-            "$2=<--owner> $3=<--owner> CWORD=2 WORDS=<mycmd,--owner,=,val>",
-        ),
-        (
-            "mycmd a:|=val",
-            "$2=<> $3=<a> CWORD=2 WORDS=<mycmd,a,:=,val>",
-        ),
-        ("mycmd a:|", "$2=<> $3=<a> CWORD=2 WORDS=<mycmd,a,:>"),
-        (
-            r#"mycmd "a b|"#,
-            r#"$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a b>"#,
-        ),
-        (
-            "mycmd 'a b|",
-            "$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,'a b>",
-        ),
-        (
-            "mycmd a'b c|",
-            "$2=<b c> $3=<mycmd> CWORD=1 WORDS=<mycmd,a'b c>",
-        ),
-        (
-            "mycmd 'a b'|",
-            "$2=<'a b'> $3=<mycmd> CWORD=1 WORDS=<mycmd,'a b'>",
-        ),
-        (
-            "mycmd 'a b'c|",
-            "$2=<'a b'c> $3=<mycmd> CWORD=1 WORDS=<mycmd,'a b'c>",
-        ),
-        (
-            r"mycmd a\ b|",
-            r"$2=<a\ b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\ b>",
-        ),
-        (
-            r#"mycmd "a:b|"#,
-            r#"$2=<a:b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a:b>"#,
-        ),
-        (
-            r#"mycmd x="a b|"#,
-            r#"$2=<a b> $3=<=> CWORD=3 WORDS=<mycmd,x,=,"a b>"#,
-        ),
-        (
-            "mycmd --opt='a b|",
-            "$2=<a b> $3=<=> CWORD=3 WORDS=<mycmd,--opt,=,'a b>",
-        ),
-        (
-            r"mycmd a\:b|",
-            r"$2=<a\:b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\:b>",
-        ),
-        (
-            r#"mycmd "a\"b c|"#,
-            r#"$2=<a\"b c> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a\"b c>"#,
-        ),
-        (
-            "mycmd 'a:b' c:|",
-            "$2=<> $3=<c> CWORD=3 WORDS=<mycmd,'a:b',c,:>",
-        ),
-        (
-            r#"mycmd a"b"c:d|"#,
-            r#"$2=<d> $3=<:> CWORD=3 WORDS=<mycmd,a"b"c,:,d>"#,
-        ),
-        ("mycmd a@b|", "$2=<@b> $3=<@> CWORD=3 WORDS=<mycmd,a,@,b>"),
-        (
-            "mycmd a:@b|",
-            "$2=<@b> $3=<:@> CWORD=3 WORDS=<mycmd,a,:@,b>",
-        ),
-        ("mycmd a@|", "$2=<@> $3=<a> CWORD=2 WORDS=<mycmd,a,@>"),
-        (
-            r"mycmd a\@b|",
-            r"$2=<a\@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\@b>",
-        ),
-        (
-            r#"mycmd "a@b|"#,
-            r#"$2=<a@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a@b>"#,
-        ),
-        (
-            "mycmd $'a b|",
-            "$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,$'a b>",
-        ),
-        ("mycmd a >b|", "$2=<b> $3=<>> CWORD=3 WORDS=<mycmd,a,>,b>"),
-        ("mycmd a>b|", "$2=<b> $3=<>> CWORD=3 WORDS=<mycmd,a,>,b>"),
-    ])
-    .await
+#[case::after_equals_before_value(
+    "mycmd --owner=|val",
+    "$2=<> $3=<=> CWORD=3 WORDS=<mycmd,--owner,=,val>"
+)]
+#[case::before_equals(
+    "mycmd --owner|=val",
+    "$2=<--owner> $3=<--owner> CWORD=2 WORDS=<mycmd,--owner,=,val>"
+)]
+#[case::inside_run_of_break_chars("mycmd a:|=val", "$2=<> $3=<a> CWORD=2 WORDS=<mycmd,a,:=,val>")]
+#[case::after_colon("mycmd a:|", "$2=<> $3=<a> CWORD=2 WORDS=<mycmd,a,:>")]
+#[case::open_double_quote(r#"mycmd "a b|"#, r#"$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a b>"#)]
+#[case::open_single_quote("mycmd 'a b|", "$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,'a b>")]
+#[case::quote_opened_inside_word("mycmd a'b c|", "$2=<b c> $3=<mycmd> CWORD=1 WORDS=<mycmd,a'b c>")]
+#[case::after_closed_quote("mycmd 'a b'|", "$2=<'a b'> $3=<mycmd> CWORD=1 WORDS=<mycmd,'a b'>")]
+#[case::text_after_closed_quote(
+    "mycmd 'a b'c|",
+    "$2=<'a b'c> $3=<mycmd> CWORD=1 WORDS=<mycmd,'a b'c>"
+)]
+#[case::escaped_space(r"mycmd a\ b|", r"$2=<a\ b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\ b>")]
+#[case::colon_in_open_double_quote(
+    r#"mycmd "a:b|"#,
+    r#"$2=<a:b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a:b>"#
+)]
+#[case::open_double_quote_after_equals(
+    r#"mycmd x="a b|"#,
+    r#"$2=<a b> $3=<=> CWORD=3 WORDS=<mycmd,x,=,"a b>"#
+)]
+#[case::open_single_quote_after_equals(
+    "mycmd --opt='a b|",
+    "$2=<a b> $3=<=> CWORD=3 WORDS=<mycmd,--opt,=,'a b>"
+)]
+#[case::escaped_colon(r"mycmd a\:b|", r"$2=<a\:b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\:b>")]
+#[case::escaped_quote_in_double_quotes(
+    r#"mycmd "a\"b c|"#,
+    r#"$2=<a\"b c> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a\"b c>"#
+)]
+#[case::colon_after_quoted_word("mycmd 'a:b' c:|", "$2=<> $3=<c> CWORD=3 WORDS=<mycmd,'a:b',c,:>")]
+#[case::colon_after_quoted_part(
+    r#"mycmd a"b"c:d|"#,
+    r#"$2=<d> $3=<:> CWORD=3 WORDS=<mycmd,a"b"c,:,d>"#
+)]
+#[case::at_sign_inside_word("mycmd a@b|", "$2=<@b> $3=<@> CWORD=3 WORDS=<mycmd,a,@,b>")]
+#[case::at_sign_after_colon("mycmd a:@b|", "$2=<@b> $3=<:@> CWORD=3 WORDS=<mycmd,a,:@,b>")]
+#[case::trailing_at_sign("mycmd a@|", "$2=<@> $3=<a> CWORD=2 WORDS=<mycmd,a,@>")]
+#[case::escaped_at_sign(r"mycmd a\@b|", r"$2=<a\@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,a\@b>")]
+#[case::at_sign_in_open_double_quote(
+    r#"mycmd "a@b|"#,
+    r#"$2=<a@b> $3=<mycmd> CWORD=1 WORDS=<mycmd,"a@b>"#
+)]
+#[case::open_ansi_c_quote("mycmd $'a b|", "$2=<a b> $3=<mycmd> CWORD=1 WORDS=<mycmd,$'a b>")]
+#[case::redirection_after_space("mycmd a >b|", "$2=<b> $3=<>> CWORD=3 WORDS=<mycmd,a,>,b>")]
+#[case::redirection_inside_word("mycmd a>b|", "$2=<b> $3=<>> CWORD=3 WORDS=<mycmd,a,>,b>")]
+#[tokio::test(flavor = "multi_thread")]
+async fn completion_function_args_match_bash(
+    #[case] input: &str,
+    #[case] expected: &str,
+) -> Result<()> {
+    check_completion_function_args(input, expected).await
 }
 
 /// Like bash, `COMP_WORDS` should keep a command or parameter substitution
 /// together as one word, even though readline's word to complete (`$2`)
 /// doesn't.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "TODO(completions): group $(...), ${...}, and `...` in COMP_WORDS"]
+#[rstest]
+#[case::open_command_substitution("mycmd $(a b|", "$2=<b> $3=<mycmd> CWORD=1 WORDS=<mycmd,$(a b>")]
+#[case::closed_command_substitution(
+    "mycmd $(a b)|",
+    "$2=<b)> $3=<mycmd> CWORD=1 WORDS=<mycmd,$(a b)>"
+)]
+#[case::word_after_command_substitution(
+    "mycmd $(a b) c|",
+    "$2=<c> $3=<$(a b)> CWORD=2 WORDS=<mycmd,$(a b),c>"
+)]
+#[case::command_substitution_inside_word(
+    "mycmd x$(a b)y|",
+    "$2=<b)y> $3=<mycmd> CWORD=1 WORDS=<mycmd,x$(a b)y>"
+)]
+#[case::open_parameter_expansion("mycmd ${a:b|", "$2=<b> $3=<mycmd> CWORD=1 WORDS=<mycmd,${a:b>")]
 #[expect(
     clippy::literal_string_with_formatting_args,
-    reason = "the inputs are shell syntax"
+    reason = "the input is shell syntax"
 )]
-async fn completion_function_args_match_bash_in_substitutions() -> Result<()> {
-    check_completion_function_args(&[
-        (
-            "mycmd $(a b|",
-            "$2=<b> $3=<mycmd> CWORD=1 WORDS=<mycmd,$(a b>",
-        ),
-        (
-            "mycmd $(a b)|",
-            "$2=<b)> $3=<mycmd> CWORD=1 WORDS=<mycmd,$(a b)>",
-        ),
-        (
-            "mycmd $(a b) c|",
-            "$2=<c> $3=<$(a b)> CWORD=2 WORDS=<mycmd,$(a b),c>",
-        ),
-        (
-            "mycmd x$(a b)y|",
-            "$2=<b)y> $3=<mycmd> CWORD=1 WORDS=<mycmd,x$(a b)y>",
-        ),
-        (
-            "mycmd ${a:b|",
-            "$2=<b> $3=<mycmd> CWORD=1 WORDS=<mycmd,${a:b>",
-        ),
-        (
-            "mycmd ${a:b}|",
-            "$2=<b}> $3=<mycmd> CWORD=1 WORDS=<mycmd,${a:b}>",
-        ),
-        (
-            "mycmd ${a:b} c|",
-            "$2=<c> $3=<${a:b}> CWORD=2 WORDS=<mycmd,${a:b},c>",
-        ),
-        (
-            "mycmd `a b|",
-            "$2=<b> $3=<mycmd> CWORD=1 WORDS=<mycmd,`a b>",
-        ),
-    ])
-    .await
+#[case::closed_parameter_expansion(
+    "mycmd ${a:b}|",
+    "$2=<b}> $3=<mycmd> CWORD=1 WORDS=<mycmd,${a:b}>"
+)]
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "the input is shell syntax"
+)]
+#[case::word_after_parameter_expansion(
+    "mycmd ${a:b} c|",
+    "$2=<c> $3=<${a:b}> CWORD=2 WORDS=<mycmd,${a:b},c>"
+)]
+#[case::open_backquotes("mycmd `a b|", "$2=<b> $3=<mycmd> CWORD=1 WORDS=<mycmd,`a b>")]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "TODO(completions): group $(...), ${...}, and `...` in COMP_WORDS"]
+async fn completion_function_args_match_bash_in_substitutions(
+    #[case] input: &str,
+    #[case] expected: &str,
+) -> Result<()> {
+    check_completion_function_args(input, expected).await
 }
 
 /// Like bash, completion should only see the simple command containing the
 /// cursor: after the last command separator, and past any leading variable
 /// assignments.
+#[rstest]
+#[case::after_semicolon("echo x; mycmd a|", "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,a>")]
+#[case::after_and_list_operator("echo x && mycmd a|", "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,a>")]
+#[case::in_subshell("(mycmd a|", "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,a>")]
+#[case::after_assignment("X=1 mycmd a|", "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,a>")]
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "TODO(completions): scope completion to the current simple command "]
-async fn completion_function_args_match_bash_in_command_sequences() -> Result<()> {
-    check_completion_function_args(&[
-        (
-            "echo x; mycmd a|",
-            "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,a>",
-        ),
-        (
-            "echo x && mycmd a|",
-            "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,a>",
-        ),
-        ("(mycmd a|", "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,a>"),
-        ("X=1 mycmd a|", "$2=<a> $3=<mycmd> CWORD=1 WORDS=<mycmd,a>"),
-    ])
-    .await
+async fn completion_function_args_match_bash_in_command_sequences(
+    #[case] input: &str,
+    #[case] expected: &str,
+) -> Result<()> {
+    check_completion_function_args(input, expected).await
 }
 
 /// The cursor position is a byte offset, which must be a char boundary in the
 /// line.
+#[rstest]
+// Inside the multi-byte `é`.
+#[case::inside_multibyte_char("ls é", 4)]
+// Past the end of the line.
+#[case::past_end_of_line("ls", 3)]
 #[tokio::test(flavor = "multi_thread")]
-async fn completion_position_must_be_char_boundary() -> Result<()> {
+async fn completion_position_must_be_char_boundary(
+    #[case] line: &str,
+    #[case] pos: usize,
+) -> Result<()> {
     let mut test_shell = TestShell::new().await?;
     test_shell.complete_end_of_line_full("ls é").await.unwrap();
-    // Inside the multi-byte `é`, or past the end of the line.
-    for (line, pos) in [("ls é", 4), ("ls", 3)] {
-        let error = test_shell.complete(line, pos).await.unwrap_err();
-        assert!(
-            matches!(
-                error.downcast_ref::<Error>().map(Error::failure),
-                Some(Failure::InvalidCompletionPosition(at)) if *at == pos
-            ),
-            "{line:?} at {pos}: {error:?}"
-        );
-    }
+    let error = test_shell.complete(line, pos).await.unwrap_err();
+    assert!(
+        matches!(
+            error.downcast_ref::<Error>().map(Error::failure),
+            Some(Failure::InvalidCompletionPosition(at)) if *at == pos
+        ),
+        "{line:?} at {pos}: {error:?}"
+    );
 
     Ok(())
 }
 
 /// Tests the range completions replace when the word being completed is in an
 /// open quote: the candidates replace that quote too.
+#[rstest]
+#[case::unquoted("mycmd a", 6)]
+#[case::open_single_quote("mycmd 'a", 6)]
+#[case::open_double_quote_after_equals(r#"mycmd --x="a"#, 10)]
+#[case::quote_opened_inside_word("mycmd x'a", 7)]
 #[tokio::test(flavor = "multi_thread")]
-async fn completion_range_in_open_quote() -> Result<()> {
+async fn completion_range_in_open_quote(#[case] line: &str, #[case] start: usize) -> Result<()> {
     let mut test_shell = TestShell::new().await?;
     test_shell.run("complete -W 'ab' mycmd").await?;
 
-    for (line, start) in [
-        ("mycmd a", 6),
-        ("mycmd 'a", 6),
-        (r#"mycmd --x="a"#, 10),
-        ("mycmd x'a", 7),
-    ] {
-        let completions = test_shell.complete_end_of_line_full(line).await?;
-        assert_eq!(replaced_range(&completions)?, start..line.len(), "{line}");
-        assert_eq!(candidate_texts(&completions), ["ab"], "{line}");
-    }
+    let completions = test_shell.complete_end_of_line_full(line).await?;
+    assert_eq!(replaced_range(&completions)?, start..line.len(), "{line}");
+    assert_eq!(candidate_texts(&completions), ["ab"], "{line}");
 
     Ok(())
 }
