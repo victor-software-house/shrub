@@ -18,7 +18,7 @@ pub struct FlushOptions {
     /// replaced.
     pub append: bool,
     /// Write only the events not saved yet, and mark them saved.
-    pub unsaved_items_only: bool,
+    pub unsaved_events_only: bool,
     /// Write each event's timestamp on a line before the event.
     pub write_timestamps: bool,
 }
@@ -133,12 +133,12 @@ impl History {
     ///
     /// # Errors
     ///
-    /// Returns [`error::Failure::HistoryItemNotFound`] if no event has the
+    /// Returns [`error::Failure::HistoryEventNotFound`] if no event has the
     /// given ID.
     pub fn update_by_id(&mut self, id: EventId, event: Event) -> Result<(), error::Error> {
         let index = self
             .position_of(id)
-            .ok_or(error::Failure::HistoryItemNotFound)?;
+            .ok_or(error::Failure::HistoryEventNotFound)?;
         // The event keeps its ID, so the events stay in ID order.
         self.events.set_mut(index, Event { id, ..event });
         Ok(())
@@ -215,7 +215,7 @@ impl History {
     /// # Arguments
     ///
     /// * `id` - The unique identifier of the history event to delete.
-    pub fn delete_item_by_id(&mut self, id: EventId) {
+    pub fn delete_event_by_id(&mut self, id: EventId) {
         if let Some(index) = self.position_of(id) {
             self.remove_nth_event(index);
         }
@@ -245,7 +245,7 @@ impl History {
     ) -> Result<(), error::Error> {
         let FlushOptions {
             append,
-            unsaved_items_only,
+            unsaved_events_only,
             write_timestamps,
         } = options;
 
@@ -262,7 +262,7 @@ impl History {
 
         let mut written = Vec::new();
         for (index, event) in self.events.iter().enumerate() {
-            if unsaved_items_only && !event.dirty {
+            if unsaved_events_only && !event.dirty {
                 continue;
             }
 
@@ -272,7 +272,7 @@ impl History {
 
             writeln!(file, "{}", event.command_line)?;
 
-            if unsaved_items_only {
+            if unsaved_events_only {
                 written.push(index);
             }
         }
@@ -667,7 +667,7 @@ mod tests {
             Some("c")
         );
 
-        history.delete_item_by_id(0);
+        history.delete_event_by_id(0);
         assert_eq!(command_lines(history.iter()), ["c", "d"]);
         assert!(history.get_by_id(0).is_none());
         assert!(history.get_by_id(1).is_none());
@@ -791,7 +791,7 @@ mod tests {
                     history.add(Event::new(if id % 2 == 0 { "even" } else { "odd" }));
                 }
                 for id in (0..len).filter(|id| deleted & (1 << id) != 0) {
-                    history.delete_item_by_id(id);
+                    history.delete_event_by_id(id);
                 }
                 let scan = || (0..history.count()).filter_map(|index| history.get(index));
 
@@ -853,7 +853,7 @@ mod tests {
     /// Appending unsaved events writes just those, once; writing everything
     /// writes it all.
     #[test]
-    fn flush_writes_unsaved_items_once() -> Result<(), error::Error> {
+    fn flush_writes_unsaved_events_once() -> Result<(), error::Error> {
         let suite = suite!();
         let root = suite.scenario("flush");
         let path = root.join("history");
@@ -868,7 +868,7 @@ mod tests {
             &path,
             FlushOptions {
                 append: true,
-                unsaved_items_only: true,
+                unsaved_events_only: true,
                 write_timestamps: false,
             },
         )?;
@@ -878,7 +878,7 @@ mod tests {
             &path,
             FlushOptions {
                 append: true,
-                unsaved_items_only: true,
+                unsaved_events_only: true,
                 write_timestamps: false,
             },
         )?;
@@ -951,14 +951,14 @@ mod tests {
 
     /// An empty history, positions past the end, and IDs no event has.
     #[test]
-    fn empty_history_and_missing_items() -> Result<(), error::Error> {
+    fn empty_history_and_missing_events() -> Result<(), error::Error> {
         let mut empty = History::default();
         assert!(empty.is_empty());
         assert_eq!(empty.count(), 0);
         assert!(empty.get(0).is_none());
         assert!(empty.get_by_id(0).is_none());
         assert!(!empty.remove_nth_event(0));
-        empty.delete_item_by_id(0);
+        empty.delete_event_by_id(0);
         assert!(empty.update_by_id(0, Event::new("x")).is_err());
         assert_eq!(empty.iter().count(), 0);
         assert_eq!(empty.search(Query::default()).count(), 0);
@@ -968,7 +968,7 @@ mod tests {
         assert_eq!(history.count(), 3);
         assert!(history.get(3).is_none());
         assert!(!history.remove_nth_event(3));
-        history.delete_item_by_id(7);
+        history.delete_event_by_id(7);
         assert_eq!(command_lines(history.iter()), ["a", "b", "c"]);
 
         // Updating an event changes just it, where it is.
@@ -981,7 +981,7 @@ mod tests {
 
     /// A new event is unsaved and stamped now; adding it gives it the next ID.
     #[test]
-    fn new_items_are_unsaved_and_stamped() {
+    fn new_events_are_unsaved_and_stamped() {
         let before = Timestamp::now();
         let event = Event::new("ls");
         assert!(event.dirty);
@@ -1047,7 +1047,7 @@ mod tests {
             &path,
             FlushOptions {
                 append: true,
-                unsaved_items_only: true,
+                unsaved_events_only: true,
                 write_timestamps: true,
             },
         )?;

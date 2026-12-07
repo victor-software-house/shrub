@@ -31,17 +31,17 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
         // history in a non-reedline-specific way.
         //
 
-        // let shrub_item = reedline_history_item_to_shrub(&item);
+        // let shrub_event = reedline_item_to_event(&item);
         // let mut shell = self.lock_shell();
         // let history = get_shell_history_mut(&mut shell)?;
         //
         // if let Some(id) = &item.id {
         //     history
-        //         .update_by_id(id.0, shrub_item)
+        //         .update_by_id(id.0, shrub_event)
         //         .map_err(shrub_error_to_reedline)?;
         // } else {
         //     let id =
-        // history.add(shrub_item).map_err(shrub_error_to_reedline)?;
+        // history.add(shrub_event).map_err(shrub_error_to_reedline)?;
         //     item.id = Some(reedline::HistoryItemId(id));
         // }
 
@@ -65,7 +65,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
                     "history item not found",
                 ))
             })
-            .map(shrub_history_item_to_reedline)
+            .map(event_to_reedline_item)
     }
 
     /// Counts all history items matching the given query.
@@ -95,7 +95,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
             .search(query)
             .map(|item| {
                 // Translate the item into reedline's format.
-                shrub_history_item_to_reedline(item)
+                event_to_reedline_item(item)
             })
             .collect::<Vec<_>>();
         drop(shell);
@@ -117,8 +117,8 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     ) -> reedline::Result<()> {
         // TODO(history): Understand atomicity expectations of reedline.
         let item = self.load(id)?;
-        let updated_item = updater(item);
-        self.save(updated_item)?;
+        let updated_event = updater(item);
+        self.save(updated_event)?;
 
         Ok(())
     }
@@ -141,7 +141,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     fn delete(&mut self, h: reedline::HistoryItemId) -> reedline::Result<()> {
         let mut shell = self.lock_shell();
 
-        get_shell_history_mut(&mut shell)?.delete_item_by_id(h.0);
+        get_shell_history_mut(&mut shell)?.delete_event_by_id(h.0);
         Ok(())
     }
 
@@ -158,7 +158,7 @@ impl<SE: shrub_core::ShellExtensions> reedline::History for ReedlineHistory<SE> 
     }
 }
 
-fn shrub_history_item_to_reedline(item: &Event) -> reedline::HistoryItem {
+fn event_to_reedline_item(item: &Event) -> reedline::HistoryItem {
     let mut rl_item = reedline::HistoryItem::from_command_line(item.command_line.as_str());
     rl_item.id = Some(reedline::HistoryItemId(item.id));
     rl_item.start_timestamp = item
@@ -172,7 +172,7 @@ fn shrub_history_item_to_reedline(item: &Event) -> reedline::HistoryItem {
     unused,
     reason = "the conversion for saving reedline's items, which `save` leaves to shrub's own history"
 )]
-fn reedline_history_item_to_shrub(item: &reedline::HistoryItem) -> Event {
+fn reedline_item_to_event(item: &reedline::HistoryItem) -> Event {
     // TODO(history): implement more fields when they are added to Event
     Event {
         id: item.id.map_or(0, |id| id.0),
@@ -344,7 +344,7 @@ mod tests {
             ..Event::new("ls")
         };
         assert_eq!(
-            shrub_history_item_to_reedline(&item).start_timestamp,
+            event_to_reedline_item(&item).start_timestamp,
             Some(reedline::HistoryTimestamp::from_millis(1_700_000_000_123))
         );
     }

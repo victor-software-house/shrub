@@ -91,7 +91,7 @@ pub enum Failure {
 
     /// History item was not found.
     #[error("history item not found")]
-    HistoryItemNotFound,
+    HistoryEventNotFound,
 
     /// The requested functionality has not yet been implemented in this shell.
     #[error("not yet implemented: {0}")]
@@ -416,7 +416,7 @@ impl From<&Failure> for results::ExecutionExitCode {
             | Failure::FunctionNotFound(..)
             | Failure::BuiltinNotFound(..)
             | Failure::WorkingDirMissing(..)
-            | Failure::HistoryItemNotFound
+            | Failure::HistoryEventNotFound
             | Failure::MissingScope
             | Failure::NotBetweenCommands
             | Failure::MissingScopeForNewVariable
@@ -550,7 +550,7 @@ impl Error {
             | Failure::BuiltinNotFound(..)
             | Failure::WorkingDirMissing(..)
             | Failure::FailedToExecuteCommand(..)
-            | Failure::HistoryItemNotFound
+            | Failure::HistoryEventNotFound
             | Failure::Unimplemented(..)
             | Failure::UnimplementedAndTracked(..)
             | Failure::MissingScope

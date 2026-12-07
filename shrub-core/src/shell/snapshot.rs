@@ -287,7 +287,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
         values: BTreeMap<String, bool>,
         report: &mut RestoreReport,
     ) {
-        let state_kind = match kind {
+        let restore_step = match kind {
             OptionNamespace::Shopt => RestoreStep::ShoptOption,
             OptionNamespace::Set | OptionNamespace::SetO => RestoreStep::SetOption,
         };
@@ -298,7 +298,7 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
             }
             match definitions.get(&name) {
                 Some(definition) => definition.set(&mut self.options, value),
-                None => report.fail(state_kind, &name, RestoreFailureReason::UnknownOption),
+                None => report.fail(restore_step, &name, RestoreFailureReason::UnknownOption),
             }
         }
     }

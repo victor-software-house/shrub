@@ -131,7 +131,7 @@ impl HistoryCommand {
                     file_path,
                     history::FlushOptions {
                         append: true,
-                        unsaved_items_only: true,
+                        unsaved_events_only: true,
                         write_timestamps: config.time_format.is_some(),
                     },
                 )?;
@@ -157,7 +157,7 @@ impl HistoryCommand {
                     file_path,
                     history::FlushOptions {
                         append: false,
-                        unsaved_items_only: false,
+                        unsaved_events_only: false,
                         write_timestamps: config.time_format.is_some(),
                     },
                 )?;
@@ -194,8 +194,8 @@ fn display_history(
     mut stdout: impl Write,
     _stderr: impl Write,
 ) -> Result<(), shrub_core::Error> {
-    let item_count = history.count();
-    let skip_count = item_count - max_entries.unwrap_or(item_count);
+    let event_count = history.count();
+    let skip_count = event_count - max_entries.unwrap_or(event_count);
 
     for (i, item) in history.iter().skip(skip_count).enumerate() {
         let formatted_timestamp = if let Some(timestamp) = item.timestamp

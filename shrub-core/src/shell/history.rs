@@ -78,7 +78,7 @@ impl<SE: ShellExtensions> crate::Shell<SE> {
                 history_file_path,
                 FlushOptions {
                     append: true,
-                    unsaved_items_only: true,
+                    unsaved_events_only: true,
                     write_timestamps,
                 },
             )?;

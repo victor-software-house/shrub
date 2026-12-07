@@ -226,7 +226,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
                             // logical word) so
                             // command lookups ignore mid-word line
                             // continuations.
-                            let default_text_kind = self.get_kind_for_word(
+                            let default_text_role = self.role_for_word(
                                 w.as_str(),
                                 &token_range,
                                 &mut saw_command_token,
@@ -235,7 +235,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
                             for word_piece in word_pieces {
                                 self.highlight_word_piece(
                                     word_piece,
-                                    default_text_kind,
+                                    default_text_role,
                                     token_range.start,
                                 );
                             }
@@ -256,7 +256,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
     fn highlight_word_piece(
         &mut self,
         word_piece: WordPieceWithSource,
-        default_text_kind: SyntaxRole,
+        default_text_role: SyntaxRole,
         global_offset: usize,
     ) {
         let piece =
@@ -299,7 +299,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
                 self.append_span(SyntaxRole::Arithmetic, piece.clone());
             }
             WordPiece::Text(_text) => {
-                self.append_span(default_text_kind, piece.clone());
+                self.append_span(default_text_role, piece.clone());
             }
         }
 
@@ -323,10 +323,10 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
         // See if we need to cover a gap between this substring and the one that
         // preceded it.
         if range.start > self.current_byte_index {
-            let missing_kind = self.next_missing_role.unwrap_or(SyntaxRole::Comment);
+            let missing_role = self.next_missing_role.unwrap_or(SyntaxRole::Comment);
             self.spans.push(HighlightSpan::new(
                 self.current_byte_index..range.start,
-                missing_kind,
+                missing_role,
             ));
             self.current_byte_index = range.start;
         }
@@ -349,7 +349,7 @@ impl<'a, SE: shrub_core::ShellExtensions> Highlighter<'a, SE> {
         self.next_missing_role = Some(role);
     }
 
-    fn get_kind_for_word(
+    fn role_for_word(
         &self,
         w: &str,
         token_range: &Range<usize>,

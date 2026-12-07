@@ -1078,16 +1078,16 @@ peg::parser! {
         rule expansion_opener() = "$" ['(' | '[']
 
         rule parameter_expression() -> ParameterExpr =
-            indirect:parameter_indirection() parameter:parameter() test:parameter_test_type() "-" word:parameter_expression_word()? {
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "-" word:parameter_expression_word()? {
                 ParameterExpr::UseDefaultValues { parameter, indirect, test, word }
             } /
-            indirect:parameter_indirection() parameter:parameter() test:parameter_test_type() "=" word:parameter_expression_word()? {
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "=" word:parameter_expression_word()? {
                 ParameterExpr::AssignDefaultValues { parameter, indirect, test, word }
             } /
-            indirect:parameter_indirection() parameter:parameter() test:parameter_test_type() "?" error_message:parameter_expression_word()? {
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "?" error_message:parameter_expression_word()? {
                 ParameterExpr::IndicateErrorIfNullOrUnset { parameter, indirect, test, error_message }
             } /
-            indirect:parameter_indirection() parameter:parameter() test:parameter_test_type() "+" word:parameter_expression_word()? {
+            indirect:parameter_indirection() parameter:parameter() test:parameter_test() "+" word:parameter_expression_word()? {
                 ParameterExpr::UseAlternativeValue { parameter, indirect, test, word }
             } /
             "#" parameter:parameter() {
@@ -1111,7 +1111,7 @@ peg::parser! {
                 ParameterExpr::Parameter { parameter, indirect }
             }
 
-        rule parameter_test_type() -> ParameterTest =
+        rule parameter_test() -> ParameterTest =
             colon:":"? {
                 if colon.is_some() {
                     ParameterTest::UnsetOrNull
