@@ -1246,10 +1246,10 @@ peg::parser! {
             s:$([^'`']) { s }
 
         rule arithmetic_expansion() -> WordPiece =
-            "$((" e:$(arithmetic_word(<"))">)) "))" { WordPiece::ArithmeticExpression(ast::UnexpandedArithmeticExpr { value: e.to_owned() } ) }
+            "$((" e:$(arithmetic_word(<"))">)) "))" { WordPiece::ArithmeticExpression(ast::UnexpandedArithmeticExpr { text: e.to_owned() } ) }
 
         rule legacy_arithmetic_expansion() -> WordPiece =
-            "$[" e:legacy_arithmetic_expansion_body() "]" { WordPiece::ArithmeticExpression(ast::UnexpandedArithmeticExpr { value: e.to_owned() } ) }
+            "$[" e:legacy_arithmetic_expansion_body() "]" { WordPiece::ArithmeticExpression(ast::UnexpandedArithmeticExpr { text: e.to_owned() } ) }
 
         // Reuse the tokenizer's iterative bracket counting rather than recursively parsing
         // each bracket in the expression. As with command substitutions, preserve the source.
@@ -1260,10 +1260,10 @@ peg::parser! {
         }}
 
         rule substring_offset() -> ast::UnexpandedArithmeticExpr =
-            s:$(arithmetic_word(<[':' | '}']>)) { ast::UnexpandedArithmeticExpr { value: s.to_owned() } }
+            s:$(arithmetic_word(<[':' | '}']>)) { ast::UnexpandedArithmeticExpr { text: s.to_owned() } }
 
         rule substring_length() -> ast::UnexpandedArithmeticExpr =
-            s:$(arithmetic_word(<[':' | '}']>)) { ast::UnexpandedArithmeticExpr { value: s.to_owned() } }
+            s:$(arithmetic_word(<[':' | '}']>)) { ast::UnexpandedArithmeticExpr { text: s.to_owned() } }
 
         rule parameter_replacement_str() -> String =
             "/" s:$(word(<['}']>)) { s.to_owned() }
@@ -1569,7 +1569,7 @@ mod tests {
             let parsed = parse(&word, &ParserOptions::default())?;
             assert_matches!(
                 parsed.as_slice(),
-                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.value == expr,
+                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.text == expr,
                 "for {word:?}"
             );
         }
@@ -1587,7 +1587,7 @@ mod tests {
             let parsed = parse(&word, &ParserOptions::default())?;
             assert_matches!(
                 parsed.as_slice(),
-                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.value == expr
+                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.text == expr
             );
         }
         Ok(())
@@ -1606,7 +1606,7 @@ mod tests {
             let parsed = parse(word, &ParserOptions::default())?;
             assert_matches!(
                 parsed.as_slice(),
-                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.value == expr,
+                [WordPieceWithSource { piece: WordPiece::ArithmeticExpression(e), start_index: _, end_index: _ }] if e.text == expr,
                 "for {word:?}"
             );
         }
@@ -1766,14 +1766,14 @@ mod tests {
         assert_matches!(parse("()").as_deref(), Some([]));
 
         assert_matches!(parse("(1 2)").as_deref(), Some([(None, first), (None, second)])
-            if first.value == "1" && second.value == "2");
+            if first.text == "1" && second.text == "2");
 
         assert_matches!(
             parse(r#"([key]=value "other one")"#).as_deref(),
             Some([(Some(key), value), (None, other)])
-                if key.value == "key"
-                    && value.value == "value"
-                    && other.value == r#""other one""#);
+                if key.text == "key"
+                    && value.text == "value"
+                    && other.text == r#""other one""#);
 
         // Text that is not exclusively a compound value must not be accepted;
         // otherwise trailing shell syntax hidden in an expanded value

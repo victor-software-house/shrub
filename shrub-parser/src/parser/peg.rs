@@ -115,7 +115,7 @@ peg::parser! {
             }
 
         pub(crate) rule arithmetic_expression() -> ast::UnexpandedArithmeticExpr =
-            raw_expr:$(arithmetic_expression_piece()*) { ast::UnexpandedArithmeticExpr { value: raw_expr } }
+            raw_expr:$(arithmetic_expression_piece()*) { ast::UnexpandedArithmeticExpr { text: raw_expr } }
 
         rule arithmetic_expression_piece() =
             // Allow a parenthesized expression (with matching opening and closing parens).
@@ -129,7 +129,7 @@ peg::parser! {
         // The tokenizer reads `;;` as a single operator, so in the header of an arithmetic for
         // loop, an expression must also stop in front of `;;`.
         rule arithmetic_for_expression() -> ast::UnexpandedArithmeticExpr =
-            raw_expr:$((!specific_operator(";;") arithmetic_expression_piece())*) { ast::UnexpandedArithmeticExpr { value: raw_expr } }
+            raw_expr:$((!specific_operator(";;") arithmetic_expression_piece())*) { ast::UnexpandedArithmeticExpr { text: raw_expr } }
 
         // TODO(arithmetic): evaluate arithmetic end; the semicolon is used in arithmetic for loops.
         rule arithmetic_end() -> () =
@@ -195,7 +195,7 @@ peg::parser! {
         // already combined them into a single `;;` operator.
         rule arithmetic_for_condition() -> Option<ast::UnexpandedArithmeticExpr> =
             specific_operator(";") condition:arithmetic_expression()? specific_operator(";") { condition } /
-            specific_operator(";;") { Some(ast::UnexpandedArithmeticExpr { value: String::new() }) }
+            specific_operator(";;") { Some(ast::UnexpandedArithmeticExpr { text: String::new() }) }
 
         rule arithmetic_for_body() -> ast::DoGroupCommand =
             sequential_sep()? body:do_group() { body } /
@@ -246,7 +246,7 @@ peg::parser! {
             left:word() (specific_word("==") / specific_word("=")) right:word()  { ast::ExtendedTestExpr::BinaryTest(ast::BinaryPredicate::StringExactlyMatchesPattern, ast::Word::from(left), ast::Word::from(right)) } /
             left:word() specific_word("!=") right:word()  { ast::ExtendedTestExpr::BinaryTest(ast::BinaryPredicate::StringDoesNotExactlyMatchPattern, ast::Word::from(left), ast::Word::from(right)) } /
             left:word() specific_word("=~") right:regex_word()  {
-                if right.value.starts_with(['\'', '\"']) {
+                if right.text.starts_with(['\'', '\"']) {
                     // TODO(test): Confirm it ends with that too?
                     ast::ExtendedTestExpr::BinaryTest(ast::BinaryPredicate::StringContainsSubstring, ast::Word::from(left), right)
                 } else {
@@ -318,7 +318,7 @@ peg::parser! {
                 }
 
                 let loc = SourceSpan::within(start.location(), end.location());
-                ast::CaseClauseCommand { value: ast::Word::from(w), cases, loc }
+                ast::CaseClauseCommand { word: ast::Word::from(w), cases, loc }
             }
 
         pub(crate) rule case_item_ns() -> ast::CaseItem =
