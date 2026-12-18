@@ -270,11 +270,11 @@ fn expectations_match_either_name_form() -> Result<()> {
 fn reads_a_list_ignoring_comments_and_blanks() -> Result<()> {
     let lists = fixtures!("lists");
     anyhow::ensure!(
-        read_test_list(&lists.path().join("xfail-list.txt"))?
+        read_test_list(&lists.path().join("xfail-list"))?
             == BTreeSet::from(["a test".to_owned(), "second".to_owned()])
     );
     // A missing list is simply no expectations.
-    anyhow::ensure!(read_test_list(&lists.path().join("nope.txt"))?.is_empty());
+    anyhow::ensure!(read_test_list(&lists.path().join("nope"))?.is_empty());
     Ok(())
 }
 
