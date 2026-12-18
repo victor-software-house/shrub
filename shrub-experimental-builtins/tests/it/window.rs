@@ -80,7 +80,7 @@ fn file(root: &Root<'_>, name: &str, text: impl AsRef<[u8]>) -> (PathBuf, String
 async fn cat_starts_a_windowed_file_at_its_first_byte() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("window");
-    let (path, word) = file(&dir, "out", fixture!("window/dropped-kept.txt").bytes());
+    let (path, word) = file(&dir, "out", fixture!("window/dropped-kept").bytes());
     let lines = output(&path, 8, &format!("cat {word}")).await?;
     assert_eq!(lines, ["kept"]);
     Ok(())
@@ -90,7 +90,7 @@ async fn cat_starts_a_windowed_file_at_its_first_byte() -> Result<()> {
 async fn head_keeps_its_options_on_a_windowed_file() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("window");
-    let (path, word) = file(&dir, "out", fixture!("window/gone-one-two.txt").bytes());
+    let (path, word) = file(&dir, "out", fixture!("window/gone-one-two").bytes());
     let lines = output(&path, 5, &format!("head -n 1 {word}")).await?;
     assert_eq!(lines, ["one"]);
     Ok(())
@@ -100,8 +100,8 @@ async fn head_keeps_its_options_on_a_windowed_file() -> Result<()> {
 async fn tail_heads_each_file_when_one_of_several_is_windowed() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("window");
-    let (path, windowed) = file(&dir, "out", fixture!("window/gone-one-two.txt").bytes());
-    let (_, plain) = file(&dir, "plain", fixture!("window/a-b.txt").bytes());
+    let (path, windowed) = file(&dir, "out", fixture!("window/gone-one-two").bytes());
+    let (_, plain) = file(&dir, "plain", fixture!("window/a-b").bytes());
     let lines = output(&path, 5, &format!("tail -n 1 {windowed} {plain}")).await?;
     let first = format!("==> {} <==", dir.path().join("out").display());
     let second = format!("==> {} <==", dir.path().join("plain").display());
@@ -113,8 +113,8 @@ async fn tail_heads_each_file_when_one_of_several_is_windowed() -> Result<()> {
 async fn a_file_the_window_does_not_answer_for_reads_whole() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("window");
-    let (path, _) = file(&dir, "out", fixture!("window/gone-kept.txt").bytes());
-    let (_, plain) = file(&dir, "plain", fixture!("window/all-of-it.txt").bytes());
+    let (path, _) = file(&dir, "out", fixture!("window/gone-kept").bytes());
+    let (_, plain) = file(&dir, "plain", fixture!("window/all-of-it").bytes());
     let lines = output(&path, 5, &format!("cat {plain}")).await?;
     assert_eq!(lines, ["all", "of it"]);
     Ok(())
@@ -124,7 +124,7 @@ async fn a_file_the_window_does_not_answer_for_reads_whole() -> Result<()> {
 async fn cat_numbers_lines_across_a_windowed_and_a_plain_file() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("window");
-    let (path, windowed) = file(&dir, "out", fixture!("window/gone-one.txt").bytes());
+    let (path, windowed) = file(&dir, "out", fixture!("window/gone-one").bytes());
     let (_, plain) = file(&dir, "plain", "two\n");
     let lines = output(&path, 5, &format!("cat -n {windowed} {plain}")).await?;
     assert_eq!(lines, ["     1\tone", "     2\ttwo"]);
@@ -135,7 +135,7 @@ async fn cat_numbers_lines_across_a_windowed_and_a_plain_file() -> Result<()> {
 async fn head_quiet_prints_no_headers() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("window");
-    let (path, windowed) = file(&dir, "out", fixture!("window/gone-one.txt").bytes());
+    let (path, windowed) = file(&dir, "out", fixture!("window/gone-one").bytes());
     let (_, plain) = file(&dir, "plain", "two\n");
     let lines = output(&path, 5, &format!("head -q -n 1 {windowed} {plain}")).await?;
     assert_eq!(lines, ["one", "two"]);
@@ -146,7 +146,7 @@ async fn head_quiet_prints_no_headers() -> Result<()> {
 async fn a_path_after_double_dash_that_starts_with_a_dash_stays_a_path() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("window");
-    let (path, _) = file(&dir, "out", fixture!("window/gone-one.txt").bytes());
+    let (path, _) = file(&dir, "out", fixture!("window/gone-one").bytes());
     dir.file("-odd", "odd\n");
     let lines = output_in(Some(dir.path()), &path, 5, "head -n 1 out -- -odd").await?;
     assert_eq!(lines, ["==> out <==", "one", "", "==> -odd <==", "odd"]);
@@ -157,7 +157,7 @@ async fn a_path_after_double_dash_that_starts_with_a_dash_stays_a_path() -> Resu
 async fn cat_reads_dash_from_its_standard_input() -> Result<()> {
     let suite = suite!();
     let dir = suite.scenario("window");
-    let (path, windowed) = file(&dir, "out", fixture!("window/gone-one.txt").bytes());
+    let (path, windowed) = file(&dir, "out", fixture!("window/gone-one").bytes());
     let lines = output(&path, 5, &format!("echo piped | cat {windowed} -")).await?;
     assert_eq!(lines, ["one", "piped"]);
     Ok(())
