@@ -41,7 +41,7 @@ rust = [
 ]
 mr-boxington = "2.2.1-vsh.1"
 # Workflow security audit (mise-tasks/check.toml).
-zizmor = "1.30.1"
+zizmor = "1.33.1"
 # The test runner; .config/nextest.toml retries a failed test, which the
 # compatibility suite's terminal cases need on slow runners.
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.148"
