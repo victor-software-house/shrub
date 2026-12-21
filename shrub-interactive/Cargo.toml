@@ -58,4 +58,4 @@ reedline = { version = "0.53.0", optional = true }
 indoc = { workspace = true }
 pretty_assertions = { workspace = true, features = ["unstable"] }
 rstest = { workspace = true }
-vt100 = "0.16.2"
+vt100 = "0.18.0"
